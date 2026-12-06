@@ -1,8 +1,15 @@
 "use client"
 
 import { isExpertRole, nonExpertHome } from "@/lib/expert-access"
+import {
+  formatCountdown,
+  isTemporaryLockoutError,
+  isUnverifiedAccountError,
+  LOGIN_LOCKOUT_SECONDS,
+  mapAuthProblemMessage,
+} from "@/lib/auth-feedback"
 import { useHydrated } from "@/hooks/use-hydrated"
-import { useState, type FormEvent } from "react"
+import { useEffect, useState, type FormEvent } from "react"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
 import { cn } from "cn"
@@ -23,7 +30,7 @@ import {
 } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 
-type ApiError = { message?: string }
+type ApiError = { message?: string; errorCode?: string }
 type AccountResponse = { role?: string }
 
 export function LoginForm({
@@ -34,26 +41,45 @@ export function LoginForm({
   const router = useRouter()
   const [pending, setPending] = useState(false)
   const [error, setError] = useState("")
+  const [unverifiedEmail, setUnverifiedEmail] = useState<string | null>(null)
+  const [lockoutSeconds, setLockoutSeconds] = useState(0)
+
+  useEffect(() => {
+    if (lockoutSeconds <= 0) return
+    const timer = window.setInterval(() => {
+      setLockoutSeconds((current) => (current <= 1 ? 0 : current - 1))
+    }, 1000)
+    return () => window.clearInterval(timer)
+  }, [lockoutSeconds])
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (lockoutSeconds > 0) return
     setPending(true)
     setError("")
+    setUnverifiedEmail(null)
 
     const form = new FormData(event.currentTarget)
+    const email = String(form.get("email") || "").trim()
     try {
       const response = await fetch("/api/auth/login", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
-          email: form.get("email"),
+          email,
           password: form.get("password"),
         }),
       })
       const result = (await response.json().catch(() => ({}))) as ApiError
 
       if (!response.ok) {
-        setError(result.message || "Không thể đăng nhập. Vui lòng thử lại.")
+        if (isTemporaryLockoutError(result.errorCode)) {
+          setLockoutSeconds(LOGIN_LOCKOUT_SECONDS)
+        }
+        if (isUnverifiedAccountError(result.errorCode) && email) {
+          setUnverifiedEmail(email)
+        }
+        setError(mapAuthProblemMessage(result.errorCode, result.message || "Không thể đăng nhập. Vui lòng thử lại."))
         return
       }
 
@@ -116,14 +142,32 @@ export function LoginForm({
                   required
                 />
               </Field>
-              {error ? (
+              {lockoutSeconds > 0 ? (
+                <div role="alert" className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+                  Tài khoản đang tạm khóa — vui lòng thử lại sau{" "}
+                  <strong className="tabular-nums">{formatCountdown(lockoutSeconds)}</strong>.
+                </div>
+              ) : error ? (
                 <p role="alert" className="text-sm text-destructive">
                   {error}
                 </p>
               ) : null}
+              {unverifiedEmail ? (
+                <Button
+                  variant="outline"
+                  nativeButton={false}
+                  render={<Link href={`/register?verify=1&email=${encodeURIComponent(unverifiedEmail)}`} />}
+                >
+                  Xác thực email bằng mã OTP ngay
+                </Button>
+              ) : null}
               <Field>
-                <Button type="submit" disabled={!hydrated || pending}>
-                  {pending ? "Đang đăng nhập…" : "Đăng nhập"}
+                <Button type="submit" disabled={!hydrated || pending || lockoutSeconds > 0}>
+                  {pending
+                    ? "Đang đăng nhập…"
+                    : lockoutSeconds > 0
+                      ? `Tạm khóa (${formatCountdown(lockoutSeconds)})`
+                      : "Đăng nhập"}
                 </Button>
                 <FieldDescription className="text-center">
                   Chưa có tài khoản?{" "}
