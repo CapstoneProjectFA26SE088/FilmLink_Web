@@ -3,10 +3,11 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import { Button } from "@/components/ui/button";
 import { InlineMessage, type InlineMessageTone } from "@/components/shared/feedback/inline-message";
 import { StatePanel } from "@/components/shared/feedback/state-panel";
-import { labOwnerApi, LabOwnerApiError, type CatalogOption, type Machine, type MachineIncident } from "@/lib/lab-owner-api";
+import { fetchMachineIncidents, labOwnerApi, LabOwnerApiError, type CatalogOption, type Machine, type MachineIncident } from "@/lib/lab-owner-api";
 import { useLabOwnerWorkspace } from "../workspace";
 import { IncidentDialog, type IncidentDraft } from "./incident-dialog";
 import { IncidentResultsPanel } from "./incident-results-panel";
+import { MachineIncidentsDialog } from "./machine-incidents-dialog";
 import { blankForm, formFromMachine, validateHours, type MachineForm } from "./machine-form";
 import { MachineFormDialog } from "./machine-form-dialog";
 import { MachinesTable } from "./machines-table";
@@ -31,6 +32,7 @@ export function MachinesPage() {
 	const [message, setMessage] = useState<Message | null>(null);
 	const [settings, setSettings] = useState<SchedulingSettings>({ qc: "2", cap: "", commitment: "unselected" });
 	const [incidentMachine, setIncidentMachine] = useState<number | null>(null);
+	const [historyMachine, setHistoryMachine] = useState<Machine | null>(null);
 	const [draft, setDraft] = useState<IncidentDraft>(blankIncident);
 	const [incidents, setIncidents] = useState<Record<number, MachineIncident>>({});
 
@@ -40,9 +42,17 @@ export function MachinesPage() {
 	const load = useCallback(async () => {
 		try {
 			const [machineRows, processRows, formatRows] = await Promise.all([labOwnerApi<Machine[]>("film-labs/me/machines"), labOwnerApi<CatalogOption[]>("film-processes"), labOwnerApi<CatalogOption[]>("film-formats")]);
+			const openRows = await Promise.all(
+				machineRows.map(async (m) => [m.id, await fetchMachineIncidents(m.id, true).catch(() => [])] as const),
+			);
+			const nextOpen: Record<number, MachineIncident> = {};
+			for (const [id, list] of openRows) {
+				if (list[0]) nextOpen[id] = list[0];
+			}
 			setMachines(machineRows);
 			setProcesses(processRows);
 			setFormats(formatRows);
+			setIncidents(nextOpen);
 			setLoadError("");
 			hasLoaded.current = true;
 		} catch (error) {
@@ -134,20 +144,24 @@ export function MachinesPage() {
 		});
 	}
 
-	async function resolve(machineId: number) {
-		const incident = incidents[machineId];
-		if (!incident) return;
+	async function resolveIncidentById(machineId: number, incidentId: number) {
 		await run(async () => {
 			try {
-				const result = await labOwnerApi<MachineIncident>(`film-labs/me/machines/${machineId}/incidents/${incident.id}/resolve`, { method: "POST", body: "{}" });
+				const result = await labOwnerApi<MachineIncident>(`film-labs/me/machines/${machineId}/incidents/${incidentId}/resolve`, { method: "POST", body: "{}" });
 				setIncidents((current) => ({ ...current, [machineId]: result }));
-				succeed(`Đã giải quyết sự cố máy ${incident.machineCode}.`);
+				succeed(`Đã giải quyết sự cố máy ${result.machineCode}.`);
 				await load();
 			} catch (error) {
 				fail(error instanceof Error ? error.message : "Không giải quyết được sự cố.");
 				if (error instanceof LabOwnerApiError && error.status === 409) await load();
 			}
 		});
+	}
+
+	async function resolve(machineId: number) {
+		const incident = incidents[machineId];
+		if (!incident) return;
+		await resolveIncidentById(machineId, incident.id);
 	}
 
 	const activeProcesses = processes.filter((item) => item.status === "ACTIVE");
@@ -177,12 +191,13 @@ export function MachinesPage() {
 			{!loading && loadError && <div className={styles.detailBody}><StatePanel variant="error" title="Không tải được danh sách máy" description={loadError} onRetry={retryLoad} /></div>}
 			{ready && machines.length === 0 && <div className={styles.detailBody}><StatePanel variant="empty" title="Chưa có máy nào" description="Thêm máy tráng và máy scan để hệ thống xếp lịch cho đơn." action={<Button onClick={() => { setForm(blankForm()); setMessage(null); setShowForm(true); }}>Thêm máy</Button>} /></div>}
 			{ready && machines.length > 0 && <>
-				<MachinesTable machines={machines} processes={processes} formats={formats} incidents={incidents} busy={busy} onEdit={(machine) => { setForm(formFromMachine(machine)); setMessage(null); setShowForm(true); }} onReport={(machineId) => { setMessage(null); setIncidentMachine(machineId); }} onResolve={(machineId) => void resolve(machineId)} />
-				<div className={styles.detailBody}><InlineMessage tone="info">Nút giải quyết chỉ xuất hiện với sự cố bạn vừa báo trong phiên làm việc này.</InlineMessage></div>
+				<MachinesTable machines={machines} processes={processes} formats={formats} incidents={incidents} busy={busy} onEdit={(machine) => { setForm(formFromMachine(machine)); setMessage(null); setShowForm(true); }} onReport={(machineId) => { setMessage(null); setIncidentMachine(machineId); }} onResolve={(machineId) => void resolve(machineId)} onViewHistory={(machine) => setHistoryMachine(machine)} />
+				<div className={styles.detailBody}><InlineMessage tone="info">Sự cố đang mở được đồng bộ trực tiếp từ máy chủ; nhấn “Lịch sử sự cố” để xem tất cả sự cố của từng máy.</InlineMessage></div>
 			</>}
 		</section>
 		{incidentList.length > 0 && <IncidentResultsPanel incidents={incidentList} />}
 		<MachineFormDialog open={showForm} onOpenChange={setShowForm} form={form} onChange={setForm} processes={activeProcesses} formats={activeFormats} busy={busy} error={showForm ? dialogError : undefined} onSubmit={(event) => void saveMachine(event)} />
 		<IncidentDialog open={incidentMachine !== null} onOpenChange={(open) => { if (!open) setIncidentMachine(null); }} machineCode={reportingMachine?.machineCode ?? ""} draft={draft} onChange={setDraft} busy={busy} error={incidentMachine !== null ? dialogError : undefined} onSubmit={(event) => void report(event)} />
+		<MachineIncidentsDialog machine={historyMachine} onClose={() => setHistoryMachine(null)} busy={busy} onResolveIncident={resolveIncidentById} />
 	</div>;
 }
