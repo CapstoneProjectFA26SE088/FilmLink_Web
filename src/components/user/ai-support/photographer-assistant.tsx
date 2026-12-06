@@ -2,9 +2,10 @@
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { History, LoaderCircle, MessageSquarePlus, Send, Sparkles } from "lucide-react";
+import { Film, History, LoaderCircle, MessageSquarePlus, Send, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { FilmSimulationStudio } from "./film-simulation-studio";
 import {
 	Sheet,
 	SheetContent,
@@ -31,6 +32,7 @@ export function PhotographerAssistant() {
 	const router = useRouter();
 	const searchParams = useSearchParams();
 	const { account, accountLoaded } = useUserWorkspace();
+	const activeTab = searchParams.get("tab") === "simulation" ? "simulation" : "chat";
 	const rawSession = searchParams.get("session");
 	const initialSession = rawSession && /^\d+$/.test(rawSession) && Number(rawSession) > 0 ? Number(rawSession) : null;
 	const accountKey = toChatAccountKey(account?.id ?? account?.email);
@@ -202,6 +204,54 @@ export function PhotographerAssistant() {
 		);
 	}
 
+	const switchMode = (mode: "chat" | "simulation") => {
+		if (mode === "simulation") {
+			router.replace("/ai-support?tab=simulation", { scroll: false });
+			return;
+		}
+		router.replace(sessionId ? `/ai-support?session=${sessionId}` : "/ai-support", { scroll: false });
+	};
+
+	const modeTabs = (
+		<div className="mb-4 flex flex-wrap gap-2 rounded-xl border border-border bg-surface p-1.5" role="tablist">
+			<button
+				type="button"
+				role="tab"
+				aria-selected={activeTab === "chat"}
+				onClick={() => switchMode("chat")}
+				className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-medium transition-colors ${
+					activeTab === "chat"
+						? "bg-[var(--brand)] text-white"
+						: "text-muted-foreground hover:bg-surface-hover"
+				}`}
+			>
+				<Sparkles className="size-4" aria-hidden="true" /> Trợ lý hỏi đáp AI
+			</button>
+			<button
+				type="button"
+				role="tab"
+				aria-selected={activeTab === "simulation"}
+				onClick={() => switchMode("simulation")}
+				className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-medium transition-colors ${
+					activeTab === "simulation"
+						? "bg-[var(--brand)] text-white"
+						: "text-muted-foreground hover:bg-surface-hover"
+				}`}
+			>
+				<Film className="size-4" aria-hidden="true" /> Giả lập màu Film
+			</button>
+		</div>
+	);
+
+	if (activeTab === "simulation") {
+		return (
+			<section className="mx-auto flex w-full max-w-5xl flex-col gap-4">
+				{modeTabs}
+				<FilmSimulationStudio />
+			</section>
+		);
+	}
+
 	const sessionListContent = (
 		<div className="flex flex-col gap-3">
 			<Button type="button" variant="outline" onClick={startNewSession} className="w-full justify-start">
@@ -239,7 +289,9 @@ export function PhotographerAssistant() {
 	);
 
 	return (
-		<section className="mx-auto grid w-full max-w-5xl gap-6 md:grid-cols-[17rem_minmax(0,1fr)]">
+		<section className="mx-auto flex w-full max-w-5xl flex-col gap-4">
+			{modeTabs}
+			<div className="grid w-full gap-6 md:grid-cols-[17rem_minmax(0,1fr)]">
 			<aside
 				aria-label="Lịch sử trợ lý AI"
 				className="hidden h-fit rounded-xl border border-border bg-surface p-4 md:block"
@@ -361,6 +413,7 @@ export function PhotographerAssistant() {
 				<p className="assistant-disclaimer">
 					Thông tin mang tính tham khảo; hãy kiểm tra hướng dẫn của nhà sản xuất trước khi xử lý phim.
 				</p>
+			</div>
 			</div>
 		</section>
 	);
