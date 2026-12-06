@@ -50,8 +50,15 @@ export class PhotographerApiError extends Error {
 	constructor(public status: number, message: string, public code?: string) { super(message); }
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
+async function fetchBackendWithRetry(path: string, init?: RequestInit): Promise<Response> {
 	const response = await fetch(`/api/backend/${path}`, { cache: "no-store", ...init });
+	if (response.status !== 401) return response;
+	await new Promise((resolve) => setTimeout(resolve, 150));
+	return fetch(`/api/backend/${path}`, { cache: "no-store", ...init });
+}
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+	const response = await fetchBackendWithRetry(path, init);
 	if (!response.ok) {
 		const body = await response.json().catch(() => ({})) as { message?: string; errorCode?: string };
 		throw new PhotographerApiError(response.status, body.message || "Không thể xử lý yêu cầu.", body.errorCode);
@@ -71,7 +78,7 @@ export type ScheduleChangeChoice = "WAIT" | "CANCEL" | "TRANSFER";
 
 /** Answer endpoint may reply 2xx with an empty body, so it is parsed leniently. */
 async function answerScheduleChange(orderId: number, changeId: number, payload: { choice: ScheduleChangeChoice; note?: string }) {
-	const response = await fetch(`/api/backend/orders/${orderId}/schedule-changes/${changeId}/answer`, { cache: "no-store", ...json(payload) });
+	const response = await fetchBackendWithRetry(`orders/${orderId}/schedule-changes/${changeId}/answer`, json(payload));
 	if (!response.ok) {
 		const body = await response.json().catch(() => ({})) as { message?: string; errorCode?: string };
 		throw new PhotographerApiError(response.status, body.message || "Không thể xử lý yêu cầu.", body.errorCode);
@@ -119,7 +126,16 @@ export function errorMessage(error: unknown) {
 
 export function isSafeHttpUrl(value: string | null): value is string {
 	if (!value) return false;
-	try { const url = new URL(value); return url.protocol === "http:" || url.protocol === "https:"; } catch { return false; }
+	try {
+		const url = new URL(value);
+		if (url.protocol === "https:") return true;
+		if (process.env.NODE_ENV !== "production" && url.protocol === "http:") {
+			return url.hostname === "localhost" || url.hostname === "127.0.0.1";
+		}
+		return false;
+	} catch {
+		return false;
+	}
 }
 
 export { formatDate, formatDateOnly, formatMoney } from "@/lib/format";
