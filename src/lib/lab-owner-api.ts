@@ -1,4 +1,5 @@
 import { labelsOf, ORDER_STATUS_MAP, PROCESSING_STAGE_MAP } from "@/components/shared/status/labels";
+import type { PaperSurface, ProfileSource, ScanPrintProfile, ScanPrintProfileRanges } from "@/lib/scan-print-profile";
 export class LabOwnerApiError extends Error {
 	constructor(message: string, public status: number, public details?: Record<string, unknown>) {
 		super(message);
@@ -23,10 +24,11 @@ export type OrderStatus = "AWAITING_PAYMENT" | "AWAITING_LAB_CONFIRMATION" | "AW
 export type ProcessingStage = "RECEIVED" | "DEVELOPING" | "WASHING" | "DRYING" | "SCANNING" | "QC";
 export type PageResponse<T> = { content: T[]; page: number; size: number; totalElements: number; totalPages: number; hasNext: boolean };
 export type OrderSummary = { id: number; orderCode: string; status: OrderStatus; serviceTier: string; filmHandoverMethod: string; paymentMethod: string; rollCount: number; estimatedTotalVnd: number | null; labResponseDueAt: string | null; expectedReturnAt: string | null; createdAt: string };
-export type FilmRoll = { id: number; rollSequence: number; filmStockId: number | null; filmStockNameText: string | null; filmFormatId: number; filmProcessId: number; servicePackageId: number; servicePackageScanOptionId: number | null; exposureCount: number | null; shootingIso: number | null; pushPullStops: number | null; unitPriceVnd: number; scanOptionPriceVnd: number | null; pushPullSurchargeVnd: number | null; expressSurchargeVnd: number | null; status: string; previewScanCount: number | null; fullResolutionLink: string | null };
+export type FilmRoll = { id: number; rollSequence: number; filmStockId: number | null; filmStockNameText: string | null; filmFormatId: number; filmProcessId: number; servicePackageId: number; servicePackageScanOptionId: number | null; exposureCount: number | null; shootingIso: number | null; pushPullStops: number | null; unitPriceVnd: number; scanOptionPriceVnd: number | null; pushPullSurchargeVnd: number | null; expressSurchargeVnd: number | null; status: string; previewScanCount: number | null; fullResolutionLink: string | null; scanProfile?: ScanPrintProfile["scan"] | null; scanProfileSource?: ProfileSource | null };
+export type OrderPrintLine = { id: number; filmRollId: number | null; rollSequence: number | null; printSizeId: number; code: string; displayName: string; widthMm: number; heightMm: number; quantity: number; unitPriceVnd: number; amountVnd: number; billable: boolean; printProfile: { brightness: number; cyan: number; magenta: number; yellow: number; paperSurface: PaperSurface | null } | null; printProfileSource: ProfileSource | null };
 export type StageRecord = { id?: number; stage: ProcessingStage; note?: string | null; recordedAt?: string; createdAt?: string };
 export type FilmHandover = { id: number; handoverPoint: string; rollCount: number; note: string | null; performedByAccountId: number; performedByName: string; occurredAt: string; photos: { id: number; displayOrder: number; url: string }[] };
-export type OrderDetail = OrderSummary & { specialRequest: string | null; customerAddressLine: string | null; customerDistrict: string | null; customerProvince: string | null; customerPhone: string | null; pickupWindowStartAt: string | null; pickupWindowEndAt: string | null; finalTotalVnd: number | null; printSubtotalVnd?: number; outstandingVnd?: number | null; filmReturnPending?: boolean; priceLockedAt: string | null; promisedReturnAt: string | null; acceptedAt: string | null; deliveredAt: string | null; photographer: { id?: number; accountId?: number; fullName?: string; phoneNumber?: string } | null; rolls: FilmRoll[]; handovers: FilmHandover[]; stages: StageRecord[]; keepNegativesAtLab: boolean };
+export type OrderDetail = OrderSummary & { specialRequest: string | null; customerAddressLine: string | null; customerDistrict: string | null; customerProvince: string | null; customerPhone: string | null; pickupWindowStartAt: string | null; pickupWindowEndAt: string | null; finalTotalVnd: number | null; printLines?: OrderPrintLine[]; printSubtotalVnd?: number; outstandingVnd?: number | null; filmReturnPending?: boolean; priceLockedAt: string | null; promisedReturnAt: string | null; acceptedAt: string | null; deliveredAt: string | null; photographer: { id?: number; accountId?: number; fullName?: string; phoneNumber?: string } | null; rolls: FilmRoll[]; handovers: FilmHandover[]; stages: StageRecord[]; keepNegativesAtLab: boolean };
 
 export function fetchMachineIncidents(machineId: number, openOnly = false) {
 	return labOwnerApi<MachineIncident[]>(`film-labs/me/machines/${machineId}/incidents?openOnly=${openOnly}`);
@@ -149,6 +151,39 @@ export function fetchLabConsignmentSettings() {
 }
 export function updateLabConsignmentSettings(payload: { isAcceptingConsignments: boolean; consignmentFeeRate: number; slotMinutes: number; appointmentsPerSlot: number }) {
 	return labOwnerApi<LabConsignmentSettings>("film-labs/me/consignment-settings", { method: "PUT", body: JSON.stringify(payload) });
+}
+
+export type PrintSizeOption = {
+	id: number;
+	code: string;
+	displayName: string;
+	description: string | null;
+	widthMm: number;
+	heightMm: number;
+	status: "ACTIVE" | "DISCONTINUED" | string;
+};
+export type LabPrintPriceTier = { minQuantity: number; unitPriceVnd: number };
+export type LabPrintSizePrice = { printSizeId: number; code: string; displayName: string; tiers: LabPrintPriceTier[] };
+export type LabPrintPriceList = { sizes: LabPrintSizePrice[] };
+export type LabDefaultProfileResponse = { profile: ScanPrintProfile | null };
+
+export function fetchActivePrintSizes() {
+	return labOwnerApi<PrintSizeOption[]>("print-sizes");
+}
+export function fetchMyPrintPrices() {
+	return labOwnerApi<LabPrintPriceList>("film-labs/me/print-prices");
+}
+export function replaceMyPrintPrices(payload: { sizes: { printSizeId: number; tiers: { minQuantity: number; unitPriceVnd: number }[] }[] }) {
+	return labOwnerApi<LabPrintPriceList>("film-labs/me/print-prices", { method: "PUT", body: JSON.stringify(payload) });
+}
+export function fetchScanPrintProfileRanges() {
+	return labOwnerApi<ScanPrintProfileRanges>("ai/scan-print-profiles/ranges");
+}
+export function fetchMyDefaultProfile() {
+	return labOwnerApi<LabDefaultProfileResponse>("film-labs/me/default-profile");
+}
+export function updateMyDefaultProfile(profile: ScanPrintProfile) {
+	return labOwnerApi<LabDefaultProfileResponse>("film-labs/me/default-profile", { method: "PUT", body: JSON.stringify(profile) });
 }
 export type ScheduleProposal = { feasible: boolean; infeasibleReason: string | null; promisedReturnAt: string | null; tierCommitmentAt: string | null; allocations: { workDate: string; filmProcessId: number; filmFormatId: number; rollCount: number }[] };
 export type ScanFile = { id: number; frameNumber: number; widthPx: number; heightPx: number; sizeBytes: number; url: string; createdAt: string };

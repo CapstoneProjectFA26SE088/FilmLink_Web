@@ -8,6 +8,7 @@ import { InlineMessage } from "@/components/shared/feedback/inline-message";
 import { StatePanel } from "@/components/shared/feedback/state-panel";
 import { StatusBadge } from "@/components/shared/status/status-badge";
 import { formatMoney } from "@/lib/format";
+import { PrintPricesPanel } from "./print-prices-panel";
 import styles from "../lab-owner-pages.module.css";
 
 type CatalogOption = { id: number; code: string; displayName: string; status: "ACTIVE" | "DISCONTINUED" };
@@ -171,6 +172,7 @@ export function ServicesPage() {
 					})}</tbody>
 				</table></div>}
 		</section>
+		<PrintPricesPanel />
 		<Dialog open={formOpen} onOpenChange={(open) => { if (!saving) setFormOpen(open); }}>
 			<DialogContent showCloseButton={false} className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
 				<form className="grid gap-4" onSubmit={save}>
