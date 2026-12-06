@@ -15,14 +15,40 @@ import {
 
 const NOTE_MAX = 300;
 
-const CHOICES: { value: ScheduleChangeChoice; label: string; supported: boolean }[] = [
-	{ value: "WAIT", label: "Chờ lab xử lý", supported: true },
-	{ value: "CANCEL", label: "Hủy đơn", supported: false },
-	{ value: "TRANSFER", label: "Chuyển lab", supported: false },
+const CHOICES: {
+	value: ScheduleChangeChoice;
+	label: string;
+	hint?: string;
+	supported: boolean;
+}[] = [
+	{
+		value: "WAIT",
+		label: "Chờ lab xử lý",
+		hint: "Tiếp tục giữ đơn theo lịch hẹn mới từ lab.",
+		supported: true,
+	},
+	{
+		value: "CANCEL",
+		label: "Hủy đơn (hoàn 100%)",
+		hint: "Hủy đơn không mất phí phạt khi máy gặp sự cố.",
+		supported: true,
+	},
+	{
+		value: "TRANSFER",
+		label: "Chuyển sang lab khác",
+		hint: "Backend chưa hỗ trợ (trả về 422).",
+		supported: false,
+	},
 ];
 
 /** Collapsible form that lets a photographer answer a schedule change caused by a machine incident. */
-export function ScheduleChangeAnswer({ orderId }: { orderId: number }) {
+export function ScheduleChangeAnswer({
+	orderId,
+	onAnswered,
+}: {
+	orderId: number;
+	onAnswered?: () => void;
+}) {
 	const [changeId, setChangeId] = useState("");
 	const [choice, setChoice] = useState<ScheduleChangeChoice>("WAIT");
 	const [note, setNote] = useState("");
@@ -41,9 +67,14 @@ export function ScheduleChangeAnswer({ orderId }: { orderId: number }) {
 		setSuccess("");
 		try {
 			const trimmed = note.trim();
-			await photographerApi.answerScheduleChange(orderId, id, { choice, ...(trimmed ? { note: trimmed } : {}) });
-			setSuccess(`Đã gửi phản hồi “Chờ lab xử lý” cho thay đổi lịch #${id}.`);
+			await photographerApi.answerScheduleChange(orderId, id, {
+				choice,
+				...(trimmed ? { note: trimmed } : {}),
+			});
+			const actionText = choice === "CANCEL" ? "Hủy đơn" : "Chờ lab xử lý";
+			setSuccess(`Đã gửi phản hồi “${actionText}” cho thay đổi lịch #${id}.`);
 			setNote("");
+			onAnswered?.();
 		} catch (cause) {
 			setError(
 				cause instanceof PhotographerApiError && cause.status === 422
@@ -63,8 +94,7 @@ export function ScheduleChangeAnswer({ orderId }: { orderId: number }) {
 			</summary>
 			<form className="mt-3 grid gap-3" onSubmit={(event) => void submit(event)}>
 				<InlineMessage tone="info">
-					Backend chưa có API liệt kê thay đổi lịch cho khách. Mã thay đổi lịch phải lấy từ kết quả báo sự cố của lab
-					(mục “Mã thay đổi #…”).
+					Nhập Mã thay đổi lịch (#…) nhận được từ thông báo sự cố máy của lab để chọn Chờ xử lý hoặc Hủy đơn.
 				</InlineMessage>
 				<label className="grid gap-1 text-sm">
 					Mã thay đổi lịch
@@ -82,7 +112,7 @@ export function ScheduleChangeAnswer({ orderId }: { orderId: number }) {
 				<fieldset className="grid gap-2 border-0 p-0">
 					<legend className="mb-1 text-sm">Lựa chọn của bạn</legend>
 					{CHOICES.map((item) => (
-						<label key={item.value} className="flex items-center gap-2 text-sm">
+						<label key={item.value} className="flex items-start gap-2 text-sm">
 							<input
 								type="radio"
 								name={`schedule-choice-${orderId}`}
@@ -90,20 +120,30 @@ export function ScheduleChangeAnswer({ orderId }: { orderId: number }) {
 								checked={choice === item.value}
 								disabled={!item.supported || pending}
 								onChange={() => setChoice(item.value)}
+								className="mt-1"
 							/>
-							<span>{item.label}</span>
-							{item.supported ? null : <span className="text-xs text-muted-foreground">Backend chưa hỗ trợ</span>}
+							<span className="flex flex-col">
+								<span>{item.label}</span>
+								{item.hint ? <span className="text-xs text-muted-foreground">{item.hint}</span> : null}
+							</span>
 						</label>
 					))}
 				</fieldset>
 				<label className="grid gap-1 text-sm">
 					Ghi chú (tùy chọn, tối đa {NOTE_MAX} ký tự)
-					<Textarea maxLength={NOTE_MAX} value={note} disabled={pending} onChange={(event) => setNote(event.target.value)} />
+					<Textarea
+						maxLength={NOTE_MAX}
+						value={note}
+						disabled={pending}
+						onChange={(event) => setNote(event.target.value)}
+					/>
 				</label>
 				{error ? <InlineMessage tone="error">{error}</InlineMessage> : null}
 				{success ? <InlineMessage tone="success">{success}</InlineMessage> : null}
 				<div className="flex justify-end">
-					<Button type="submit" disabled={!valid || pending}>{pending ? "Đang gửi…" : "Gửi phản hồi"}</Button>
+					<Button type="submit" disabled={!valid || pending}>
+						{pending ? "Đang gửi…" : "Gửi phản hồi"}
+					</Button>
 				</div>
 			</form>
 		</details>

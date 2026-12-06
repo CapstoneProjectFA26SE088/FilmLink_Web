@@ -14,6 +14,7 @@ import {
 	OrderPaymentRecordSchema,
 	OrderQuoteSchema,
 	OrderSummaryPageSchema,
+	PaymentLinkSchema,
 	ServiceOrderPaymentSchema,
 	VnpaySandboxUrlSchema,
 } from "@/lib/api-schemas";
@@ -47,6 +48,7 @@ export type FilmLabSummary = z.infer<typeof FilmLabSummarySchema>;
 export type FilmLab = z.infer<typeof FilmLabSchema>;
 
 export type OrderPayment = z.infer<typeof OrderPaymentRecordSchema>;
+export type PaymentLink = z.infer<typeof PaymentLinkSchema>;
 export type ServiceOrderPayment = z.infer<typeof ServiceOrderPaymentSchema>;
 export type OrderStatus = z.infer<typeof OrderSummarySchema>["status"];
 export type OrderSummary = z.infer<typeof OrderSummarySchema>;
@@ -186,6 +188,8 @@ export const photographerApi = {
 	/** SPIKE on backend: standalone VNPay sandbox link, not tied to any order (no DB record). */
 	vnpaySandboxUrl: (amountVnd: number) =>
 		request("payments/vnpay/sandbox-url", VnpaySandboxUrlSchema, json({ amountVnd, locale: "vn" })),
+	createOrderPaymentUrl: (id: number) =>
+		request(`payments/by-order/${id}/payment-url`, PaymentLinkSchema, json({})),
 	cancelQuote: (id: number) => request(`orders/${id}/cancellation-quote`, CancellationQuoteSchema),
 	cancelOrder: (id: number, reason: string) => request(`orders/${id}/cancel`, OrderDetailSchema, json({ reason })),
 	confirmReceipt: (id: number) => request(`orders/${id}/confirm-receipt`, OrderDetailSchema, json({})),
