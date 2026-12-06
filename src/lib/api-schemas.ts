@@ -657,6 +657,17 @@ export const VnpaySandboxUrlSchema = z
     paymentUrl: z.string().min(1),
   });
 
+export const PaymentReturnSchema = z.object({
+  transactionCode: z.string().nullable().optional().default(null),
+  success: z.boolean(),
+  responseCode: z.string().nullable().optional().default(null),
+  message: z.string().nullable().optional().default(null),
+  amountVnd: z.number().int().nonnegative().nullable().optional().default(null),
+  serviceOrderId: PositiveIdSchema.nullable().optional().default(null),
+  consignmentSaleId: PositiveIdSchema.nullable().optional().default(null),
+  paymentStatus: z.string().nullable().optional().default(null),
+});
+
 export const NotificationTypeSchema = z.enum([
   "SECURITY",
   "ORDER_STATUS",

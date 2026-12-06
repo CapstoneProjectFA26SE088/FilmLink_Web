@@ -15,6 +15,7 @@ import {
 	OrderQuoteSchema,
 	OrderSummaryPageSchema,
 	PaymentLinkSchema,
+	PaymentReturnSchema,
 	ServiceOrderPaymentSchema,
 	VnpaySandboxUrlSchema,
 } from "@/lib/api-schemas";
@@ -49,6 +50,7 @@ export type FilmLab = z.infer<typeof FilmLabSchema>;
 
 export type OrderPayment = z.infer<typeof OrderPaymentRecordSchema>;
 export type PaymentLink = z.infer<typeof PaymentLinkSchema>;
+export type PaymentReturn = z.infer<typeof PaymentReturnSchema>;
 export type ServiceOrderPayment = z.infer<typeof ServiceOrderPaymentSchema>;
 export type OrderStatus = z.infer<typeof OrderSummarySchema>["status"];
 export type OrderSummary = z.infer<typeof OrderSummarySchema>;
@@ -188,8 +190,18 @@ export const photographerApi = {
 	/** SPIKE on backend: standalone VNPay sandbox link, not tied to any order (no DB record). */
 	vnpaySandboxUrl: (amountVnd: number) =>
 		request("payments/vnpay/sandbox-url", VnpaySandboxUrlSchema, json({ amountVnd, locale: "vn" })),
-	createOrderPaymentUrl: (id: number) =>
-		request(`payments/by-order/${id}/payment-url`, PaymentLinkSchema, json({})),
+	createOrderPaymentUrl: (id: number, returnUrl?: string) =>
+		request(`payments/by-order/${id}/payment-url`, PaymentLinkSchema, json(returnUrl ? { returnUrl } : {})),
+	verifyVnpayReturn: async (search: string): Promise<PaymentReturn> => {
+		const normalized = search.startsWith("?") ? search : search ? `?${search}` : "";
+		const response = await fetch(`/api/public/payments/vnpay/return${normalized}`, { cache: "no-store" });
+		if (!response.ok) {
+			const body = (await response.json().catch(() => ({}))) as { message?: string; errorCode?: string };
+			throw new PhotographerApiError(response.status, body.message || "Không thể xác thực giao dịch VNPay.", body.errorCode);
+		}
+		const raw: unknown = await response.json();
+		return parseApiPayload(PaymentReturnSchema, raw, "payments/vnpay/return");
+	},
 	cancelQuote: (id: number) => request(`orders/${id}/cancellation-quote`, CancellationQuoteSchema),
 	cancelOrder: (id: number, reason: string) => request(`orders/${id}/cancel`, OrderDetailSchema, json({ reason })),
 	confirmReceipt: (id: number) => request(`orders/${id}/confirm-receipt`, OrderDetailSchema, json({})),
@@ -230,5 +242,5 @@ export function isSafeHttpUrl(value: string | null): value is string {
 	}
 }
 
-export { formatDate, formatDateOnly, formatMoney } from "@/lib/format";
+export { formatDate, formatDateOnly, formatFileSize, formatMoney, shortSha256 } from "@/lib/format";
 export { orderStatusLabel, orderStatusTone } from "@/components/shared/status/labels";

@@ -24,7 +24,8 @@ function allowedGetPath(path: string[]) {
     /^film-labs\/\d+$/.test(joined) ||
     joined === "consignment-listings" ||
     /^consignment-listings\/\d+$/.test(joined) ||
-    /^film-labs\/\d+\/consignment-slots$/.test(joined)
+    /^film-labs\/\d+\/consignment-slots$/.test(joined) ||
+    joined === "payments/vnpay/return"
   )
 }
 
