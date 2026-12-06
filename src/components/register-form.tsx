@@ -138,11 +138,11 @@ export function RegisterForm({
     <div className={cn("flex flex-col gap-6", className)} {...props}>
       <Card>
         <CardHeader>
-          <CardTitle>{awaitingOtp ? "Verify your email" : "Create an account"}</CardTitle>
+          <CardTitle>{awaitingOtp ? "Xác thực email" : "Tạo tài khoản"}</CardTitle>
           <CardDescription>
             {awaitingOtp
-              ? `Enter the verification code sent to ${email}`
-              : "Enter your information below to create your account"}
+              ? `Nhập mã xác thực đã gửi tới ${email}`
+              : "Nhập thông tin bên dưới để tạo tài khoản FilmLink của bạn."}
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -150,7 +150,7 @@ export function RegisterForm({
             <form method="post" onSubmit={handleVerify}>
               <FieldGroup>
                 <Field>
-                  <FieldLabel htmlFor="otp">Email verification code</FieldLabel>
+                  <FieldLabel htmlFor="otp">Mã xác thực email</FieldLabel>
                   <Input
                     id="otp"
                     name="otp"
@@ -162,19 +162,19 @@ export function RegisterForm({
                     placeholder="123456"
                     required
                   />
-                  <FieldDescription>The code contains 6 digits.</FieldDescription>
+                  <FieldDescription>Mã gồm 6 chữ số.</FieldDescription>
                 </Field>
                 {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
                 {notice ? <p role="status" className="text-sm text-muted-foreground">{notice}</p> : null}
                 <Field>
                   <Button type="submit" disabled={!hydrated || pending}>
-                    {pending ? "Verifying…" : "Verify email"}
+                    {pending ? "Đang xác thực…" : "Xác thực email"}
                   </Button>
                   <Button type="button" variant="outline" disabled={resending} onClick={handleResend}>
-                    {resending ? "Sending…" : "Resend code"}
+                    {resending ? "Đang gửi lại…" : "Gửi lại mã"}
                   </Button>
                   <FieldDescription className="text-center">
-                    Already have an account? <Link href="/login">Sign in</Link>
+                    Đã có tài khoản? <Link href="/login">Đăng nhập</Link>
                   </FieldDescription>
                 </Field>
               </FieldGroup>
@@ -183,7 +183,7 @@ export function RegisterForm({
             <form method="post" onSubmit={handleRegister}>
               <FieldGroup>
                 <Field>
-                  <FieldLabel htmlFor="full-name">Full Name</FieldLabel>
+                  <FieldLabel htmlFor="full-name">Họ và tên</FieldLabel>
                   <Input
                     id="full-name"
                     name="fullName"
@@ -201,17 +201,17 @@ export function RegisterForm({
                     id="email"
                     name="email"
                     type="email"
-                    placeholder="m@example.com"
+                    placeholder="ban@example.com"
                     autoComplete="email"
                     maxLength={255}
                     required
                   />
                   <FieldDescription>
-                    We&apos;ll use this address to verify your account.
+                    Địa chỉ này dùng để xác thực tài khoản và nhận thông báo đơn hàng.
                   </FieldDescription>
                 </Field>
                 <Field>
-                  <FieldLabel htmlFor="password">Password</FieldLabel>
+                  <FieldLabel htmlFor="password">Mật khẩu</FieldLabel>
                   <Input
                     id="password"
                     name="password"
@@ -222,11 +222,11 @@ export function RegisterForm({
                     required
                   />
                   <FieldDescription>
-                    Use 8–72 characters with at least one letter and one number.
+                    Dùng 8–72 ký tự, gồm ít nhất một chữ cái và một chữ số.
                   </FieldDescription>
                 </Field>
                 <Field>
-                  <FieldLabel htmlFor="confirm-password">Confirm Password</FieldLabel>
+                  <FieldLabel htmlFor="confirm-password">Xác nhận mật khẩu</FieldLabel>
                   <Input
                     id="confirm-password"
                     name="confirmPassword"
@@ -245,7 +245,7 @@ export function RegisterForm({
                   />
                   <FieldContent>
                     <FieldLabel htmlFor="terms-accepted">
-                      I agree to the terms of service.
+                      Tôi đồng ý với điều khoản sử dụng.
                     </FieldLabel>
                   </FieldContent>
                 </Field>
@@ -253,18 +253,18 @@ export function RegisterForm({
                 {notice ? <p role="status" className="text-sm text-muted-foreground">{notice}</p> : null}
                 <Field>
                   <Button type="submit" disabled={!hydrated || pending}>
-                    {pending ? "Creating account…" : "Create Account"}
+                    {pending ? "Đang tạo tài khoản…" : "Tạo tài khoản"}
                   </Button>
                   <Button
                     variant="outline"
                     type="button"
                     disabled
-                    aria-label="Google sign-up is not available yet"
+                    aria-label="Đăng ký bằng Google hiện chưa khả dụng"
                   >
-                    Sign up with Google
+                    Đăng ký bằng Google
                   </Button>
                   <FieldDescription className="text-center">
-                    Already have an account? <Link href="/login">Sign in</Link>
+                    Đã có tài khoản? <Link href="/login">Đăng nhập</Link>
                   </FieldDescription>
                 </Field>
               </FieldGroup>
