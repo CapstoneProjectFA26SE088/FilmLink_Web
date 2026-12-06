@@ -38,8 +38,11 @@ export function OrderPaymentPanel({
 	onPaymentSettled?: () => void;
 }) {
 	const queryClient = useQueryClient();
-	const embeddedUrl = orderPaymentUrl(order);
-	const amount = order.finalTotalVnd ?? order.estimatedTotalVnd ?? 0;
+	const isTopUp = order.status === "AWAITING_TOP_UP";
+	const embeddedUrl = isTopUp ? null : orderPaymentUrl(order);
+	const amount = isTopUp
+		? (order.outstandingVnd ?? 0)
+		: (order.finalTotalVnd ?? order.estimatedTotalVnd ?? 0);
 
 	const [generatedUrl, setGeneratedUrl] = useState<string | null>(null);
 	const [linkPending, setLinkPending] = useState(false);
@@ -58,10 +61,15 @@ export function OrderPaymentPanel({
 	});
 
 	const items = useMemo(() => paymentsQuery.data ?? [], [paymentsQuery.data]);
-	const settled = useMemo(
-		() => items.some((item) => item.status === "SUCCEEDED" && item.purpose === "ORDER_PAYMENT"),
-		[items],
-	);
+	const settled = useMemo(() => {
+		if (isTopUp) {
+			return (
+				(order.outstandingVnd ?? 0) <= 0 ||
+				items.some((item) => item.status === "SUCCEEDED" && item.purpose === "ORDER_TOP_UP")
+			);
+		}
+		return items.some((item) => item.status === "SUCCEEDED" && item.purpose === "ORDER_PAYMENT");
+	}, [isTopUp, items, order.outstandingVnd]);
 
 	useEffect(() => {
 		if (settled && !settledNotifiedRef.current) {
@@ -78,7 +86,8 @@ export function OrderPaymentPanel({
 		try {
 			let targetUrl = activeCheckoutUrl;
 			if (!targetUrl) {
-				const link = await photographerApi.createOrderPaymentUrl(order.id);
+				const returnUrl = `${window.location.origin}/payments/vnpay-return`;
+				const link = await photographerApi.createOrderPaymentUrl(order.id, returnUrl);
 				targetUrl = safeHttpUrl(link.paymentUrl);
 				if (!targetUrl) {
 					throw new Error("Backend trả về liên kết thanh toán không hợp lệ.");
@@ -155,9 +164,11 @@ export function OrderPaymentPanel({
 
 	return (
 		<section className="order-tracking-card order-confirm-card" aria-labelledby="order-pay-heading">
-			<h2 id="order-pay-heading">Thanh toán đơn hàng</h2>
+			<h2 id="order-pay-heading">{isTopUp ? "Thanh toán phần chênh lệch" : "Thanh toán đơn hàng"}</h2>
 			<p className="order-card-description">
-				Đơn chọn thanh toán trực tuyến qua VNPay. Cần thanh toán {formatMoney(amount)} để Film Lab xác nhận đơn.
+				{isTopUp
+					? `Đơn phát sinh chi phí bổ sung sau kiểm đếm / dịch vụ thực tế. Cần thanh toán thêm ${formatMoney(amount)} qua VNPay để tiếp tục.`
+					: `Đơn chọn thanh toán trực tuyến qua VNPay. Cần thanh toán ${formatMoney(amount)} để Film Lab xác nhận đơn.`}
 			</p>
 
 			<div className="order-card-actions">
@@ -171,9 +182,11 @@ export function OrderPaymentPanel({
 						? "Đã ghi nhận thanh toán"
 						: linkPending
 							? "Đang tạo link VNPay…"
-							: activeCheckoutUrl
-								? "Mở cổng VNPay"
-								: "Thanh toán qua VNPay"}
+							: isTopUp
+								? "Thanh toán phần chênh lệch"
+								: activeCheckoutUrl
+									? "Mở cổng VNPay"
+									: "Thanh toán qua VNPay"}
 				</Button>
 				{pollingActive && !settled ? (
 					<Button

@@ -14,7 +14,7 @@ import {
 import { InlineMessage } from "@/components/shared/feedback/inline-message";
 import { StatePanel } from "@/components/shared/feedback/state-panel";
 import { SignedMediaImage } from "@/components/shared/media/signed-media-image";
-import { formatDate } from "@/lib/format";
+import { formatDate, formatFileSize, shortSha256 } from "@/lib/format";
 import { useUserWorkspace } from "../user-workspace";
 import {
 	errorMessage,
@@ -312,7 +312,10 @@ export function PhotographerArchiveDetail({ archiveRollId }: { archiveRollId: nu
 				</InlineMessage>
 			) : null}
 
-			<h2 className="archive-section-title">Ảnh xem trước</h2>
+			<h2 className="archive-section-title">Ảnh xem trước &amp; Chứng nhận bản quyền</h2>
+			<InlineMessage tone="info" className="photographer-message">
+				Ảnh xem trước gắn watermark bảo vệ bản quyền FilmLink và kèm mã băm SHA-256 kiểm chứng toàn vẹn từng khung hình.
+			</InlineMessage>
 			{roll.previews.length ? (
 				<div className="archive-preview-grid">
 					{roll.previews.map((preview, index) => (
@@ -334,7 +337,10 @@ export function PhotographerArchiveDetail({ archiveRollId }: { archiveRollId: nu
 								/>
 							</div>
 							<span>
-								Khung {preview.frameNumber} · {preview.widthPx}×{preview.heightPx}
+								Khung {preview.frameNumber} · {preview.widthPx}×{preview.heightPx} · {formatFileSize(preview.sizeBytes)}
+							</span>
+							<span className="text-[11px] font-mono text-muted-foreground" title={preview.checksumSha256}>
+								SHA-256: {shortSha256(preview.checksumSha256)}
 							</span>
 						</button>
 					))}
@@ -363,7 +369,7 @@ export function PhotographerArchiveDetail({ archiveRollId }: { archiveRollId: nu
 						</DialogTitle>
 						<DialogDescription>
 							{activePreview
-								? `${activePreview.widthPx}×${activePreview.heightPx} px · ${roll.orderCode}`
+								? `${activePreview.widthPx}×${activePreview.heightPx} px · ${formatFileSize(activePreview.sizeBytes)} · SHA-256 ${shortSha256(activePreview.checksumSha256)} · ${roll.orderCode}`
 								: ""}
 						</DialogDescription>
 					</DialogHeader>

@@ -440,7 +440,13 @@ export function PhotographerOrderDetail({ orderId }: { orderId: number }) {
 						)}
 					</section>
 
-					{order.status === "AWAITING_PAYMENT" ? (
+					{order.status === "AWAITING_TOP_UP" && (order.outstandingVnd ?? 0) > 0 ? (
+						<InlineMessage tone="warning" className="photographer-message">
+							Đơn có khoản chênh lệch {formatMoney(order.outstandingVnd)} cần thanh toán bổ sung qua VNPay.
+						</InlineMessage>
+					) : null}
+
+					{order.status === "AWAITING_PAYMENT" || order.status === "AWAITING_TOP_UP" ? (
 						<OrderPaymentPanel order={order} onPaymentSettled={() => void orderQuery.refetch()} />
 					) : null}
 
