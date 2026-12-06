@@ -46,3 +46,28 @@ export function shortSha256(checksum: string | null | undefined) {
 	const clean = checksum.trim();
 	return clean.length > 14 ? `${clean.slice(0, 8)}…${clean.slice(-6)}` : clean;
 }
+
+/** Build URL query string omitting null, undefined, and empty-string entries. */
+export function buildQuery(params: Record<string, string | number | null | undefined>) {
+	const search = new URLSearchParams();
+	for (const [key, value] of Object.entries(params)) {
+		if (value !== null && value !== undefined && value !== "") search.set(key, String(value));
+	}
+	const qs = search.toString();
+	return qs ? `?${qs}` : "";
+}
+
+/** Total price of a film roll including scan, push/pull, and express surcharges. */
+export function rollTotalPrice(roll: {
+	unitPriceVnd: number;
+	scanOptionPriceVnd?: number | null;
+	pushPullSurchargeVnd?: number | null;
+	expressSurchargeVnd?: number | null;
+}) {
+	return (
+		roll.unitPriceVnd +
+		(roll.scanOptionPriceVnd ?? 0) +
+		(roll.pushPullSurchargeVnd ?? 0) +
+		(roll.expressSurchargeVnd ?? 0)
+	);
+}

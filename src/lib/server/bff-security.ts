@@ -79,6 +79,18 @@ export function hasValidMagicBytes(bytes: Uint8Array, mimeType: string): boolean
   }
 }
 
+function inferUploadedMimeType(item: File): string {
+  const raw = item.type.split(";", 1)[0].trim().toLowerCase()
+  if (raw === "image/jpg") return "image/jpeg"
+  if (raw && raw !== "application/octet-stream") return raw
+  const name = item.name.trim().toLowerCase()
+  if (name.endsWith(".jpg") || name.endsWith(".jpeg")) return "image/jpeg"
+  if (name.endsWith(".png")) return "image/png"
+  if (name.endsWith(".webp")) return "image/webp"
+  if (name.endsWith(".pdf")) return "application/pdf"
+  return raw
+}
+
 export async function isValidUploadedFile(
   item: FormDataEntryValue | null,
   maxBytes: number,
@@ -87,7 +99,7 @@ export async function isValidUploadedFile(
   if (!(item instanceof File) || item.size === 0 || item.size > maxBytes) {
     return false
   }
-  const normalizedType = item.type.toLowerCase()
+  const normalizedType = inferUploadedMimeType(item)
   if (!allowedTypes.has(normalizedType)) {
     return false
   }

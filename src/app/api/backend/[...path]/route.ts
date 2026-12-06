@@ -62,18 +62,40 @@ function uploadError(message: string, status = 400) {
   return NextResponse.json({ message }, { status })
 }
 
-async function prepareOrderMultipart(request: NextRequest, action: OrderUpload) {
+function tokenDisallowsLabRole(accessToken: string): boolean {
+  const parts = accessToken.split(".")
+  if (parts.length !== 3) return false
+  try {
+    const payloadJson = Buffer.from(parts[1], "base64url").toString("utf8")
+    const claims = JSON.parse(payloadJson) as { role?: unknown; roles?: unknown }
+    if (typeof claims.role === "string" && claims.role.trim()) {
+      return claims.role.trim().toUpperCase() !== "FILM_LAB_OWNER"
+    }
+    if (Array.isArray(claims.roles) && claims.roles.length > 0) {
+      return !claims.roles.some((r) => typeof r === "string" && r.toUpperCase().includes("FILM_LAB_OWNER"))
+    }
+    return false
+  } catch {
+    return false
+  }
+}
+
+async function readBoundedFormData(
+  request: NextRequest,
+  maxBytes: number,
+  invalidTypeMsg: string,
+  tooLargeMsg: string,
+  invalidDataMsg: string
+): Promise<FormData | NextResponse> {
   const contentType = request.headers.get("content-type")
   if (contentType?.split(";", 1)[0].trim().toLowerCase() !== "multipart/form-data") {
-    return uploadError("Yêu cầu tải ảnh phải dùng multipart/form-data.", 415)
+    return uploadError(invalidTypeMsg, 415)
   }
-  // Damage reports allow ten 10 MiB photos plus the JSON part and multipart framing.
-  const maxBytes = action === "damage" ? 10 * MAX_LAB_IMAGE_BYTES + 1024 * 1024 : MAX_ORDER_MULTIPART_BYTES
-  const tooLarge = () => uploadError(`Tổng dung lượng tải lên không được vượt quá ${maxBytes / 1024 / 1024} MB.`, 413)
-  if (Number(request.headers.get("content-length")) > maxBytes) return tooLarge()
-  if (!request.body) return uploadError("Dữ liệu tải lên không hợp lệ.")
+  if (Number(request.headers.get("content-length") || 0) > maxBytes) {
+    return uploadError(tooLargeMsg, 413)
+  }
+  if (!request.body) return uploadError(invalidDataMsg)
 
-  let incoming: FormData
   let count = 0
   const limitedBody = request.body.pipeThrough(new TransformStream<Uint8Array, Uint8Array>({
     transform(chunk, controller) {
@@ -83,10 +105,44 @@ async function prepareOrderMultipart(request: NextRequest, action: OrderUpload) 
     },
   }))
   try {
-    incoming = await new Response(limitedBody, { headers: { "content-type": contentType } }).formData()
+    return await new Response(limitedBody, { headers: { "content-type": contentType } }).formData()
   } catch {
-    return count > maxBytes ? tooLarge() : uploadError("Dữ liệu tải lên không hợp lệ.")
+    return count > maxBytes ? uploadError(tooLargeMsg, 413) : uploadError(invalidDataMsg)
   }
+}
+
+async function readJsonDataPart(
+  incoming: FormData
+): Promise<{ ok: true; metadata: Record<string, unknown> } | { ok: false; response: NextResponse }> {
+  const data = incoming.get("data")
+  if (
+    !(data instanceof File) || data.type.split(";", 1)[0] !== "application/json"
+    || data.size === 0 || data.size > 64_000 || incoming.getAll("data").length !== 1
+  ) {
+    return { ok: false, response: uploadError("Phần data JSON không hợp lệ.") }
+  }
+  try {
+    const parsed: unknown = JSON.parse(await data.text())
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return { ok: false, response: uploadError("Phần data JSON không hợp lệ.") }
+    }
+    return { ok: true, metadata: parsed as Record<string, unknown> }
+  } catch {
+    return { ok: false, response: uploadError("Phần data JSON không hợp lệ.") }
+  }
+}
+
+async function prepareOrderMultipart(request: NextRequest, action: OrderUpload) {
+  // Damage reports allow ten 10 MiB photos plus the JSON part and multipart framing.
+  const maxBytes = action === "damage" ? 10 * MAX_LAB_IMAGE_BYTES + 1024 * 1024 : MAX_ORDER_MULTIPART_BYTES
+  const incoming = await readBoundedFormData(
+    request,
+    maxBytes,
+    "Yêu cầu tải ảnh phải dùng multipart/form-data.",
+    `Tổng dung lượng tải lên không được vượt quá ${maxBytes / 1024 / 1024} MB.`,
+    "Dữ liệu tải lên không hợp lệ."
+  )
+  if (incoming instanceof NextResponse) return incoming
 
   if (action === "scans") {
     const files = incoming.getAll("files")
@@ -99,24 +155,12 @@ async function prepareOrderMultipart(request: NextRequest, action: OrderUpload) 
     return incoming
   }
 
-  const data = incoming.get("data")
-  if (
-    !(data instanceof File) || data.type.split(";", 1)[0] !== "application/json"
-    || data.size === 0 || data.size > 64_000 || incoming.getAll("data").length !== 1
-    || [...incoming.keys()].some((key) => key !== "data" && key !== "photos")
-  ) {
+  if ([...incoming.keys()].some((key) => key !== "data" && key !== "photos")) {
     return uploadError("Phần data JSON không hợp lệ.")
   }
-  let metadata: Record<string, unknown>
-  try {
-    const parsed: unknown = JSON.parse(await data.text())
-    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-      return uploadError("Phần data JSON không hợp lệ.")
-    }
-    metadata = parsed as Record<string, unknown>
-  } catch {
-    return uploadError("Phần data JSON không hợp lệ.")
-  }
+  const jsonPart = await readJsonDataPart(incoming)
+  if (!jsonPart.ok) return jsonPart.response
+  const metadata = jsonPart.metadata
   if (action === "damage" && !validDamageNote(metadata.damageNote)) {
     return uploadError("Mô tả tình trạng hỏng phải có từ 1 đến 500 ký tự.")
   }
@@ -132,29 +176,15 @@ async function prepareOrderMultipart(request: NextRequest, action: OrderUpload) 
 }
 
 async function prepareConsignmentMultipart(request: NextRequest, action: ConsignmentUpload) {
-  const contentType = request.headers.get("content-type")
-  if (contentType?.split(";", 1)[0].trim().toLowerCase() !== "multipart/form-data") {
-    return uploadError("Yêu cầu tải ảnh ký gửi phải dùng multipart/form-data.", 415)
-  }
   const maxBytes = MAX_CONSIGNMENT_PHOTOS * MAX_LAB_IMAGE_BYTES + 1024 * 1024
-  const tooLarge = () => uploadError(`Tổng dung lượng tải lên không được vượt quá ${maxBytes / 1024 / 1024} MB.`, 413)
-  if (Number(request.headers.get("content-length")) > maxBytes) return tooLarge()
-  if (!request.body) return uploadError("Dữ liệu tải lên không hợp lệ.")
-
-  let incoming: FormData
-  let count = 0
-  const limitedBody = request.body.pipeThrough(new TransformStream<Uint8Array, Uint8Array>({
-    transform(chunk, controller) {
-      count += chunk.byteLength
-      if (count > maxBytes) controller.error(new Error("Upload limit exceeded"))
-      else controller.enqueue(chunk)
-    },
-  }))
-  try {
-    incoming = await new Response(limitedBody, { headers: { "content-type": contentType } }).formData()
-  } catch {
-    return count > maxBytes ? tooLarge() : uploadError("Dữ liệu tải lên không hợp lệ.")
-  }
+  const incoming = await readBoundedFormData(
+    request,
+    maxBytes,
+    "Yêu cầu tải ảnh ký gửi phải dùng multipart/form-data.",
+    `Tổng dung lượng tải lên không được vượt quá ${maxBytes / 1024 / 1024} MB.`,
+    "Dữ liệu tải lên không hợp lệ."
+  )
+  if (incoming instanceof NextResponse) return incoming
 
   if ([...incoming.keys()].some((key) => key !== "data" && key !== "photos")) {
     return uploadError("Trường dữ liệu ký gửi không hợp lệ.")
@@ -163,21 +193,9 @@ async function prepareConsignmentMultipart(request: NextRequest, action: Consign
   const data = incoming.get("data")
   let metadata: Record<string, unknown> = {}
   if (action === "condition-report" || data !== null) {
-    if (
-      !(data instanceof File) || data.type.split(";", 1)[0] !== "application/json"
-      || data.size === 0 || data.size > 64_000 || incoming.getAll("data").length !== 1
-    ) {
-      return uploadError("Phần data JSON không hợp lệ.")
-    }
-    try {
-      const parsed: unknown = JSON.parse(await data.text())
-      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-        return uploadError("Phần data JSON không hợp lệ.")
-      }
-      metadata = parsed as Record<string, unknown>
-    } catch {
-      return uploadError("Phần data JSON không hợp lệ.")
-    }
+    const jsonPart = await readJsonDataPart(incoming)
+    if (!jsonPart.ok) return jsonPart.response
+    metadata = jsonPart.metadata
   }
 
   const photos = incoming.getAll("photos")
@@ -208,29 +226,15 @@ async function prepareConsignmentMultipart(request: NextRequest, action: Consign
 }
 
 async function prepareSimulationMultipart(request: NextRequest) {
-  const contentType = request.headers.get("content-type")
-  if (contentType?.split(";", 1)[0].trim().toLowerCase() !== "multipart/form-data") {
-    return uploadError("Yêu cầu giả lập film phải dùng multipart/form-data.", 415)
-  }
   const maxBytes = MAX_LAB_IMAGE_BYTES + 64 * 1024
-  const tooLarge = () => uploadError("Ảnh giả lập không được vượt quá 10 MB.", 413)
-  if (Number(request.headers.get("content-length") || 0) > maxBytes) return tooLarge()
-  if (!request.body) return uploadError("Dữ liệu tải ảnh giả lập không hợp lệ.")
-
-  let incoming: FormData
-  let count = 0
-  const limitedBody = request.body.pipeThrough(new TransformStream<Uint8Array, Uint8Array>({
-    transform(chunk, controller) {
-      count += chunk.byteLength
-      if (count > maxBytes) controller.error(new Error("Upload limit exceeded"))
-      else controller.enqueue(chunk)
-    },
-  }))
-  try {
-    incoming = await new Response(limitedBody, { headers: { "content-type": contentType } }).formData()
-  } catch {
-    return count > maxBytes ? tooLarge() : uploadError("Dữ liệu tải ảnh giả lập không hợp lệ.")
-  }
+  const incoming = await readBoundedFormData(
+    request,
+    maxBytes,
+    "Yêu cầu giả lập film phải dùng multipart/form-data.",
+    "Ảnh giả lập không được vượt quá 10 MB.",
+    "Dữ liệu tải ảnh giả lập không hợp lệ."
+  )
+  if (incoming instanceof NextResponse) return incoming
 
   const allowedKeys = new Set(["file", "filmStockId", "formatPreset", "pushPullStops"])
   if ([...incoming.keys()].some((key) => !allowedKeys.has(key)) || incoming.getAll("file").length !== 1) {
@@ -248,7 +252,7 @@ async function prepareSimulationMultipart(request: NextRequest) {
 
   const file = incoming.get("file")
   if (file instanceof File && file.size > MAX_LAB_IMAGE_BYTES) {
-    return tooLarge()
+    return uploadError("Ảnh giả lập không được vượt quá 10 MB.", 413)
   }
   if (!(file instanceof File) || !(await isValidUploadedFile(file, MAX_LAB_IMAGE_BYTES, HANDOVER_IMAGE_TYPES))) {
     return uploadError("Vui lòng chọn một ảnh JPG hoặc PNG hợp lệ tối đa 10 MB.")
@@ -280,7 +284,7 @@ async function callBackend(
     headers,
     body,
     cache: "no-store",
-    signal: AbortSignal.timeout(20_000),
+    signal: AbortSignal.timeout(body instanceof FormData ? 60_000 : 20_000),
   })
 }
 
@@ -329,6 +333,12 @@ async function proxy(request: NextRequest, context: RouteContext) {
       if (prepared instanceof NextResponse) return prepared
       body = prepared
     } else if (consignmentUpload) {
+      if (tokenDisallowsLabRole(accessToken)) {
+        return NextResponse.json(
+          { errorCode: "FORBIDDEN", message: "Chỉ tài khoản Film Lab Owner mới có quyền tải ảnh ký gửi." },
+          { status: 403 }
+        )
+      }
       const prepared = await prepareConsignmentMultipart(request, consignmentUpload)
       if (prepared instanceof NextResponse) return prepared
       body = prepared
