@@ -14,11 +14,13 @@ export function MachineIncidentsDialog({
 	machine,
 	onClose,
 	busy,
+	resolveError,
 	onResolveIncident,
 }: {
 	machine: Machine | null;
 	onClose: () => void;
 	busy: boolean;
+	resolveError?: string;
 	onResolveIncident: (machineId: number, incidentId: number) => Promise<void>;
 }) {
 	const [openOnly, setOpenOnly] = useState(true);
@@ -65,6 +67,7 @@ export function MachineIncidentsDialog({
 						Tải lại
 					</Button>
 				</div>
+				{resolveError ? <InlineMessage tone="error">{resolveError}</InlineMessage> : null}
 				{incidentsQuery.isError ? (
 					<InlineMessage tone="error">
 						{incidentsQuery.error instanceof Error ? incidentsQuery.error.message : "Không tải được lịch sử sự cố."}

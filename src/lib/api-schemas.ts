@@ -274,10 +274,10 @@ export const OrderPrintLineSchema = z.object({
   filmRollId: PositiveIdSchema.nullable().optional().default(null),
   rollSequence: z.number().int().positive().nullable().optional().default(null),
   printSizeId: PositiveIdSchema,
-  code: z.string().min(1),
-  displayName: z.string().min(1),
-  widthMm: z.number().int().positive(),
-  heightMm: z.number().int().positive(),
+  code: z.string().min(1).nullable().optional().default(null),
+  displayName: z.string().min(1).nullable().optional().default(null),
+  widthMm: z.number().int().positive().nullable().optional().default(null),
+  heightMm: z.number().int().positive().nullable().optional().default(null),
   quantity: z.number().int().positive(),
   unitPriceVnd: z.number().int().nonnegative(),
   amountVnd: z.number().int().nonnegative(),
@@ -753,7 +753,7 @@ export const FilmSimulationResponseSchema = z.object({
 
 export const BuyerSaleListingBriefSchema = z.object({
   id: PositiveIdSchema,
-  title: z.string().min(1),
+  title: z.string().min(1).nullable().optional().default(null),
   thumbnailUrl: z.string().nullable().optional().default(null),
 });
 
@@ -803,7 +803,7 @@ export const ConsignmentItemOverviewSchema = z.object({
   sellerAccountId: PositiveIdSchema.nullable().optional().default(null),
   sellerName: z.string().nullable().optional().default(null),
   grade: z.string().nullable().optional().default(null),
-  desiredPriceVnd: z.number().int().nonnegative(),
+  desiredPriceVnd: z.number().int().nonnegative().nullable().optional().default(null),
   agreedPriceVnd: z.number().int().nonnegative().nullable().optional().default(null),
   pendingOffer: PendingOfferSchema.nullable().optional().default(null),
   listing: ListingBriefSchema.nullable().optional().default(null),
@@ -817,7 +817,7 @@ export const ConsignmentItemOverviewPageSchema = createPageResponseSchema(Consig
 
 export const ConsignmentItemDetailSchema = z.object({
   item: ConsignmentItemOverviewSchema,
-  sellerName: z.string().min(1),
+  sellerName: z.string().min(1).nullable().optional().default(null),
   sellerPhone: z.string().nullable().optional().default(null),
   sellerDescription: z.string().nullable().optional().default(null),
   offers: z.array(PriceOfferResponseSchema),
@@ -828,7 +828,7 @@ export const SellerBookingSummarySchema = z.object({
   id: PositiveIdSchema,
   bookingCode: z.string().min(1),
   filmLabId: PositiveIdSchema,
-  labName: z.string().min(1),
+  labName: z.string().min(1).nullable().optional().default(null),
   slotStartAt: z.string().min(1),
   slotEndAt: z.string().min(1),
   status: z.string().min(1),
@@ -841,7 +841,7 @@ export const SellerBookingSummaryPageSchema = createPageResponseSchema(SellerBoo
 export const SellerSaleSummarySchema = z.object({
   id: PositiveIdSchema,
   saleCode: z.string().min(1),
-  itemName: z.string().min(1),
+  itemName: z.string().min(1).nullable().optional().default(null),
   status: z.string().min(1),
   itemPriceVnd: z.number().int().nonnegative(),
   consignmentFeeVnd: z.number().int().nonnegative(),
@@ -858,18 +858,18 @@ export const LabBookingSummarySchema = z.object({
   id: PositiveIdSchema,
   bookingCode: z.string().min(1),
   sellerAccountId: PositiveIdSchema,
-  sellerName: z.string().min(1),
+  sellerName: z.string().min(1).nullable().optional().default(null),
   slotStartAt: z.string().min(1),
   status: z.string().min(1),
-  itemName: z.string().min(1),
+  itemName: z.string().min(1).nullable().optional().default(null),
 });
 
 export const LabSaleSummarySchema = z.object({
   id: PositiveIdSchema,
   saleCode: z.string().min(1),
-  itemName: z.string().min(1),
+  itemName: z.string().min(1).nullable().optional().default(null),
   buyerAccountId: PositiveIdSchema,
-  buyerName: z.string().min(1),
+  buyerName: z.string().min(1).nullable().optional().default(null),
   paymentMethod: z.string().min(1),
   handoverMethod: z.string().min(1),
   status: z.string().min(1),

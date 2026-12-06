@@ -16,6 +16,7 @@ import {
 } from "@/lib/photographer-api";
 
 const VNPAY_MIN_AMOUNT_VND = 10_000;
+const PAYMENT_LINK_REUSE_MAX_AGE_MS = 14 * 60_000;
 
 function safeHttpUrl(value: string | null | undefined): string | null {
 	const candidate = value ?? null;
@@ -44,7 +45,8 @@ export function OrderPaymentPanel({
 		? (order.outstandingVnd ?? 0)
 		: (order.finalTotalVnd ?? order.estimatedTotalVnd ?? 0);
 
-	const [generatedUrl, setGeneratedUrl] = useState<string | null>(null);
+	const linkKey = `${order.id}:${order.status}:${order.outstandingVnd ?? 0}`;
+	const [generatedLink, setGeneratedLink] = useState<{ url: string; key: string; expiresAt: number } | null>(null);
 	const [linkPending, setLinkPending] = useState(false);
 	const [pollingActive, setPollingActive] = useState(false);
 	const [endpointMissing404, setEndpointMissing404] = useState(false);
@@ -63,10 +65,7 @@ export function OrderPaymentPanel({
 	const items = useMemo(() => paymentsQuery.data ?? [], [paymentsQuery.data]);
 	const settled = useMemo(() => {
 		if (isTopUp) {
-			return (
-				(order.outstandingVnd ?? 0) <= 0 ||
-				items.some((item) => item.status === "SUCCEEDED" && item.purpose === "ORDER_TOP_UP")
-			);
+			return typeof order.outstandingVnd === "number" && order.outstandingVnd <= 0;
 		}
 		return items.some((item) => item.status === "SUCCEEDED" && item.purpose === "ORDER_PAYMENT");
 	}, [isTopUp, items, order.outstandingVnd]);
@@ -78,13 +77,20 @@ export function OrderPaymentPanel({
 		}
 	}, [onPaymentSettled, settled]);
 
-	const activeCheckoutUrl = generatedUrl ?? embeddedUrl;
+	const activeCheckoutUrl =
+		generatedLink && generatedLink.key === linkKey ? generatedLink.url : embeddedUrl;
 
 	async function startOrderVnpay() {
 		setLinkPending(true);
 		setNotice(null);
 		try {
-			let targetUrl = activeCheckoutUrl;
+			const reusableGenerated =
+				generatedLink &&
+				generatedLink.key === linkKey &&
+				Date.now() < generatedLink.expiresAt
+					? generatedLink.url
+					: null;
+			let targetUrl = reusableGenerated ?? embeddedUrl;
 			if (!targetUrl) {
 				const returnUrl = `${window.location.origin}/payments/vnpay-return`;
 				const link = await photographerApi.createOrderPaymentUrl(order.id, returnUrl);
@@ -92,7 +98,7 @@ export function OrderPaymentPanel({
 				if (!targetUrl) {
 					throw new Error("Backend trả về liên kết thanh toán không hợp lệ.");
 				}
-				setGeneratedUrl(targetUrl);
+				setGeneratedLink({ url: targetUrl, key: linkKey, expiresAt: Date.now() + PAYMENT_LINK_REUSE_MAX_AGE_MS });
 			}
 			window.open(targetUrl, "_blank", "noopener,noreferrer");
 			setPollingActive(true);

@@ -25,6 +25,7 @@ type SizeRow = {
 	displayName: string;
 	dimensions: string;
 	enabled: boolean;
+	discontinued: boolean;
 	tiers: TierRow[];
 };
 
@@ -38,6 +39,7 @@ function buildInitialRows(catalog: PrintSizeOption[], saved: LabPrintSizePrice[]
 			displayName: size.displayName,
 			dimensions: `${size.widthMm}×${size.heightMm} mm`,
 			enabled: Boolean(existing),
+			discontinued: false,
 			tiers: existing?.tiers.length
 				? existing.tiers.map((tier) => ({
 						minQuantity: String(tier.minQuantity),
@@ -52,8 +54,9 @@ function buildInitialRows(catalog: PrintSizeOption[], saved: LabPrintSizePrice[]
 				printSizeId: extra.printSizeId,
 				code: extra.code,
 				displayName: extra.displayName,
-				dimensions: "Khổ đã lưu",
+				dimensions: "Đã ngừng hỗ trợ",
 				enabled: true,
+				discontinued: true,
 				tiers: extra.tiers.map((tier) => ({
 					minQuantity: String(tier.minQuantity),
 					unitPriceVnd: String(tier.unitPriceVnd),
@@ -80,18 +83,30 @@ function mapPrintPriceError(error: unknown): string {
 
 function PrintPricesEditor({
 	initialRows,
+	dataVersion,
 	onRefresh,
 }: {
 	initialRows: SizeRow[];
+	dataVersion: string;
 	onRefresh: () => void;
 }) {
 	const queryClient = useQueryClient();
 	const [rows, setRows] = useState<SizeRow[]>(initialRows);
+	const [isDirty, setIsDirty] = useState(false);
+	const [syncedVersion, setSyncedVersion] = useState(dataVersion);
 	const [feedback, setFeedback] = useState<{ tone: "success" | "error"; text: string } | null>(null);
+
+	if (dataVersion !== syncedVersion) {
+		setSyncedVersion(dataVersion);
+		if (!isDirty) {
+			setRows(initialRows);
+		}
+	}
 
 	const saveMutation = useMutation({
 		mutationFn: (payload: Parameters<typeof replaceMyPrintPrices>[0]) => replaceMyPrintPrices(payload),
 		onSuccess: async (updated) => {
+			setIsDirty(false);
 			queryClient.setQueryData(["lab-owner", "print-prices"], updated);
 			await queryClient.invalidateQueries({ queryKey: ["lab-owner", "print-prices"] });
 			setFeedback({
@@ -107,6 +122,7 @@ function PrintPricesEditor({
 	});
 
 	function updateRow(printSizeId: number, updater: (row: SizeRow) => SizeRow) {
+		setIsDirty(true);
 		setFeedback(null);
 		setRows((current) => current.map((row) => (row.printSizeId === printSizeId ? updater(row) : row)));
 	}
@@ -185,6 +201,9 @@ function PrintPricesEditor({
 										<span className="font-normal text-muted-foreground">({row.dimensions})</span>
 									</label>
 									<div className="flex items-center gap-2">
+										{row.discontinued ? (
+											<StatusBadge label="Ngừng hoạt động — tắt trước khi lưu" tone="warning" />
+										) : null}
 										<StatusBadge label={row.enabled ? "Đang nhận in" : "Chưa bật"} tone={row.enabled ? "success" : "neutral"} />
 										{row.enabled ? (
 											<Button
@@ -303,7 +322,7 @@ export function PrintPricesPanel() {
 				/>
 			) : (
 				<PrintPricesEditor
-					key={dataVersion}
+					dataVersion={dataVersion}
 					initialRows={buildInitialRows(sizesQuery.data ?? [], printPricesQuery.data?.sizes ?? [])}
 					onRefresh={() => {
 						void sizesQuery.refetch();

@@ -88,6 +88,7 @@ export function UserWorkspace({ children, mode = "user" }: { children: ReactNode
 			.then(async (response) => {
 				if (controller.signal.aborted) return null;
 				if (response.status === 401) {
+					clearAppQueryCache();
 					setAccount(null);
 					router.replace("/login");
 					return null;

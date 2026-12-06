@@ -83,6 +83,7 @@ export function LabOwnerWorkspace({ children }: { children: ReactNode }) {
 					fetch("/api/backend/film-labs/me", { cache: "no-store", signal: controller.signal }),
 				]);
 				if (accountResponse.status === 401 || labResponse.status === 401) {
+					clearAppQueryCache();
 					router.replace("/login");
 					return;
 				}

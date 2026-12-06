@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, CheckCircle2, Handshake } from "lucide-react";
@@ -60,6 +60,15 @@ export function MarketplaceSection({
 	const [acceptingOffer, setAcceptingOffer] = useState(false);
 	const [acceptedOffer, setAcceptedOffer] = useState<PriceOffer | null>(null);
 	const [offerError, setOfferError] = useState<string | null>(null);
+	const [priceDraft, setPriceDraft] = useState<{ min: string; max: string } | null>(null);
+	const priceDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+	useEffect(
+		() => () => {
+			if (priceDebounceRef.current) clearTimeout(priceDebounceRef.current);
+		},
+		[],
+	);
 
 	const updateSearchParams = useCallback(
 		(mutator: (next: URLSearchParams) => void) => {
@@ -152,7 +161,7 @@ export function MarketplaceSection({
 			{screen === "catalog" ? (
 				<MarketplaceCatalog
 					listings={visibleListings}
-					totalElements={listingsQuery.data?.totalElements ?? visibleListings.length}
+					totalElements={search.trim() ? visibleListings.length : (listingsQuery.data?.totalElements ?? visibleListings.length)}
 					page={listingsQuery.data?.page ?? page}
 					totalPages={listingsQuery.data?.totalPages ?? 1}
 					hasNext={Boolean(listingsQuery.data?.hasNext)}
@@ -191,17 +200,22 @@ export function MarketplaceSection({
 						})
 					}
 					labs={labOptions}
-					minPrice={minPrice}
-					maxPrice={maxPrice}
-					onPriceChange={(nextMin, nextMax) =>
-						updateSearchParams((next) => {
-							if (nextMin) next.set("minPrice", nextMin);
-							else next.delete("minPrice");
-							if (nextMax) next.set("maxPrice", nextMax);
-							else next.delete("maxPrice");
-							next.delete("page");
-						})
-					}
+					minPrice={priceDraft?.min ?? minPrice}
+					maxPrice={priceDraft?.max ?? maxPrice}
+					onPriceChange={(nextMin, nextMax) => {
+						setPriceDraft({ min: nextMin, max: nextMax });
+						if (priceDebounceRef.current) clearTimeout(priceDebounceRef.current);
+						priceDebounceRef.current = setTimeout(() => {
+							setPriceDraft(null);
+							updateSearchParams((next) => {
+								if (nextMin) next.set("minPrice", nextMin);
+								else next.delete("minPrice");
+								if (nextMax) next.set("maxPrice", nextMax);
+								else next.delete("maxPrice");
+								next.delete("page");
+							});
+						}, 300);
+					}}
 					sort={sort}
 					onSortChange={(nextSort) =>
 						updateSearchParams((next) => {
@@ -211,7 +225,9 @@ export function MarketplaceSection({
 						})
 					}
 					hasActiveServerFilters={!isDefaultListingQuery}
-					onResetFilters={() =>
+					onResetFilters={() => {
+						if (priceDebounceRef.current) clearTimeout(priceDebounceRef.current);
+						setPriceDraft(null);
 						updateSearchParams((next) => {
 							next.delete("q");
 							next.delete("type");
@@ -221,8 +237,8 @@ export function MarketplaceSection({
 							next.delete("maxPrice");
 							next.delete("sort");
 							next.delete("page");
-						})
-					}
+						});
+					}}
 					onPageChange={(nextPage) =>
 						updateSearchParams((next) => {
 							if (nextPage > 0) next.set("page", String(nextPage));

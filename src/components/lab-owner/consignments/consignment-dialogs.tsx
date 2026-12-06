@@ -33,6 +33,29 @@ const CHECK_CODES_BY_TYPE: Record<string, readonly string[]> = {
 	FILM: ["EXPIRY_DATE", "STORAGE_CONDITIONS", "FACTORY_SEAL"],
 };
 
+const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
+const ALLOWED_IMAGE_MIME = new Set(["image/jpeg", "image/jpg", "image/png"]);
+
+function validateUploadedImages(files: File[], minCount: number, maxCount: number): string | null {
+	if (files.length < minCount || files.length > maxCount) {
+		return minCount > 0
+			? `Vui lòng chọn từ ${minCount} đến ${maxCount} ảnh JPG/PNG, tối đa 10 MB mỗi ảnh.`
+			: `Chỉ được đính kèm tối đa ${maxCount} ảnh JPG/PNG, tối đa 10 MB mỗi ảnh.`;
+	}
+	for (const file of files) {
+		const mime = file.type.split(";", 1)[0].trim().toLowerCase();
+		const lowerName = file.name.toLowerCase();
+		const extValid = lowerName.endsWith(".jpg") || lowerName.endsWith(".jpeg") || lowerName.endsWith(".png");
+		if (!((mime && ALLOWED_IMAGE_MIME.has(mime)) || (!mime && extValid))) {
+			return `Tệp "${file.name}" không phải ảnh JPG hoặc PNG hợp lệ.`;
+		}
+		if (file.size === 0 || file.size > MAX_IMAGE_BYTES) {
+			return `Ảnh "${file.name}" phải lớn hơn 0 B và không vượt quá 10 MB.`;
+		}
+	}
+	return null;
+}
+
 function ConditionReportForm({
 	detail,
 	onSuccess,
@@ -61,8 +84,9 @@ function ConditionReportForm({
 	function handleSubmit(event: FormEvent<HTMLFormElement>) {
 		event.preventDefault();
 		setValidationError(null);
-		if (conclusion === "ACCEPTED" && (photos.length < 4 || photos.length > 20)) {
-			setValidationError("Biên bản đạt kiểm định (ACCEPTED) cần từ 4 đến 20 ảnh thực tế JPG/PNG.");
+		const photoError = validateUploadedImages(photos, conclusion === "ACCEPTED" ? 4 : 0, 20);
+		if (photoError) {
+			setValidationError(photoError);
 			return;
 		}
 		if (conclusion === "DECLINED" && declineReason.trim().length < 20) {
@@ -372,6 +396,11 @@ function PublishListingForm({
 					{mutation.error instanceof Error ? mutation.error.message : "Không thể đăng bán sản phẩm."}
 				</InlineMessage>
 			) : null}
+			{!isPickupAtLab && !isDeliveryAvailable ? (
+				<InlineMessage tone="warning">
+					Vui lòng chọn ít nhất một hình thức bàn giao (nhận tại Lab hoặc giao hàng) để mở bán.
+				</InlineMessage>
+			) : null}
 			<div className="flex justify-end">
 				<Button type="submit" disabled={mutation.isPending || (!isPickupAtLab && !isDeliveryAvailable)}>
 					{mutation.isPending ? "Đang đăng bán…" : "Đăng bán lên chợ"}
@@ -431,7 +460,7 @@ export function LabConsignmentItemDialog({
 							<div>
 								<span className="text-xs text-muted-foreground">Người gửi</span>
 								<p className="font-medium">
-									{detail.sellerName}
+									{detail.sellerName ?? `#${detail.item.sellerAccountId ?? "—"}`}
 									{detail.sellerPhone ? ` · ${detail.sellerPhone}` : ""}
 								</p>
 							</div>
@@ -464,7 +493,7 @@ export function LabConsignmentItemDialog({
 						{needsInitialOffer ? (
 							<CreateOfferForm
 								itemId={detail.item.id}
-								suggestedPriceVnd={detail.item.desiredPriceVnd}
+								suggestedPriceVnd={detail.item.desiredPriceVnd ?? 0}
 								onSuccess={refresh}
 							/>
 						) : null}
@@ -508,6 +537,7 @@ export function LabConsignmentItemDialog({
 													alt={`Ảnh ${photo.displayOrder}`}
 													className="absolute inset-0"
 													sizes="100px"
+													onRefreshUrl={() => void detailQuery.refetch()}
 												/>
 											</div>
 										))}
@@ -546,14 +576,15 @@ export function LabSaleHandoverDialog({
 	function handleSubmit(event: FormEvent<HTMLFormElement>) {
 		event.preventDefault();
 		if (!sale) return;
-		if (photos.length < 1 || photos.length > 10) {
-			setValidationError("Vui lòng chọn từ 1 đến 10 ảnh bằng chứng bàn giao (JPG/PNG).");
+		const photoError = validateUploadedImages(photos, 1, 10);
+		if (photoError) {
+			setValidationError(photoError);
 			return;
 		}
 		setValidationError(null);
 		const formData = new FormData();
 		const payload = {
-			saleCode: (saleCode || sale.saleCode).trim() || undefined,
+			saleCode: saleCode.trim() || undefined,
 			note: note.trim() || undefined,
 		};
 		formData.append("data", new File([JSON.stringify(payload)], "data.json", { type: "application/json" }));
@@ -572,14 +603,14 @@ export function LabSaleHandoverDialog({
 				{sale ? (
 					<form onSubmit={handleSubmit} className="grid gap-3 text-sm">
 						<p className="text-xs text-muted-foreground">
-							Thiết bị: <strong>{sale.itemName}</strong> · Người mua: <strong>{sale.buyerName}</strong> ·{" "}
+							Thiết bị: <strong>{sale.itemName ?? "Thiết bị ký gửi"}</strong> · Người mua: <strong>{sale.buyerName ?? `#${sale.buyerAccountId}`}</strong> ·{" "}
 							{formatMoney(sale.totalVnd)}
 						</p>
 						<label className="grid gap-1">
 							<span>Mã đối chiếu đơn bán (Sale Code)</span>
 							<Input
 								maxLength={20}
-								value={saleCode || sale.saleCode}
+								value={saleCode}
 								onChange={(event) => setSaleCode(event.target.value)}
 							/>
 						</label>

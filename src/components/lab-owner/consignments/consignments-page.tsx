@@ -40,6 +40,18 @@ function ConsignmentSettingsPanel({
 	const [feeRate, setFeeRate] = useState(String(settings.consignmentFeeRate ?? 5));
 	const [slotMinutes, setSlotMinutes] = useState(String(settings.slotMinutes));
 	const [capacity, setCapacity] = useState(String(settings.appointmentsPerSlot));
+	const [isDirty, setIsDirty] = useState(false);
+	const [syncedUpdatedAt, setSyncedUpdatedAt] = useState(settings.updatedAt);
+
+	if (settings.updatedAt !== syncedUpdatedAt) {
+		setSyncedUpdatedAt(settings.updatedAt);
+		if (!isDirty) {
+			setAccepting(settings.isAcceptingConsignments);
+			setFeeRate(String(settings.consignmentFeeRate ?? 5));
+			setSlotMinutes(String(settings.slotMinutes));
+			setCapacity(String(settings.appointmentsPerSlot));
+		}
+	}
 
 	const mutation = useMutation({
 		mutationFn: () =>
@@ -49,7 +61,11 @@ function ConsignmentSettingsPanel({
 				slotMinutes: Number(slotMinutes),
 				appointmentsPerSlot: Number(capacity),
 			}),
-		onSuccess: (updated) => onSaved(updated),
+		onSuccess: (updated) => {
+			setIsDirty(false);
+			setSyncedUpdatedAt(updated.updatedAt);
+			onSaved(updated);
+		},
 	});
 
 	function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -64,7 +80,10 @@ function ConsignmentSettingsPanel({
 					<input
 						type="checkbox"
 						checked={accepting}
-						onChange={(event) => setAccepting(event.target.checked)}
+						onChange={(event) => {
+							setIsDirty(true);
+							setAccepting(event.target.checked);
+						}}
 					/>
 					<span>Đang mở nhận đặt lịch ký gửi</span>
 				</label>
@@ -78,7 +97,10 @@ function ConsignmentSettingsPanel({
 						step="0.5"
 						required
 						value={feeRate}
-						onChange={(event) => setFeeRate(event.target.value)}
+						onChange={(event) => {
+							setIsDirty(true);
+							setFeeRate(event.target.value);
+						}}
 					/>
 				</label>
 				<label className={styles.fieldLabel}>
@@ -86,7 +108,10 @@ function ConsignmentSettingsPanel({
 					<select
 						className={styles.select}
 						value={slotMinutes}
-						onChange={(event) => setSlotMinutes(event.target.value)}
+						onChange={(event) => {
+							setIsDirty(true);
+							setSlotMinutes(event.target.value);
+						}}
 					>
 						{[15, 30, 45, 60, 90, 120].map((minutes) => (
 							<option key={minutes} value={String(minutes)}>
@@ -104,7 +129,10 @@ function ConsignmentSettingsPanel({
 						max={20}
 						required
 						value={capacity}
-						onChange={(event) => setCapacity(event.target.value)}
+						onChange={(event) => {
+							setIsDirty(true);
+							setCapacity(event.target.value);
+						}}
 					/>
 				</label>
 			</div>
@@ -131,7 +159,9 @@ export function ConsignmentsPage() {
 	const [bookingDate, setBookingDate] = useState("");
 	const [bookingStatus, setBookingStatus] = useState("");
 	const [itemStatus, setItemStatus] = useState("");
+	const [itemPage, setItemPage] = useState(0);
 	const [saleStatus, setSaleStatus] = useState("");
+	const [salePage, setSalePage] = useState(0);
 	const [selectedItemId, setSelectedItemId] = useState<number | null>(null);
 	const [handoverSale, setHandoverSale] = useState<LabSaleSummary | null>(null);
 
@@ -140,12 +170,12 @@ export function ConsignmentsPage() {
 		queryFn: () => fetchLabConsignmentBookings(bookingDate || undefined, bookingStatus || undefined),
 	});
 	const itemsQuery = useQuery({
-		queryKey: ["lab", "consignments", "items", itemStatus],
-		queryFn: () => fetchLabConsignmentItems(itemStatus || undefined, 0, 20),
+		queryKey: ["lab", "consignments", "items", itemStatus, itemPage],
+		queryFn: () => fetchLabConsignmentItems(itemStatus || undefined, itemPage, 20),
 	});
 	const salesQuery = useQuery({
-		queryKey: ["lab", "consignments", "sales", saleStatus],
-		queryFn: () => fetchLabConsignmentSales(saleStatus || undefined, 0, 20),
+		queryKey: ["lab", "consignments", "sales", saleStatus, salePage],
+		queryFn: () => fetchLabConsignmentSales(saleStatus || undefined, salePage, 20),
 	});
 	const settingsQuery = useQuery({
 		queryKey: ["lab", "consignments", "settings"],
@@ -229,10 +259,9 @@ export function ConsignmentsPage() {
 							onChange={(event) => setBookingStatus(event.target.value)}
 						>
 							<option value="">Tất cả trạng thái</option>
-							<option value="BOOKED">Đã đặt lịch</option>
-							<option value="CHECKED_IN">Đã check-in</option>
-							<option value="CANCELLED">Đã hủy</option>
-							<option value="MISSED">Trễ hẹn</option>
+							{Object.entries(CONSIGNMENT_BOOKING_STATUS_LABELS).map(([value, label]) => (
+								<option key={value} value={value}>{label}</option>
+							))}
 						</select>
 					</div>
 					{checkInMutation.error ? (
@@ -254,8 +283,8 @@ export function ConsignmentsPage() {
 									{bookings.map((booking) => (
 										<tr key={booking.id}>
 											<td><strong>{booking.bookingCode}</strong></td>
-											<td>{booking.itemName}</td>
-											<td>{booking.sellerName}</td>
+											<td>{booking.itemName ?? "Thiết bị ký gửi"}</td>
+											<td>{booking.sellerName ?? `#${booking.sellerAccountId}`}</td>
 											<td>{formatDate(booking.slotStartAt)}</td>
 											<td>
 												<span className={styles.badge}>
@@ -300,16 +329,15 @@ export function ConsignmentsPage() {
 							className={styles.select}
 							aria-label="Lọc trạng thái thiết bị"
 							value={itemStatus}
-							onChange={(event) => setItemStatus(event.target.value)}
+							onChange={(event) => {
+								setItemStatus(event.target.value);
+								setItemPage(0);
+							}}
 						>
 							<option value="">Tất cả trạng thái</option>
-							<option value="AWAITING_DROP_OFF">Chờ mang tới Lab</option>
-							<option value="AWAITING_INSPECTION">Đang chờ kiểm định / Đề xuất giá</option>
-							<option value="AWAITING_SELLER_CONFIRMATION">Chờ người bán chốt giá</option>
-							<option value="READY_TO_LIST">Sẵn sàng đăng bán</option>
-							<option value="LISTED">Đang mở bán</option>
-							<option value="SOLD">Đã bán</option>
-							<option value="AWAITING_COLLECTION">Chờ trả người gửi</option>
+							{Object.entries(CONSIGNMENT_ITEM_STATUS_LABELS).map(([value, label]) => (
+								<option key={value} value={value}>{label}</option>
+							))}
 						</select>
 					</div>
 					{itemsQuery.isLoading ? (
@@ -349,6 +377,17 @@ export function ConsignmentsPage() {
 									) : null}
 								</tbody>
 							</table>
+							{(itemsQuery.data?.totalPages ?? 0) > 1 ? (
+								<div className="mt-3 flex items-center justify-between gap-2 text-xs">
+									<Button type="button" size="sm" variant="outline" disabled={itemPage <= 0} onClick={() => setItemPage((p) => Math.max(0, p - 1))}>
+										Trang trước
+									</Button>
+									<span>Trang {itemPage + 1}/{itemsQuery.data?.totalPages ?? 1}</span>
+									<Button type="button" size="sm" variant="outline" disabled={!itemsQuery.data?.hasNext} onClick={() => setItemPage((p) => p + 1)}>
+										Trang sau
+									</Button>
+								</div>
+							) : null}
 						</div>
 					)}
 				</section>
@@ -367,14 +406,15 @@ export function ConsignmentsPage() {
 							className={styles.select}
 							aria-label="Lọc trạng thái đơn bán"
 							value={saleStatus}
-							onChange={(event) => setSaleStatus(event.target.value)}
+							onChange={(event) => {
+								setSaleStatus(event.target.value);
+								setSalePage(0);
+							}}
 						>
 							<option value="">Tất cả trạng thái</option>
-							<option value="AWAITING_PAYMENT">Chờ thanh toán</option>
-							<option value="AWAITING_HANDOVER">Chờ bàn giao</option>
-							<option value="IN_DELIVERY">Đang giao hàng</option>
-							<option value="COMPLETED">Đã hoàn tất</option>
-							<option value="CANCELLED">Đã hủy</option>
+							{Object.entries(CONSIGNMENT_SALE_STATUS_LABELS).map(([value, label]) => (
+								<option key={value} value={value}>{label}</option>
+							))}
 						</select>
 					</div>
 					{salesQuery.isLoading ? (
@@ -391,8 +431,8 @@ export function ConsignmentsPage() {
 									{sales.map((sale) => (
 										<tr key={sale.id}>
 											<td><strong>{sale.saleCode}</strong></td>
-											<td>{sale.itemName}</td>
-											<td>{sale.buyerName}</td>
+											<td>{sale.itemName ?? "Thiết bị ký gửi"}</td>
+											<td>{sale.buyerName ?? `#${sale.buyerAccountId}`}</td>
 											<td>
 												{paymentMethodLabel(sale.paymentMethod)}
 												<small>{handoverMethodLabel(sale.handoverMethod)}</small>
@@ -419,6 +459,17 @@ export function ConsignmentsPage() {
 									) : null}
 								</tbody>
 							</table>
+							{(salesQuery.data?.totalPages ?? 0) > 1 ? (
+								<div className="mt-3 flex items-center justify-between gap-2 text-xs">
+									<Button type="button" size="sm" variant="outline" disabled={salePage <= 0} onClick={() => setSalePage((p) => Math.max(0, p - 1))}>
+										Trang trước
+									</Button>
+									<span>Trang {salePage + 1}/{salesQuery.data?.totalPages ?? 1}</span>
+									<Button type="button" size="sm" variant="outline" disabled={!salesQuery.data?.hasNext} onClick={() => setSalePage((p) => p + 1)}>
+										Trang sau
+									</Button>
+								</div>
+							) : null}
 						</div>
 					)}
 				</section>
@@ -435,7 +486,6 @@ export function ConsignmentsPage() {
 					<StatePanel variant="loading" rows={1} label="Đang tải cấu hình…" />
 				) : settingsQuery.data ? (
 					<ConsignmentSettingsPanel
-						key={settingsQuery.data.updatedAt}
 						settings={settingsQuery.data}
 						onSaved={(updated) => queryClient.setQueryData(["lab", "consignments", "settings"], updated)}
 					/>
@@ -444,7 +494,7 @@ export function ConsignmentsPage() {
 				)}
 			</section>
 
-			<LabConsignmentItemDialog itemId={selectedItemId} onClose={() => setSelectedItemId(null)} />
+			<LabConsignmentItemDialog key={selectedItemId ?? "none"} itemId={selectedItemId} onClose={() => setSelectedItemId(null)} />
 			<LabSaleHandoverDialog
 				key={handoverSale?.id ?? "none"}
 				sale={handoverSale}

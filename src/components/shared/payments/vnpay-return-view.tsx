@@ -36,7 +36,9 @@ export function VnpayReturnView() {
 			});
 		}
 		if (resultQuery.data.consignmentSaleId) {
-			void queryClient.invalidateQueries({ queryKey: ["consignment"] });
+			void queryClient.invalidateQueries({ queryKey: ["consignment-sales"] });
+			void queryClient.invalidateQueries({ queryKey: ["consignment-listings"] });
+			void queryClient.invalidateQueries({ queryKey: ["consignments"] });
 		}
 	}, [queryClient, queryString, resultQuery.data]);
 
@@ -77,7 +79,7 @@ export function VnpayReturnView() {
 	const data = resultQuery.data;
 	if (!data) return null;
 
-	const isSuccess = data.success || data.responseCode === "00";
+	const isSuccess = Boolean(data.success);
 
 	return (
 		<section className="mx-auto flex w-full max-w-xl flex-col gap-5 rounded-2xl border border-border bg-card p-6 shadow-sm">

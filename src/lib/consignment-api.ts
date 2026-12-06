@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { buildQuery } from "@/lib/format";
 import {
   BuyerSalePageSchema,
   BuyerSaleResponseSchema,
@@ -17,7 +18,7 @@ import {
   SellerBookingSummaryPageSchema,
   SellerSaleSummaryPageSchema,
 } from "@/lib/api-schemas";
-import { PhotographerApiError, parseApiPayload } from "@/lib/photographer-api";
+import { PhotographerApiError, parseApiPayload, requestBackend } from "@/lib/photographer-api";
 
 export type ConsignmentItemType = "CAMERA_BODY" | "LENS" | "FILM";
 export type ConsignmentConditionGrade = "A" | "B" | "C" | "D";
@@ -129,11 +130,14 @@ export const CONSIGNMENT_ITEM_STATUS_LABELS: Record<string, string> = {
   AWAITING_DROP_OFF: "Chờ mang tới Lab",
   AWAITING_INSPECTION: "Đang kiểm định",
   AWAITING_SELLER_CONFIRMATION: "Chờ người bán chốt giá",
+  NEGOTIATING: "Đang thương lượng",
   READY_TO_LIST: "Sẵn sàng đăng bán",
   LISTED: "Đang mở bán",
   SOLD: "Đã bán",
   AWAITING_COLLECTION: "Chờ nhận lại thiết bị",
-  CLOSED: "Đã đóng",
+  COLLECTED: "Đã nhận lại",
+  CANCELLED: "Đã hủy",
+  LOST_OR_DAMAGED: "Thất lạc / hư hỏng",
 };
 
 export const CONSIGNMENT_SALE_STATUS_LABELS: Record<string, string> = {
@@ -175,18 +179,8 @@ async function requestPublic<T>(path: string, schema: z.ZodType<T>): Promise<T> 
   return parseApiPayload(schema, raw, path);
 }
 
-async function requestAuth<T>(path: string, schema: z.ZodType<T>, init?: RequestInit): Promise<T> {
-  let response = await fetch(`/api/backend/${path}`, { cache: "no-store", ...init });
-  if (response.status === 401) {
-    await new Promise((resolve) => setTimeout(resolve, 150));
-    response = await fetch(`/api/backend/${path}`, { cache: "no-store", ...init });
-  }
-  if (!response.ok) {
-    const body = (await response.json().catch(() => ({}))) as { message?: string; errorCode?: string };
-    throw new PhotographerApiError(response.status, body.message || "Không thể xử lý yêu cầu ký gửi.", body.errorCode);
-  }
-  const raw: unknown = await response.json();
-  return parseApiPayload(schema, raw, path);
+function requestAuth<T>(path: string, schema: z.ZodType<T>, init?: RequestInit): Promise<T> {
+  return requestBackend(path, schema, init, "Không thể xử lý yêu cầu ký gửi.");
 }
 
 const jsonInit = (method: "POST" | "PUT", body: unknown): RequestInit => ({
@@ -239,17 +233,6 @@ export function mapConsignmentErrorMessage(error: unknown): string {
     }
   }
   return "Không thể kết nối máy chủ ký gửi. Vui lòng thử lại.";
-}
-
-function buildQuery(params: Record<string, string | number | null | undefined>): string {
-  const search = new URLSearchParams();
-  for (const [key, value] of Object.entries(params)) {
-    if (value !== undefined && value !== null && value !== "") {
-      search.set(key, String(value));
-    }
-  }
-  const qs = search.toString();
-  return qs ? `?${qs}` : "";
 }
 
 export const consignmentApi = {

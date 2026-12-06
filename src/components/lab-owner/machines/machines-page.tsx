@@ -198,6 +198,13 @@ export function MachinesPage() {
 		{incidentList.length > 0 && <IncidentResultsPanel incidents={incidentList} />}
 		<MachineFormDialog open={showForm} onOpenChange={setShowForm} form={form} onChange={setForm} processes={activeProcesses} formats={activeFormats} busy={busy} error={showForm ? dialogError : undefined} onSubmit={(event) => void saveMachine(event)} />
 		<IncidentDialog open={incidentMachine !== null} onOpenChange={(open) => { if (!open) setIncidentMachine(null); }} machineCode={reportingMachine?.machineCode ?? ""} draft={draft} onChange={setDraft} busy={busy} error={incidentMachine !== null ? dialogError : undefined} onSubmit={(event) => void report(event)} />
-		<MachineIncidentsDialog machine={historyMachine} onClose={() => setHistoryMachine(null)} busy={busy} onResolveIncident={resolveIncidentById} />
+		<MachineIncidentsDialog
+			key={historyMachine?.id ?? "none"}
+			machine={historyMachine}
+			onClose={() => setHistoryMachine(null)}
+			busy={busy}
+			resolveError={historyMachine ? (message?.tone === "error" ? message.text : undefined) : undefined}
+			onResolveIncident={resolveIncidentById}
+		/>
 	</div>;
 }

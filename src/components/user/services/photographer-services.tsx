@@ -201,6 +201,7 @@ export function PhotographerServices({ initialCatalogs }: { initialCatalogs?: Ca
 		if (bookingPackage) {
 			return (
 				<PhotographerBookingPanel
+					key={selectedLab.id}
 					lab={selectedLab}
 					initialPackage={bookingPackage}
 					phone={account?.phoneNumber}

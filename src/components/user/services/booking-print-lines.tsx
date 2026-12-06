@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { Printer, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -23,6 +24,7 @@ export function BookingPrintLines({
 	disabled: boolean;
 	onChange: (next: PrintLineDraftInput[]) => void;
 }) {
+	const [draftQuantities, setDraftQuantities] = useState<Record<number, string>>({});
 	const availableSizes = lab.printPrices ?? [];
 
 	if (availableSizes.length === 0) {
@@ -58,6 +60,7 @@ export function BookingPrintLines({
 	}
 
 	function removeLine(index: number) {
+		setDraftQuantities({});
 		onChange(lines.filter((_, idx) => idx !== index));
 	}
 
@@ -119,12 +122,30 @@ export function BookingPrintLines({
 										min={1}
 										max={500}
 										disabled={disabled}
-										value={line.quantity}
-										onChange={(event) =>
-											updateLine(index, {
-												quantity: Math.max(1, Math.min(500, Math.round(Number(event.target.value) || 1))),
-											})
-										}
+										value={draftQuantities[index] ?? String(line.quantity)}
+										onChange={(event) => {
+											const raw = event.target.value;
+											setDraftQuantities((prev) => ({ ...prev, [index]: raw }));
+											const parsed = Number(raw);
+											if (raw.trim() !== "" && Number.isFinite(parsed) && parsed >= 1) {
+												updateLine(index, { quantity: Math.min(500, Math.round(parsed)) });
+											}
+										}}
+										onBlur={() => {
+											const raw = draftQuantities[index];
+											if (raw === undefined) return;
+											const parsed = Number(raw);
+											const clamped =
+												raw.trim() === "" || !Number.isFinite(parsed)
+													? 1
+													: Math.max(1, Math.min(500, Math.round(parsed)));
+											updateLine(index, { quantity: clamped });
+											setDraftQuantities((prev) => {
+												const next = { ...prev };
+												delete next[index];
+												return next;
+											});
+										}}
 									/>
 								</label>
 								<label className="service-order-field">

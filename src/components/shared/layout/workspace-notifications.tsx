@@ -46,6 +46,7 @@ export function WorkspaceNotifications({
 	const countLabel = unreadCount > 99 ? "99+" : unreadCount;
 	const items = listQuery.data?.content ?? [];
 	const totalPages = listQuery.data?.totalPages ?? 0;
+	const effectivePage = totalPages > 0 ? Math.min(page, totalPages - 1) : 0;
 
 	async function handleSelect(item: NotificationItem) {
 		if (!item.read && !markReadMutation.isPending) {
@@ -84,12 +85,19 @@ export function WorkspaceNotifications({
 							type="button"
 							className="workspace-notifications-markall"
 							disabled={unreadCount === 0 || markAllMutation.isPending}
-							onClick={() => void markAllMutation.mutateAsync()}
+							onClick={() => markAllMutation.mutate()}
 						>
 							<CheckCheck aria-hidden="true" />
 							{markAllMutation.isPending ? "Đang xử lý…" : "Đọc tất cả"}
 						</button>
 					</div>
+					{markAllMutation.isError ? (
+						<p className="px-2 pb-1 text-xs text-destructive">
+							{markAllMutation.error instanceof Error
+								? markAllMutation.error.message
+								: "Không thể đánh dấu tất cả là đã đọc."}
+						</p>
+					) : null}
 					<div className="workspace-notifications-filters" role="tablist" aria-label="Lọc thông báo">
 						<button
 							type="button"
@@ -158,18 +166,18 @@ export function WorkspaceNotifications({
 					<div className="workspace-notifications-pagination">
 						<button
 							type="button"
-							disabled={page <= 0 || listQuery.isFetching}
-							onClick={() => setPage((prev) => Math.max(0, prev - 1))}
+							disabled={effectivePage <= 0 || listQuery.isFetching}
+							onClick={() => setPage(Math.max(0, effectivePage - 1))}
 						>
 							Trước
 						</button>
 						<span>
-							Trang {page + 1}/{totalPages}
+							Trang {effectivePage + 1}/{totalPages}
 						</span>
 						<button
 							type="button"
 							disabled={!listQuery.data?.hasNext || listQuery.isFetching}
-							onClick={() => setPage((prev) => prev + 1)}
+							onClick={() => setPage(effectivePage + 1)}
 						>
 							Sau
 						</button>

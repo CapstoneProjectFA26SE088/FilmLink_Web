@@ -1,4 +1,17 @@
+import { z } from "zod";
 import { labelsOf, ORDER_STATUS_MAP, PROCESSING_STAGE_MAP } from "@/components/shared/status/labels";
+import {
+	ConsignmentItemDetailSchema,
+	ConsignmentItemOverviewPageSchema,
+	FilmLabDefaultProfileResponseSchema,
+	LabBookingSummarySchema,
+	LabSaleSummaryPageSchema,
+	MachineIncidentSchema,
+	PrintPriceListSchema,
+	PrintSizeSchema,
+	ScanPrintProfileRangesResponseSchema,
+} from "@/lib/api-schemas";
+import { buildQuery } from "@/lib/format";
 import type { PaperSurface, ProfileSource, ScanPrintProfile, ScanPrintProfileRanges } from "@/lib/scan-print-profile";
 export class LabOwnerApiError extends Error {
 	constructor(message: string, public status: number, public details?: Record<string, unknown>) {
@@ -7,7 +20,7 @@ export class LabOwnerApiError extends Error {
 	}
 }
 
-export async function labOwnerApi<T>(path: string, init: RequestInit = {}): Promise<T> {
+export async function labOwnerApi<T>(path: string, init: RequestInit = {}, schema?: z.ZodType<T>): Promise<T> {
 	const headers = new Headers(init.headers);
 	headers.set("accept", "application/json");
 	if (init.body !== undefined && !(init.body instanceof FormData) && !headers.has("content-type")) headers.set("content-type", "application/json");
@@ -17,7 +30,13 @@ export async function labOwnerApi<T>(path: string, init: RequestInit = {}): Prom
 		throw new LabOwnerApiError(typeof details.message === "string" ? details.message : "Yêu cầu chưa thể thực hiện.", response.status, details);
 	}
 	if (response.status === 204) return undefined as T;
-	return await response.json() as T;
+	const raw: unknown = await response.json();
+	if (!schema) return raw as T;
+	const parsed = schema.safeParse(raw);
+	if (!parsed.success) {
+		throw new LabOwnerApiError(`Dữ liệu máy chủ trả về không đúng định dạng (${path}).`, 502);
+	}
+	return parsed.data;
 }
 
 export type OrderStatus = "AWAITING_PAYMENT" | "AWAITING_LAB_CONFIRMATION" | "AWAITING_FILM" | "AWAITING_MACHINE_ASSIGNMENT" | "IN_PROCESSING" | "AWAITING_TOP_UP" | "READY_FOR_HANDOVER" | "DELIVERED" | "CLOSED" | "CANCELLED" | "SUSPENDED";
@@ -25,82 +44,29 @@ export type ProcessingStage = "RECEIVED" | "DEVELOPING" | "WASHING" | "DRYING" |
 export type PageResponse<T> = { content: T[]; page: number; size: number; totalElements: number; totalPages: number; hasNext: boolean };
 export type OrderSummary = { id: number; orderCode: string; status: OrderStatus; serviceTier: string; filmHandoverMethod: string; paymentMethod: string; rollCount: number; estimatedTotalVnd: number | null; labResponseDueAt: string | null; expectedReturnAt: string | null; createdAt: string };
 export type FilmRoll = { id: number; rollSequence: number; filmStockId: number | null; filmStockNameText: string | null; filmFormatId: number; filmProcessId: number; servicePackageId: number; servicePackageScanOptionId: number | null; exposureCount: number | null; shootingIso: number | null; pushPullStops: number | null; unitPriceVnd: number; scanOptionPriceVnd: number | null; pushPullSurchargeVnd: number | null; expressSurchargeVnd: number | null; status: string; previewScanCount: number | null; fullResolutionLink: string | null; scanProfile?: ScanPrintProfile["scan"] | null; scanProfileSource?: ProfileSource | null };
-export type OrderPrintLine = { id: number; filmRollId: number | null; rollSequence: number | null; printSizeId: number; code: string; displayName: string; widthMm: number; heightMm: number; quantity: number; unitPriceVnd: number; amountVnd: number; billable: boolean; printProfile: { brightness: number; cyan: number; magenta: number; yellow: number; paperSurface: PaperSurface | null } | null; printProfileSource: ProfileSource | null };
+export type OrderPrintLine = { id: number; filmRollId: number | null; rollSequence: number | null; printSizeId: number; code: string | null; displayName: string | null; widthMm: number | null; heightMm: number | null; quantity: number; unitPriceVnd: number; amountVnd: number; billable: boolean; printProfile: { brightness: number; cyan: number; magenta: number; yellow: number; paperSurface: PaperSurface | null } | null; printProfileSource: ProfileSource | null };
 export type StageRecord = { id?: number; stage: ProcessingStage; note?: string | null; recordedAt?: string; createdAt?: string };
 export type FilmHandover = { id: number; handoverPoint: string; rollCount: number; note: string | null; performedByAccountId: number; performedByName: string; occurredAt: string; photos: { id: number; displayOrder: number; url: string }[] };
 export type OrderDetail = OrderSummary & { specialRequest: string | null; customerAddressLine: string | null; customerDistrict: string | null; customerProvince: string | null; customerPhone: string | null; pickupWindowStartAt: string | null; pickupWindowEndAt: string | null; finalTotalVnd: number | null; printLines?: OrderPrintLine[]; printSubtotalVnd?: number; outstandingVnd?: number | null; filmReturnPending?: boolean; priceLockedAt: string | null; promisedReturnAt: string | null; acceptedAt: string | null; deliveredAt: string | null; photographer: { id?: number; accountId?: number; fullName?: string; phoneNumber?: string } | null; rolls: FilmRoll[]; handovers: FilmHandover[]; stages: StageRecord[]; keepNegativesAtLab: boolean };
 
+const MachineIncidentListSchema = z.array(MachineIncidentSchema);
+const LabBookingListSchema = z.array(LabBookingSummarySchema);
+const PrintSizeListSchema = z.array(PrintSizeSchema);
+
 export function fetchMachineIncidents(machineId: number, openOnly = false) {
-	return labOwnerApi<MachineIncident[]>(`film-labs/me/machines/${machineId}/incidents?openOnly=${openOnly}`);
+	return labOwnerApi<MachineIncident[]>(
+		`film-labs/me/machines/${machineId}/incidents?openOnly=${openOnly}`,
+		{},
+		MachineIncidentListSchema as unknown as z.ZodType<MachineIncident[]>,
+	);
 }
 
-export type LabBookingSummary = { id: number; bookingCode: string; sellerAccountId: number; sellerName: string; slotStartAt: string; status: string; itemName: string };
+export type LabBookingSummary = z.infer<typeof LabBookingSummarySchema>;
 export type PendingConsignmentOffer = { id: number; roundNumber: number; offeredByParty: string; priceVnd: number; justification: string; responseDueAt: string };
 export type ConsignmentListingBrief = { id: number; status: string; priceVnd: number };
-export type LabConsignmentItemOverview = {
-	id: number;
-	itemName: string;
-	itemType: string;
-	status: string;
-	closingReason: string | null;
-	filmLabId: number | null;
-	labName: string | null;
-	sellerAccountId: number | null;
-	sellerName: string | null;
-	grade: string | null;
-	desiredPriceVnd: number;
-	agreedPriceVnd: number | null;
-	pendingOffer: PendingConsignmentOffer | null;
-	listing: ConsignmentListingBrief | null;
-	listingId: number | null;
-	listingStatus: string | null;
-	saleStatus: string | null;
-	sellerPayoutVnd: number | null;
-};
-export type LabConsignmentItemDetail = {
-	item: LabConsignmentItemOverview;
-	sellerName: string;
-	sellerPhone: string | null;
-	sellerDescription: string | null;
-	offers: {
-		id: number;
-		consignmentItemId: number;
-		itemStatus: string | null;
-		agreedPriceVnd: number | null;
-		purpose: string;
-		roundNumber: number;
-		offeredByParty: string;
-		priceVnd: number;
-		justification: string;
-		status: string;
-		responseDueAt: string;
-		createdAt: string;
-	}[];
-	conditionReport: {
-		id: number;
-		overallGrade: string | null;
-		conclusion: string;
-		declineReason: string | null;
-		correctedItemName: string | null;
-		discrepancyNote: string | null;
-		filmExpiryDate: string | null;
-		inspectedAt: string;
-		checks: { checkCode: string; result: string; note: string | null }[];
-		photos: { id: number; displayOrder: number; downloadUrl: string | null }[];
-	} | null;
-};
-export type LabSaleSummary = {
-	id: number;
-	saleCode: string;
-	itemName: string;
-	buyerAccountId: number;
-	buyerName: string;
-	paymentMethod: string;
-	handoverMethod: string;
-	status: string;
-	totalVnd: number;
-	paymentDueAt: string;
-};
+export type LabConsignmentItemOverview = z.infer<typeof ConsignmentItemOverviewPageSchema>["content"][number];
+export type LabConsignmentItemDetail = z.infer<typeof ConsignmentItemDetailSchema>;
+export type LabSaleSummary = z.infer<typeof LabSaleSummaryPageSchema>["content"][number];
 export type LabConsignmentSettings = {
 	filmLabId: number;
 	isAcceptingConsignments: boolean;
@@ -110,26 +76,29 @@ export type LabConsignmentSettings = {
 	updatedAt: string;
 };
 
-function buildLabQuery(params: Record<string, string | number | undefined>) {
-	const search = new URLSearchParams();
-	for (const [key, value] of Object.entries(params)) {
-		if (value !== undefined && value !== "") search.set(key, String(value));
-	}
-	const qs = search.toString();
-	return qs ? `?${qs}` : "";
-}
-
 export function fetchLabConsignmentBookings(date?: string, status?: string) {
-	return labOwnerApi<LabBookingSummary[]>(`lab/consignments/bookings${buildLabQuery({ date, status })}`);
+	return labOwnerApi<LabBookingSummary[]>(
+		`lab/consignments/bookings${buildQuery({ date, status })}`,
+		{},
+		LabBookingListSchema,
+	);
 }
 export function checkInLabConsignmentBooking(bookingId: number) {
 	return labOwnerApi<unknown>(`lab/consignments/bookings/${bookingId}/check-in`, { method: "POST" });
 }
 export function fetchLabConsignmentItems(status?: string, page = 0, size = 20) {
-	return labOwnerApi<PageResponse<LabConsignmentItemOverview>>(`lab/consignments/items${buildLabQuery({ status, page, size })}`);
+	return labOwnerApi<PageResponse<LabConsignmentItemOverview>>(
+		`lab/consignments/items${buildQuery({ status, page, size })}`,
+		{},
+		ConsignmentItemOverviewPageSchema,
+	);
 }
 export function fetchLabConsignmentItem(itemId: number) {
-	return labOwnerApi<LabConsignmentItemDetail>(`lab/consignments/items/${itemId}`);
+	return labOwnerApi<LabConsignmentItemDetail>(
+		`lab/consignments/items/${itemId}`,
+		{},
+		ConsignmentItemDetailSchema,
+	);
 }
 export function recordLabConditionReport(itemId: number, body: FormData) {
 	return labOwnerApi<unknown>(`lab/consignments/items/${itemId}/condition-report`, { method: "POST", body });
@@ -141,7 +110,11 @@ export function publishLabListing(itemId: number, payload: { title: string; desc
 	return labOwnerApi<unknown>(`lab/consignments/items/${itemId}/listing`, { method: "POST", body: JSON.stringify(payload) });
 }
 export function fetchLabConsignmentSales(status?: string, page = 0, size = 20) {
-	return labOwnerApi<PageResponse<LabSaleSummary>>(`lab/consignments/sales${buildLabQuery({ status, page, size })}`);
+	return labOwnerApi<PageResponse<LabSaleSummary>>(
+		`lab/consignments/sales${buildQuery({ status, page, size })}`,
+		{},
+		LabSaleSummaryPageSchema,
+	);
 }
 export function recordLabSaleHandover(saleId: number, body: FormData) {
 	return labOwnerApi<unknown>(`lab/consignments/sales/${saleId}/handover`, { method: "POST", body });
@@ -153,37 +126,45 @@ export function updateLabConsignmentSettings(payload: { isAcceptingConsignments:
 	return labOwnerApi<LabConsignmentSettings>("film-labs/me/consignment-settings", { method: "PUT", body: JSON.stringify(payload) });
 }
 
-export type PrintSizeOption = {
-	id: number;
-	code: string;
-	displayName: string;
-	description: string | null;
-	widthMm: number;
-	heightMm: number;
-	status: "ACTIVE" | "DISCONTINUED" | string;
-};
+export type PrintSizeOption = z.infer<typeof PrintSizeSchema>;
 export type LabPrintPriceTier = { minQuantity: number; unitPriceVnd: number };
 export type LabPrintSizePrice = { printSizeId: number; code: string; displayName: string; tiers: LabPrintPriceTier[] };
-export type LabPrintPriceList = { sizes: LabPrintSizePrice[] };
-export type LabDefaultProfileResponse = { profile: ScanPrintProfile | null };
+export type LabPrintPriceList = z.infer<typeof PrintPriceListSchema>;
+export type LabDefaultProfileResponse = z.infer<typeof FilmLabDefaultProfileResponseSchema>;
 
 export function fetchActivePrintSizes() {
-	return labOwnerApi<PrintSizeOption[]>("print-sizes");
+	return labOwnerApi<PrintSizeOption[]>("print-sizes", {}, PrintSizeListSchema);
 }
 export function fetchMyPrintPrices() {
-	return labOwnerApi<LabPrintPriceList>("film-labs/me/print-prices");
+	return labOwnerApi<LabPrintPriceList>("film-labs/me/print-prices", {}, PrintPriceListSchema);
 }
 export function replaceMyPrintPrices(payload: { sizes: { printSizeId: number; tiers: { minQuantity: number; unitPriceVnd: number }[] }[] }) {
-	return labOwnerApi<LabPrintPriceList>("film-labs/me/print-prices", { method: "PUT", body: JSON.stringify(payload) });
+	return labOwnerApi<LabPrintPriceList>(
+		"film-labs/me/print-prices",
+		{ method: "PUT", body: JSON.stringify(payload) },
+		PrintPriceListSchema,
+	);
 }
 export function fetchScanPrintProfileRanges() {
-	return labOwnerApi<ScanPrintProfileRanges>("ai/scan-print-profiles/ranges");
+	return labOwnerApi<ScanPrintProfileRanges>(
+		"ai/scan-print-profiles/ranges",
+		{},
+		ScanPrintProfileRangesResponseSchema,
+	);
 }
 export function fetchMyDefaultProfile() {
-	return labOwnerApi<LabDefaultProfileResponse>("film-labs/me/default-profile");
+	return labOwnerApi<LabDefaultProfileResponse>(
+		"film-labs/me/default-profile",
+		{},
+		FilmLabDefaultProfileResponseSchema,
+	);
 }
 export function updateMyDefaultProfile(profile: ScanPrintProfile) {
-	return labOwnerApi<LabDefaultProfileResponse>("film-labs/me/default-profile", { method: "PUT", body: JSON.stringify(profile) });
+	return labOwnerApi<LabDefaultProfileResponse>(
+		"film-labs/me/default-profile",
+		{ method: "PUT", body: JSON.stringify(profile) },
+		FilmLabDefaultProfileResponseSchema,
+	);
 }
 export type ScheduleProposal = { feasible: boolean; infeasibleReason: string | null; promisedReturnAt: string | null; tierCommitmentAt: string | null; allocations: { workDate: string; filmProcessId: number; filmFormatId: number; rollCount: number }[] };
 export type ScanFile = { id: number; frameNumber: number; widthPx: number; heightPx: number; sizeBytes: number; url: string; createdAt: string };
@@ -192,7 +173,7 @@ export type MachineHour = { dayOfWeek: number; closed: boolean; opensAt: string 
 export type Machine = { id: number; filmLabId: number; machineCode: string; modelName: string | null; machineType: "PROCESSOR" | "SCANNER"; capacityPerHour: number; status: "ACTIVE" | "MAINTENANCE" | "DOWN"; dailyCapacityRolls: number; filmProcessIds: number[]; filmFormatIds: number[]; workingHours: MachineHour[]; createdAt: string; updatedAt: string };
 export type CatalogOption = { id: number; code: string; displayName: string; status: string };
 export type ScheduleChange = { id: number; serviceOrderId: number; stepApplied: string; oldPromisedAt: string | null; newPromisedAt: string | null; requiresResponse: boolean; responseDueAt: string | null };
-export type MachineIncident = { id: number; machineId: number; machineCode: string; cause: string; description: string | null; unavailableFrom: string; expectedAvailableAt: string | null; machineStatusAfter: string; resolvedAt: string | null; affectedOrderCount: number; scheduleChanges: ScheduleChange[]; createdAt: string };
+export type MachineIncident = { id: number; machineId: number; machineCode: string; cause: string; description: string | null; unavailableFrom: string; expectedAvailableAt: string | null; machineStatusAfter: string; reportedByAccountId: number; resolvedAt: string | null; affectedOrderCount: number; scheduleChanges: ScheduleChange[]; createdAt: string };
 
 export const STATUS_LABELS: Record<string, string> = labelsOf(ORDER_STATUS_MAP);
 export const STAGE_LABELS: Record<ProcessingStage, string> = labelsOf(PROCESSING_STAGE_MAP) as Record<ProcessingStage, string>;

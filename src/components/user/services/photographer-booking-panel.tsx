@@ -399,9 +399,22 @@ export function PhotographerBookingPanel({
 										<Button
 											variant="ghost"
 											aria-label={`Xoá cuộn ${index + 1}`}
-											onClick={() =>
-												setRolls((current) => current.filter((_, itemIndex) => itemIndex !== index))
-											}
+											onClick={() => {
+												const deletedSeq = index + 1;
+												setRolls((current) => current.filter((_, itemIndex) => itemIndex !== index));
+												setPrintLines((current) =>
+													current.map((line) => {
+														if (line.rollSequence == null) return line;
+														if (line.rollSequence === deletedSeq) {
+															return { ...line, rollSequence: null };
+														}
+														if (line.rollSequence > deletedSeq) {
+															return { ...line, rollSequence: line.rollSequence - 1 };
+														}
+														return line;
+													}),
+												);
+											}}
 										>
 											Xoá cuộn
 										</Button>

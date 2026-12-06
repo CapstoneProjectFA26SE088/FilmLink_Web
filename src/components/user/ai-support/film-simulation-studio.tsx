@@ -18,7 +18,7 @@ import {
 	SIMULATION_PUSH_PULL_OPTIONS,
 	validateSimulationImageMeta,
 } from "@/lib/film-simulation";
-import { formatDate, shortSha256 } from "@/lib/format";
+import { formatDate, formatFileSize, shortSha256 } from "@/lib/format";
 import {
 	errorMessage,
 	isSafeHttpUrl,
@@ -42,14 +42,23 @@ function formatStockOptionLabel(stock: SimulationFilmStock): string {
 	return `${stock.manufacturer} ${stock.stockName} · ${isoLabel} · ${monoLabel}`;
 }
 
-function formatFileSizeKb(bytes: number): string {
-	if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
-	return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+const SIGNED_PREVIEW_TTL_MS = 15 * 60_000;
+
+type SimulationEntry = {
+	simulation: FilmSimulation;
+	signedUrlExpiresAt: string;
+};
+
+function createSimulationEntry(simulation: FilmSimulation): SimulationEntry {
+	return {
+		simulation,
+		signedUrlExpiresAt: new Date(Date.now() + SIGNED_PREVIEW_TTL_MS).toISOString(),
+	};
 }
 
 type SimulationCardProps = {
 	title: string;
-	simulation: FilmSimulation;
+	entry: SimulationEntry;
 	refreshing: boolean;
 	isPinned?: boolean;
 	onRefresh: () => void;
@@ -58,12 +67,13 @@ type SimulationCardProps = {
 
 function SimulationResultCard({
 	title,
-	simulation,
+	entry,
 	refreshing,
 	isPinned = false,
 	onRefresh,
 	onPinCompare,
 }: SimulationCardProps) {
+	const { simulation, signedUrlExpiresAt } = entry;
 	return (
 		<article className="flex flex-col gap-3 rounded-xl border border-border bg-surface p-4">
 			<div className="flex flex-wrap items-center justify-between gap-2">
@@ -81,7 +91,7 @@ function SimulationResultCard({
 				<SignedMediaImage
 					src={simulation.previewUrl}
 					alt={`Ảnh giả lập ${simulation.filmStockName}`}
-					expiresAt={simulation.expiresAt}
+					expiresAt={signedUrlExpiresAt}
 					className="absolute inset-0"
 					imgClassName="object-contain"
 					sizes="(max-width: 900px) 100vw, 480px"
@@ -164,8 +174,8 @@ export function FilmSimulationStudio() {
 	const [submitting, setSubmitting] = useState(false);
 	const [refreshingTarget, setRefreshingTarget] = useState<"current" | "pinned" | null>(null);
 	const [error, setError] = useState<string | null>(null);
-	const [currentSimulation, setCurrentSimulation] = useState<FilmSimulation | null>(null);
-	const [pinnedComparison, setPinnedComparison] = useState<FilmSimulation | null>(null);
+	const [currentEntry, setCurrentEntry] = useState<SimulationEntry | null>(null);
+	const [pinnedEntry, setPinnedEntry] = useState<SimulationEntry | null>(null);
 
 	useEffect(() => {
 		return () => {
@@ -235,7 +245,7 @@ export function FilmSimulationStudio() {
 				pushPullStops,
 				file: selectedFile,
 			});
-			setCurrentSimulation(created);
+			setCurrentEntry(createSimulationEntry(created));
 		} catch (cause) {
 			setError(mapSimulationErrorMessage(cause));
 		} finally {
@@ -246,22 +256,23 @@ export function FilmSimulationStudio() {
 	async function handleRefresh(simulation: FilmSimulation, target: "current" | "pinned") {
 		if (isSimulationExpired(simulation.expiresAt)) {
 			setError("Ảnh giả lập đã hết hạn sau 24 giờ. Hãy tạo lại.");
-			if (target === "current") setCurrentSimulation(null);
-			else setPinnedComparison(null);
+			if (target === "current") setCurrentEntry(null);
+			else setPinnedEntry(null);
 			return;
 		}
 		setRefreshingTarget(target);
 		setError(null);
 		try {
 			const fresh = await photographerApi.simulation(simulation.id);
-			if (target === "current") setCurrentSimulation(fresh);
-			else setPinnedComparison(fresh);
+			const nextEntry = createSimulationEntry(fresh);
+			if (target === "current") setCurrentEntry(nextEntry);
+			else setPinnedEntry(nextEntry);
 		} catch (cause) {
 			const message = mapSimulationErrorMessage(cause);
 			setError(message);
 			if (message.includes("24 giờ")) {
-				if (target === "current") setCurrentSimulation(null);
-				else setPinnedComparison(null);
+				if (target === "current") setCurrentEntry(null);
+				else setPinnedEntry(null);
 			}
 		} finally {
 			setRefreshingTarget(null);
@@ -269,9 +280,9 @@ export function FilmSimulationStudio() {
 	}
 
 	const showSideBySide =
-		pinnedComparison !== null &&
-		currentSimulation !== null &&
-		pinnedComparison.id !== currentSimulation.id;
+		pinnedEntry !== null &&
+		currentEntry !== null &&
+		pinnedEntry.simulation.id !== currentEntry.simulation.id;
 
 	return (
 		<div className="flex flex-col gap-5">
@@ -325,7 +336,7 @@ export function FilmSimulationStudio() {
 							/>
 							{selectedFile ? (
 								<span className="text-xs text-muted-foreground">
-									Đã chọn: {selectedFile.name} ({formatFileSizeKb(selectedFile.size)})
+									Đã chọn: {selectedFile.name} ({formatFileSize(selectedFile.size)})
 								</span>
 							) : null}
 						</div>
@@ -425,8 +436,8 @@ export function FilmSimulationStudio() {
 								</>
 							)}
 						</Button>
-						{pinnedComparison ? (
-							<Button type="button" variant="outline" onClick={() => setPinnedComparison(null)}>
+						{pinnedEntry ? (
+							<Button type="button" variant="outline" onClick={() => setPinnedEntry(null)}>
 								Bỏ mốc so sánh
 							</Button>
 						) : null}
@@ -434,25 +445,25 @@ export function FilmSimulationStudio() {
 				</form>
 			</div>
 
-			{currentSimulation || pinnedComparison ? (
+			{currentEntry || pinnedEntry ? (
 				<div className={showSideBySide ? "grid grid-cols-1 gap-4 lg:grid-cols-2" : "flex flex-col gap-4"}>
-					{showSideBySide && pinnedComparison ? (
+					{showSideBySide && pinnedEntry ? (
 						<SimulationResultCard
 							title="Mốc so sánh"
-							simulation={pinnedComparison}
+							entry={pinnedEntry}
 							isPinned
 							refreshing={refreshingTarget === "pinned"}
-							onRefresh={() => void handleRefresh(pinnedComparison, "pinned")}
+							onRefresh={() => void handleRefresh(pinnedEntry.simulation, "pinned")}
 						/>
 					) : null}
-					{currentSimulation ? (
+					{currentEntry ? (
 						<SimulationResultCard
 							title={showSideBySide ? "Kết quả mới nhất" : "Kết quả giả lập"}
-							simulation={currentSimulation}
-							isPinned={pinnedComparison?.id === currentSimulation.id}
+							entry={currentEntry}
+							isPinned={pinnedEntry?.simulation.id === currentEntry.simulation.id}
 							refreshing={refreshingTarget === "current"}
-							onRefresh={() => void handleRefresh(currentSimulation, "current")}
-							onPinCompare={() => setPinnedComparison(currentSimulation)}
+							onRefresh={() => void handleRefresh(currentEntry.simulation, "current")}
+							onPinCompare={() => setPinnedEntry(currentEntry)}
 						/>
 					) : null}
 				</div>

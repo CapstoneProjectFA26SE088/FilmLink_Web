@@ -17,7 +17,6 @@ import {
 	OrderSummaryPageSchema,
 	PaymentLinkSchema,
 	PaymentReturnSchema,
-	PrintSizeSchema,
 	ScanPrintProfileRangesResponseSchema,
 	ScanPrintProfileResponseSchema,
 	ServiceOrderPaymentSchema,
@@ -25,6 +24,7 @@ import {
 	SimulationFormatPresetSchema,
 	VnpaySandboxUrlSchema,
 } from "@/lib/api-schemas";
+import { buildQuery } from "@/lib/format";
 import type { ProfileSource, ScanPrintProfile } from "@/lib/scan-print-profile";
 
 export type PageResponse<T> = {
@@ -74,7 +74,6 @@ export type RollDraft = {
 	servicePackageScanOptionId: number | null;
 	pushPullStops: number;
 };
-export type PrintSize = z.infer<typeof PrintSizeSchema>;
 export type ScanPrintProfileSuggestion = z.infer<typeof ScanPrintProfileResponseSchema>;
 export type ScanPrintProfileRanges = z.infer<typeof ScanPrintProfileRangesResponseSchema>;
 export type PrintLineDraftInput = {
@@ -129,7 +128,7 @@ export class PhotographerApiError extends Error {
 	}
 }
 
-async function fetchBackendWithRetry(path: string, init?: RequestInit): Promise<Response> {
+export async function fetchBackendWithRetry(path: string, init?: RequestInit): Promise<Response> {
 	const response = await fetch(`/api/backend/${path}`, { cache: "no-store", ...init });
 	if (response.status !== 401) return response;
 	await new Promise((resolve) => setTimeout(resolve, 150));
@@ -148,16 +147,23 @@ export function parseApiPayload<T>(schema: z.ZodType<T>, raw: unknown, path: str
 	return parsed.data;
 }
 
-async function request<T>(path: string, schema: z.ZodType<T>, init?: RequestInit): Promise<T> {
+export async function requestBackend<T>(
+	path: string,
+	schema: z.ZodType<T>,
+	init?: RequestInit,
+	fallbackError = "Không thể xử lý yêu cầu.",
+): Promise<T> {
 	const response = await fetchBackendWithRetry(path, init);
 	if (!response.ok) {
 		const body = (await response.json().catch(() => ({}))) as { message?: string; errorCode?: string };
-		throw new PhotographerApiError(response.status, body.message || "Không thể xử lý yêu cầu.", body.errorCode);
+		throw new PhotographerApiError(response.status, body.message || fallbackError, body.errorCode);
 	}
 	if (response.status === 204) return undefined as T;
 	const raw: unknown = await response.json();
 	return parseApiPayload(schema, raw, path);
 }
+
+const request = requestBackend;
 
 const json = (body: unknown): RequestInit => ({
 	method: "POST",
@@ -165,13 +171,7 @@ const json = (body: unknown): RequestInit => ({
 	body: JSON.stringify(body),
 });
 
-const query = (params: Record<string, string | number | null | undefined>) => {
-	const search = new URLSearchParams();
-	Object.entries(params).forEach(([key, value]) => {
-		if (value !== null && value !== undefined && value !== "") search.set(key, String(value));
-	});
-	return search.size ? `?${search}` : "";
-};
+const query = buildQuery;
 
 export type ScheduleChangeChoice = "WAIT" | "CANCEL" | "TRANSFER";
 
@@ -191,7 +191,6 @@ async function answerScheduleChange(
 const CatalogListSchema = z.array(CatalogItemSchema);
 const FilmStockListSchema = z.array(FilmStockSchema);
 const OrderPaymentListSchema = z.array(OrderPaymentRecordSchema);
-const PrintSizeListSchema = z.array(PrintSizeSchema);
 const SimulationFilmStockListSchema = z.array(SimulationFilmStockSchema);
 
 export const photographerApi = {
@@ -202,7 +201,6 @@ export const photographerApi = {
 			request("film-processes", CatalogListSchema),
 			request("service-types", CatalogListSchema),
 		]).then(([formats, processes, serviceTypes]) => ({ formats, processes, serviceTypes })),
-	printSizes: () => request("print-sizes", PrintSizeListSchema),
 	scanPrintProfileRanges: () =>
 		request("ai/scan-print-profiles/ranges", ScanPrintProfileRangesResponseSchema),
 	suggestScanPrintProfile: (filmLabId: number, description: string) =>

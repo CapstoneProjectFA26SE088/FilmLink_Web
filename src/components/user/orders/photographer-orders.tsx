@@ -29,7 +29,7 @@ import {
 	stageLabel,
 } from "@/components/shared/status/labels";
 import { OrderStatusBadge, PaymentStatusBadge, RollStatusBadge } from "@/components/shared/status/status-badge";
-import { formatDate, formatMoney } from "@/lib/format";
+import { formatDate, formatMoney, rollTotalPrice } from "@/lib/format";
 import {
 	PROFILE_SOURCE_LABELS,
 	formatPrintProfileSummary,
@@ -434,12 +434,7 @@ export function PhotographerOrderDetail({ orderId }: { orderId: number }) {
 											<RollStatusBadge value={roll.status} />
 										</span>
 										<strong className="tabular-nums">
-											{formatMoney(
-												roll.unitPriceVnd +
-													roll.scanOptionPriceVnd +
-													roll.pushPullSurchargeVnd +
-													roll.expressSurchargeVnd,
-											)}
+											{formatMoney(rollTotalPrice(roll))}
 										</strong>
 									</div>
 									{roll.scanProfile ? (
@@ -462,7 +457,8 @@ export function PhotographerOrderDetail({ orderId }: { orderId: number }) {
 										<li className="order-scan-row flex-col items-start gap-1" key={line.id}>
 											<div className="flex w-full items-center justify-between gap-2">
 												<span>
-													{line.code} · {line.displayName} ({line.widthMm}×{line.heightMm} mm) × {line.quantity} tấm
+													{line.code ?? `#${line.printSizeId}`} · {line.displayName ?? "Khổ ảnh in"}
+													{line.widthMm != null && line.heightMm != null ? ` (${line.widthMm}×${line.heightMm} mm)` : ""} × {line.quantity} tấm
 													{line.rollSequence ? ` · Cuộn ${line.rollSequence}` : " · Cả đơn"}
 												</span>
 												<strong className={`tabular-nums ${line.billable ? "" : "line-through text-muted-foreground"}`}>

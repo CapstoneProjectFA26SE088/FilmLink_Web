@@ -100,6 +100,7 @@ export function AdminWorkspace({ children }: { children: ReactNode }) {
 		fetch("/api/auth/me", { cache: "no-store", signal: controller.signal })
 			.then(async (response) => {
 				if (response.status === 401) {
+					clearAppQueryCache();
 					router.replace("/login");
 					return null;
 				}

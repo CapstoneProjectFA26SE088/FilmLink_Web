@@ -167,6 +167,7 @@ function SellerItemDetailModal({
 													alt={`Ảnh kiểm định ${photo.displayOrder}`}
 													className="absolute inset-0"
 													sizes="120px"
+													onRefreshUrl={() => void detailQuery.refetch()}
 												/>
 											</div>
 										))}
@@ -197,6 +198,7 @@ function BuyerSaleDetailModal({
 		queryFn: () => consignmentApi.buyerSale(saleId ?? 0),
 		enabled: saleId !== null && saleId > 0,
 		initialData: fallbackSale ?? undefined,
+		initialDataUpdatedAt: 0,
 	});
 	const sale = detailQuery.data;
 
@@ -254,33 +256,38 @@ export function ConsignmentMineDashboard({
 }) {
 	const [tab, setTab] = useState<MineTab>("bookings");
 	const [bookingStatus, setBookingStatus] = useState("");
+	const [bookingPage, setBookingPage] = useState(0);
 	const [itemStatus, setItemStatus] = useState("");
+	const [itemPage, setItemPage] = useState(0);
+	const [salesPage, setSalesPage] = useState(0);
+	const [purchasesPage, setPurchasesPage] = useState(0);
+	const [payoutsPage, setPayoutsPage] = useState(0);
 	const [selectedItemId, setSelectedItemId] = useState<number | null>(null);
 	const [selectedBuyerSale, setSelectedBuyerSale] = useState<BuyerSale | null>(null);
 
 	const bookingsQuery = useQuery({
-		queryKey: consignmentQueryKeys.sellerBookings({ status: bookingStatus || undefined }),
-		queryFn: () => consignmentApi.sellerBookings({ status: bookingStatus || undefined }),
+		queryKey: consignmentQueryKeys.sellerBookings({ status: bookingStatus || undefined, page: bookingPage }),
+		queryFn: () => consignmentApi.sellerBookings({ status: bookingStatus || undefined, page: bookingPage, size: 20 }),
 		enabled: tab === "bookings",
 	});
 	const itemsQuery = useQuery({
-		queryKey: consignmentQueryKeys.sellerItems({ status: itemStatus || undefined }),
-		queryFn: () => consignmentApi.sellerItems({ status: itemStatus || undefined }),
+		queryKey: consignmentQueryKeys.sellerItems({ status: itemStatus || undefined, page: itemPage }),
+		queryFn: () => consignmentApi.sellerItems({ status: itemStatus || undefined, page: itemPage, size: 20 }),
 		enabled: tab === "items",
 	});
 	const salesQuery = useQuery({
-		queryKey: consignmentQueryKeys.sellerSales(0),
-		queryFn: () => consignmentApi.sellerSales({ page: 0, size: 20 }),
+		queryKey: consignmentQueryKeys.sellerSales(salesPage),
+		queryFn: () => consignmentApi.sellerSales({ page: salesPage, size: 20 }),
 		enabled: tab === "sales",
 	});
 	const buyerSalesQuery = useQuery({
-		queryKey: consignmentQueryKeys.buyerSales(0),
-		queryFn: () => consignmentApi.buyerSales({ page: 0, size: 20 }),
+		queryKey: consignmentQueryKeys.buyerSales(purchasesPage),
+		queryFn: () => consignmentApi.buyerSales({ page: purchasesPage, size: 20 }),
 		enabled: tab === "purchases",
 	});
 	const payoutsQuery = useQuery({
-		queryKey: consignmentQueryKeys.myPayouts(0),
-		queryFn: () => consignmentApi.myPayouts({ page: 0, size: 20 }),
+		queryKey: consignmentQueryKeys.myPayouts(payoutsPage),
+		queryFn: () => consignmentApi.myPayouts({ page: payoutsPage, size: 20 }),
 		enabled: tab === "payouts",
 	});
 
@@ -334,13 +341,15 @@ export function ConsignmentMineDashboard({
 							className="marketplace-select max-w-xs"
 							aria-label="Lọc trạng thái lịch hẹn"
 							value={bookingStatus}
-							onChange={(event) => setBookingStatus(event.target.value)}
+							onChange={(event) => {
+								setBookingStatus(event.target.value);
+								setBookingPage(0);
+							}}
 						>
 							<option value="">Tất cả trạng thái</option>
-							<option value="BOOKED">Đã đặt lịch</option>
-							<option value="CHECKED_IN">Đã tiếp nhận</option>
-							<option value="CANCELLED">Đã hủy</option>
-							<option value="MISSED">Trễ hẹn</option>
+							{Object.entries(CONSIGNMENT_BOOKING_STATUS_LABELS).map(([value, label]) => (
+								<option key={value} value={value}>{label}</option>
+							))}
 						</select>
 					</div>
 					{bookingsQuery.isLoading ? (
@@ -357,7 +366,7 @@ export function ConsignmentMineDashboard({
 									{bookingsQuery.data.content.map((booking) => (
 										<tr key={booking.id}>
 											<td data-label="Mã lịch hẹn"><strong>{booking.bookingCode}</strong></td>
-											<td data-label="Film Lab">{booking.labName}</td>
+											<td data-label="Film Lab">{booking.labName ?? `Lab #${booking.filmLabId}`}</td>
 											<td data-label="Khung giờ">{formatDate(booking.slotStartAt)}</td>
 											<td data-label="Số thiết bị">{booking.itemCount}</td>
 											<td data-label="Trạng thái">
@@ -369,6 +378,13 @@ export function ConsignmentMineDashboard({
 									))}
 								</tbody>
 							</table>
+							{bookingsQuery.data.totalPages > 1 ? (
+								<div className="mt-3 flex items-center justify-between gap-2 text-xs">
+									<Button type="button" size="sm" variant="outline" disabled={bookingPage <= 0} onClick={() => setBookingPage((p) => Math.max(0, p - 1))}>Trang trước</Button>
+									<span>Trang {bookingPage + 1}/{bookingsQuery.data.totalPages}</span>
+									<Button type="button" size="sm" variant="outline" disabled={!bookingsQuery.data.hasNext} onClick={() => setBookingPage((p) => p + 1)}>Trang sau</Button>
+								</div>
+							) : null}
 						</div>
 					) : (
 						<StatePanel variant="empty" title="Chưa có lịch hẹn ký gửi" description="Hãy chọn Film Lab để đặt lịch kiểm định thiết bị đầu tiên." />
@@ -383,16 +399,15 @@ export function ConsignmentMineDashboard({
 							className="marketplace-select max-w-xs"
 							aria-label="Lọc trạng thái thiết bị"
 							value={itemStatus}
-							onChange={(event) => setItemStatus(event.target.value)}
+							onChange={(event) => {
+								setItemStatus(event.target.value);
+								setItemPage(0);
+							}}
 						>
 							<option value="">Tất cả trạng thái</option>
-							<option value="AWAITING_DROP_OFF">Chờ mang tới Lab</option>
-							<option value="AWAITING_INSPECTION">Đang kiểm định</option>
-							<option value="AWAITING_SELLER_CONFIRMATION">Chờ chốt giá</option>
-							<option value="READY_TO_LIST">Sẵn sàng đăng bán</option>
-							<option value="LISTED">Đang mở bán</option>
-							<option value="SOLD">Đã bán</option>
-							<option value="AWAITING_COLLECTION">Chờ nhận lại</option>
+							{Object.entries(CONSIGNMENT_ITEM_STATUS_LABELS).map(([value, label]) => (
+								<option key={value} value={value}>{label}</option>
+							))}
 						</select>
 					</div>
 					{itemsQuery.isLoading ? (
@@ -438,6 +453,13 @@ export function ConsignmentMineDashboard({
 									))}
 								</tbody>
 							</table>
+							{itemsQuery.data.totalPages > 1 ? (
+								<div className="mt-3 flex items-center justify-between gap-2 text-xs">
+									<Button type="button" size="sm" variant="outline" disabled={itemPage <= 0} onClick={() => setItemPage((p) => Math.max(0, p - 1))}>Trang trước</Button>
+									<span>Trang {itemPage + 1}/{itemsQuery.data.totalPages}</span>
+									<Button type="button" size="sm" variant="outline" disabled={!itemsQuery.data.hasNext} onClick={() => setItemPage((p) => p + 1)}>Trang sau</Button>
+								</div>
+							) : null}
 						</div>
 					) : (
 						<StatePanel variant="empty" title="Chưa có thiết bị ký gửi" description="Thiết bị của bạn sẽ xuất hiện sau khi tạo lịch hẹn." />
@@ -460,7 +482,7 @@ export function ConsignmentMineDashboard({
 								{salesQuery.data.content.map((sale) => (
 									<tr key={sale.id}>
 										<td data-label="Mã đơn"><strong>{sale.saleCode}</strong></td>
-										<td data-label="Thiết bị">{sale.itemName}</td>
+										<td data-label="Thiết bị">{sale.itemName ?? "Thiết bị ký gửi"}</td>
 										<td data-label="Giá bán">{formatMoney(sale.itemPriceVnd)}</td>
 										<td data-label="Phí">
 											{formatMoney(sale.consignmentFeeVnd + sale.commissionVnd)}
@@ -480,6 +502,13 @@ export function ConsignmentMineDashboard({
 								))}
 							</tbody>
 						</table>
+						{salesQuery.data.totalPages > 1 ? (
+							<div className="mt-3 flex items-center justify-between gap-2 text-xs">
+								<Button type="button" size="sm" variant="outline" disabled={salesPage <= 0} onClick={() => setSalesPage((p) => Math.max(0, p - 1))}>Trang trước</Button>
+								<span>Trang {salesPage + 1}/{salesQuery.data.totalPages}</span>
+								<Button type="button" size="sm" variant="outline" disabled={!salesQuery.data.hasNext} onClick={() => setSalesPage((p) => p + 1)}>Trang sau</Button>
+							</div>
+						) : null}
 					</div>
 				) : (
 					<StatePanel variant="empty" title="Chưa có giao dịch bán thành công" description="Đơn bán thiết bị của bạn sẽ được ghi nhận tại đây." />
@@ -518,6 +547,13 @@ export function ConsignmentMineDashboard({
 								))}
 							</tbody>
 						</table>
+						{buyerSalesQuery.data.totalPages > 1 ? (
+							<div className="mt-3 flex items-center justify-between gap-2 text-xs">
+								<Button type="button" size="sm" variant="outline" disabled={purchasesPage <= 0} onClick={() => setPurchasesPage((p) => Math.max(0, p - 1))}>Trang trước</Button>
+								<span>Trang {purchasesPage + 1}/{buyerSalesQuery.data.totalPages}</span>
+								<Button type="button" size="sm" variant="outline" disabled={!buyerSalesQuery.data.hasNext} onClick={() => setPurchasesPage((p) => p + 1)}>Trang sau</Button>
+							</div>
+						) : null}
 					</div>
 				) : (
 					<StatePanel variant="empty" title="Chưa có đơn mua thiết bị" description="Các sản phẩm bạn đặt mua trên chợ ký gửi sẽ hiển thị tại đây." />
@@ -530,7 +566,8 @@ export function ConsignmentMineDashboard({
 				) : payoutsQuery.error ? (
 					<StatePanel variant="error" title="Không tải được đợt chi trả" description={mapConsignmentErrorMessage(payoutsQuery.error)} onRetry={() => void payoutsQuery.refetch()} />
 				) : payoutsQuery.data?.content.length ? (
-					<div className="marketplace-table-wrap">
+					<div>
+						<div className="marketplace-table-wrap">
 						<table className="marketplace-table">
 							<thead>
 								<tr><th>Mã chi trả</th><th>Ngân hàng</th><th>Số tiền</th><th>Trạng thái</th><th>Thời gian</th></tr>
@@ -553,13 +590,22 @@ export function ConsignmentMineDashboard({
 							</tbody>
 						</table>
 					</div>
+					{payoutsQuery.data.totalPages > 1 ? (
+						<div className="mt-3 flex items-center justify-between gap-2 text-xs">
+							<Button type="button" size="sm" variant="outline" disabled={payoutsPage <= 0} onClick={() => setPayoutsPage((p) => Math.max(0, p - 1))}>Trang trước</Button>
+							<span>Trang {payoutsPage + 1}/{payoutsQuery.data.totalPages}</span>
+							<Button type="button" size="sm" variant="outline" disabled={!payoutsQuery.data.hasNext} onClick={() => setPayoutsPage((p) => p + 1)}>Trang sau</Button>
+						</div>
+					) : null}
+				</div>
 				) : (
 					<StatePanel variant="empty" title="Chưa có đợt chi trả nào" description="Tiền bán thiết bị sau thời hạn kiểm tra 7 ngày sẽ được tổng hợp chi trả vào tài khoản ngân hàng của bạn." />
 				)
 			) : null}
 
-			<SellerItemDetailModal itemId={selectedItemId} onClose={() => setSelectedItemId(null)} />
+			<SellerItemDetailModal key={selectedItemId ?? "none"} itemId={selectedItemId} onClose={() => setSelectedItemId(null)} />
 			<BuyerSaleDetailModal
+				key={selectedBuyerSale?.id ?? "none"}
 				saleId={selectedBuyerSale?.id ?? null}
 				fallbackSale={selectedBuyerSale}
 				onClose={() => setSelectedBuyerSale(null)}

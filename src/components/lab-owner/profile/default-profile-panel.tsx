@@ -74,19 +74,31 @@ function DefaultProfileEditor({
 	initialProfile,
 	hasConfigured,
 	ranges,
+	dataVersion,
 }: {
 	initialProfile: ScanPrintProfile;
 	hasConfigured: boolean;
 	ranges: ScanPrintProfileRanges;
+	dataVersion: string;
 }) {
 	const queryClient = useQueryClient();
 	const [form, setForm] = useState<ProfileFormStrings>(() => toFormStrings(initialProfile));
+	const [isDirty, setIsDirty] = useState(false);
+	const [syncedVersion, setSyncedVersion] = useState(dataVersion);
 	const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 	const [feedback, setFeedback] = useState<{ tone: "success" | "error"; text: string } | null>(null);
+
+	if (dataVersion !== syncedVersion) {
+		setSyncedVersion(dataVersion);
+		if (!isDirty) {
+			setForm(toFormStrings(initialProfile));
+		}
+	}
 
 	const saveMutation = useMutation({
 		mutationFn: (profile: ScanPrintProfile) => updateMyDefaultProfile(profile),
 		onSuccess: async (saved) => {
+			setIsDirty(false);
 			queryClient.setQueryData(["lab-owner", "default-profile"], saved);
 			await queryClient.invalidateQueries({ queryKey: ["lab-owner", "default-profile"] });
 			setFieldErrors({});
@@ -139,6 +151,7 @@ function DefaultProfileEditor({
 					variant="outline"
 					disabled={saveMutation.isPending}
 					onClick={() => {
+						setIsDirty(true);
 						setForm(toFormStrings(NEUTRAL_SCAN_PRINT_PROFILE));
 						setFieldErrors({});
 						setFeedback(null);
@@ -164,9 +177,10 @@ function DefaultProfileEditor({
 									type="number"
 									step={spec.step}
 									value={form.scan[field]}
-									onChange={(event) =>
-										setForm((cur) => ({ ...cur, scan: { ...cur.scan, [field]: event.target.value } }))
-									}
+									onChange={(event) => {
+										setIsDirty(true);
+										setForm((cur) => ({ ...cur, scan: { ...cur.scan, [field]: event.target.value } }));
+									}}
 								/>
 								{err ? <small className="text-destructive">{err}</small> : null}
 							</label>
@@ -179,9 +193,10 @@ function DefaultProfileEditor({
 							type="number"
 							step={densitySpec.step}
 							value={form.scan.density}
-							onChange={(event) =>
-								setForm((cur) => ({ ...cur, scan: { ...cur.scan, density: event.target.value } }))
-							}
+							onChange={(event) => {
+								setIsDirty(true);
+								setForm((cur) => ({ ...cur, scan: { ...cur.scan, density: event.target.value } }));
+							}}
 						/>
 						{fieldErrors["scan.density"] ? <small className="text-destructive">{fieldErrors["scan.density"]}</small> : null}
 					</label>
@@ -202,9 +217,10 @@ function DefaultProfileEditor({
 									type="number"
 									step={spec.step}
 									value={form.print[field]}
-									onChange={(event) =>
-										setForm((cur) => ({ ...cur, print: { ...cur.print, [field]: event.target.value } }))
-									}
+									onChange={(event) => {
+										setIsDirty(true);
+										setForm((cur) => ({ ...cur, print: { ...cur.print, [field]: event.target.value } }));
+									}}
 								/>
 								{err ? <small className="text-destructive">{err}</small> : null}
 							</label>
@@ -215,9 +231,10 @@ function DefaultProfileEditor({
 						<select
 							className={styles.field}
 							value={form.paperSurface}
-							onChange={(event) =>
-								setForm((cur) => ({ ...cur, paperSurface: event.target.value as PaperSurface }))
-							}
+							onChange={(event) => {
+								setIsDirty(true);
+								setForm((cur) => ({ ...cur, paperSurface: event.target.value as PaperSurface }));
+							}}
 						>
 							{ranges.paperSurfaces.map((surface) => (
 								<option key={surface} value={surface}>
@@ -280,7 +297,7 @@ export function DefaultProfilePanel({ enabled }: { enabled: boolean }) {
 				/>
 			) : (
 				<DefaultProfileEditor
-					key={dataVersion}
+					dataVersion={dataVersion}
 					initialProfile={profileQuery.data?.profile ?? NEUTRAL_SCAN_PRINT_PROFILE}
 					hasConfigured={Boolean(profileQuery.data?.profile)}
 					ranges={rangesQuery.data ?? DEFAULT_SCAN_PRINT_RANGES}

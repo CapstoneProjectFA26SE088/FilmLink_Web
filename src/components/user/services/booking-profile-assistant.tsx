@@ -152,7 +152,17 @@ export function BookingProfileAssistant({
 				{value ? (
 					<div className="flex items-center gap-2">
 						<StatusBadge label={PROFILE_SOURCE_LABELS[activeSource]} tone={activeSource === "AI" ? "info" : "neutral"} />
-						<Button type="button" size="sm" variant="ghost" disabled={disabled} onClick={() => onChange(null)}>
+						<Button
+							type="button"
+							size="sm"
+							variant="ghost"
+							disabled={disabled}
+							onClick={() => {
+								setSuggestionMeta(null);
+								setPromptError(null);
+								onChange(null);
+							}}
+						>
 							Bỏ đính kèm
 						</Button>
 					</div>
