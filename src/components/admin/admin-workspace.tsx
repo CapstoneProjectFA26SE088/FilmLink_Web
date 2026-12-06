@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
+import { clearAppQueryCache } from "@/lib/query-provider";
 import {
 	Building2,
 	ChartNoAxesCombined,
@@ -132,6 +133,7 @@ export function AdminWorkspace({ children }: { children: ReactNode }) {
 	async function logout() {
 		const response = await fetch("/api/auth/logout", { method: "POST", cache: "no-store" });
 		if (!response.ok) throw new Error("Chưa thể đăng xuất. Vui lòng thử lại.");
+		clearAppQueryCache();
 		router.replace("/login");
 		router.refresh();
 	}

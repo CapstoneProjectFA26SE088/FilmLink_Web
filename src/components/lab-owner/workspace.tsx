@@ -6,6 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { InlineMessage } from "@/components/shared/feedback/inline-message";
 import { WorkspaceShell } from "@/components/shared/layout/workspace-shell";
 import type { Account } from "@/components/shared/model";
+import { clearAppQueryCache } from "@/lib/query-provider";
 import { labOwnerNavigation, labOwnerNotifications, type LabOwnerSection } from "./dashboard-data";
 import styles from "./lab-owner-dashboard.module.css";
 
@@ -111,6 +112,7 @@ export function LabOwnerWorkspace({ children }: { children: ReactNode }) {
 	async function logout() {
 		const response = await fetch("/api/auth/logout", { method: "POST", cache: "no-store" });
 		if (!response.ok) throw new Error("Chưa thể đăng xuất. Vui lòng thử lại.");
+		clearAppQueryCache();
 		router.replace("/login");
 		router.refresh();
 	}

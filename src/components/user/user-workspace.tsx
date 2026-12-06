@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { WorkspaceShell } from "@/components/shared/layout/workspace-shell";
 import { photographerExpertNavigation, photographerNavigation, type Account, type Section, type ServiceOrder } from "@/components/shared/model";
 import { getExpertAccessState, isExpertRole, nonExpertHome } from "@/lib/expert-access";
+import { clearAppQueryCache } from "@/lib/query-provider";
 
 type UserWorkspaceValue = {
 	account: Account | null;
@@ -77,10 +78,12 @@ export function UserWorkspace({ children, mode = "user" }: { children: ReactNode
 
 	useEffect(() => {
 		const controller = new AbortController();
-		if (mode === "expert") {
-			setAccountLoaded(false);
-			setAccountRequestError(null);
-		}
+		Promise.resolve().then(() => {
+			if (!controller.signal.aborted && mode === "expert") {
+				setAccountLoaded(false);
+				setAccountRequestError(null);
+			}
+		});
 		fetch("/api/auth/me", { cache: "no-store", signal: controller.signal })
 			.then(async (response) => {
 				if (controller.signal.aborted) return null;
@@ -155,6 +158,7 @@ export function UserWorkspace({ children, mode = "user" }: { children: ReactNode
 			cache: "no-store",
 		});
 		if (!response.ok) throw new Error("Logout request failed.");
+		clearAppQueryCache();
 		router.replace("/login");
 		router.refresh();
 	}

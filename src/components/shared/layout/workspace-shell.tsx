@@ -5,6 +5,7 @@ import { ArrowRight, Menu, X } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { type ReactNode, useEffect, useState } from "react";
+import { OfflineBanner } from "../feedback/offline-banner";
 import { navigation, type Account, type Section } from "../model";
 import { WorkspaceNotifications, type WorkspaceNotification } from "./workspace-notifications";
 import { WorkspaceSidebar } from "./workspace-sidebar";
@@ -138,6 +139,7 @@ export function WorkspaceShell<T extends string = Section>({
 						) : null}
 					</div>
 				</header>
+				<OfflineBanner />
 				<div id="workspace-content" tabIndex={-1} className="page-content">{children}</div>
 			</main>
 		</div>

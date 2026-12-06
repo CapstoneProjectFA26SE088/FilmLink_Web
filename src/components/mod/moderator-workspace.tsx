@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { BookOpenCheck, ClipboardList, Gauge, UserRound, UsersRound } from "lucide-react";
 import { WorkspaceShell } from "@/components/shared/layout/workspace-shell";
 import type { Account } from "@/components/shared/model";
+import { clearAppQueryCache } from "@/lib/query-provider";
 import styles from "./moderator-workspace.module.css";
 
 const navigationItems = [
@@ -68,6 +69,7 @@ export function ModeratorWorkspace({ children }: { children: ReactNode }) {
 	async function logout() {
 		const response = await fetch("/api/auth/logout", { method: "POST", cache: "no-store" });
 		if (!response.ok) throw new Error("Chưa thể đăng xuất.");
+		clearAppQueryCache();
 		router.replace("/login");
 		router.refresh();
 	}
