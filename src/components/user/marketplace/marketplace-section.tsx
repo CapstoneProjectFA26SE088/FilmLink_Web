@@ -14,14 +14,23 @@ import {
 	mapConsignmentErrorMessage,
 	type ConsignmentBooking,
 	type ConsignmentListingPage,
+	type ConsignmentListingParams,
+	type ConsignmentListingSort,
 	type PriceOffer,
 } from "@/lib/consignment-api";
 import { formatDate, formatMoney } from "@/lib/format";
 import { ConsignmentBalance } from "./consignment-balance";
 import { ConsignmentBookingForm } from "./consignment-booking-form";
+import { ConsignmentMineDashboard } from "./consignment-mine-dashboard";
 import { MarketplaceCatalog } from "./marketplace-catalog";
 
-type MarketplaceTab = "catalog" | "booking" | "offers" | "balance";
+type MarketplaceTab = "catalog" | "booking" | "offers" | "balance" | "mine";
+
+function parsePositiveInt(raw: string | null): number | undefined {
+	if (!raw) return undefined;
+	const parsed = Number(raw);
+	return Number.isInteger(parsed) && parsed >= 0 ? parsed : undefined;
+}
 
 export function MarketplaceSection({
 	initialListingsPage,
@@ -34,9 +43,17 @@ export function MarketplaceSection({
 
 	const rawTab = searchParams.get("tab");
 	const screen: MarketplaceTab =
-		rawTab === "booking" || rawTab === "offers" || rawTab === "balance" ? rawTab : "catalog";
+		rawTab === "booking" || rawTab === "offers" || rawTab === "balance" || rawTab === "mine"
+			? rawTab
+			: "catalog";
 	const search = searchParams.get("q") ?? "";
 	const typeFilter = searchParams.get("type") ?? "ALL";
+	const gradeFilter = searchParams.get("grade") ?? "ALL";
+	const labFilter = searchParams.get("lab") ?? "ALL";
+	const minPrice = searchParams.get("minPrice") ?? "";
+	const maxPrice = searchParams.get("maxPrice") ?? "";
+	const sort: ConsignmentListingSort = searchParams.get("sort") === "price" ? "price" : "newest";
+	const page = parsePositiveInt(searchParams.get("page")) ?? 0;
 
 	const [sessionBookings, setSessionBookings] = useState<ConsignmentBooking[]>([]);
 	const [offerIdInput, setOfferIdInput] = useState("");
@@ -54,16 +71,51 @@ export function MarketplaceSection({
 		[pathname, router, searchParams],
 	);
 
+	const listingParams = useMemo<ConsignmentListingParams>(() => {
+		const labId = parsePositiveInt(labFilter === "ALL" ? null : labFilter);
+		const minPriceVnd = parsePositiveInt(minPrice || null);
+		const maxPriceVnd = parsePositiveInt(maxPrice || null);
+		return {
+			page,
+			size: 20,
+			sort,
+			...(typeFilter !== "ALL" ? { itemType: typeFilter } : {}),
+			...(gradeFilter !== "ALL" ? { grade: gradeFilter } : {}),
+			...(labId && labId > 0 ? { filmLabId: labId } : {}),
+			...(minPriceVnd !== undefined ? { minPriceVnd } : {}),
+			...(maxPriceVnd !== undefined ? { maxPriceVnd } : {}),
+		};
+	}, [gradeFilter, labFilter, maxPrice, minPrice, page, sort, typeFilter]);
+
+	const isDefaultListingQuery =
+		page === 0 &&
+		sort === "newest" &&
+		typeFilter === "ALL" &&
+		gradeFilter === "ALL" &&
+		labFilter === "ALL" &&
+		!minPrice &&
+		!maxPrice;
+
 	const listingsQuery = useQuery({
-		queryKey: consignmentQueryKeys.listings({ page: 0, size: 20 }),
-		queryFn: () => consignmentApi.listings({ page: 0, size: 20 }),
-		initialData: initialListingsPage ?? undefined,
+		queryKey: consignmentQueryKeys.listings(listingParams),
+		queryFn: () => consignmentApi.listings(listingParams),
+		initialData: isDefaultListingQuery ? (initialListingsPage ?? undefined) : undefined,
+	});
+
+	const labsQuery = useQuery({
+		queryKey: consignmentQueryKeys.publicLabs,
+		queryFn: () => consignmentApi.publicLabs(),
+		enabled: screen === "catalog",
 	});
 
 	const allListings = useMemo(() => listingsQuery.data?.content ?? [], [listingsQuery.data]);
 	const visibleListings = useMemo(
 		() => filterConsignmentListings(allListings, search, typeFilter),
 		[allListings, search, typeFilter],
+	);
+	const labOptions = useMemo(
+		() => (labsQuery.data?.content ?? []).map((lab) => ({ id: lab.id, name: lab.labName })),
+		[labsQuery.data],
 	);
 
 	function setScreen(nextTab: MarketplaceTab) {
@@ -101,6 +153,9 @@ export function MarketplaceSection({
 				<MarketplaceCatalog
 					listings={visibleListings}
 					totalElements={listingsQuery.data?.totalElements ?? visibleListings.length}
+					page={listingsQuery.data?.page ?? page}
+					totalPages={listingsQuery.data?.totalPages ?? 1}
+					hasNext={Boolean(listingsQuery.data?.hasNext)}
 					loading={listingsQuery.isLoading}
 					error={listingsQuery.error ? mapConsignmentErrorMessage(listingsQuery.error) : null}
 					onRetry={() => void listingsQuery.refetch()}
@@ -116,10 +171,75 @@ export function MarketplaceSection({
 						updateSearchParams((next) => {
 							if (value && value !== "ALL") next.set("type", value);
 							else next.delete("type");
+							next.delete("page");
+						})
+					}
+					gradeFilter={gradeFilter}
+					onGradeFilter={(value) =>
+						updateSearchParams((next) => {
+							if (value && value !== "ALL") next.set("grade", value);
+							else next.delete("grade");
+							next.delete("page");
+						})
+					}
+					labFilter={labFilter}
+					onLabFilter={(value) =>
+						updateSearchParams((next) => {
+							if (value && value !== "ALL") next.set("lab", value);
+							else next.delete("lab");
+							next.delete("page");
+						})
+					}
+					labs={labOptions}
+					minPrice={minPrice}
+					maxPrice={maxPrice}
+					onPriceChange={(nextMin, nextMax) =>
+						updateSearchParams((next) => {
+							if (nextMin) next.set("minPrice", nextMin);
+							else next.delete("minPrice");
+							if (nextMax) next.set("maxPrice", nextMax);
+							else next.delete("maxPrice");
+							next.delete("page");
+						})
+					}
+					sort={sort}
+					onSortChange={(nextSort) =>
+						updateSearchParams((next) => {
+							if (nextSort === "price") next.set("sort", "price");
+							else next.delete("sort");
+							next.delete("page");
+						})
+					}
+					hasActiveServerFilters={!isDefaultListingQuery}
+					onResetFilters={() =>
+						updateSearchParams((next) => {
+							next.delete("q");
+							next.delete("type");
+							next.delete("grade");
+							next.delete("lab");
+							next.delete("minPrice");
+							next.delete("maxPrice");
+							next.delete("sort");
+							next.delete("page");
+						})
+					}
+					onPageChange={(nextPage) =>
+						updateSearchParams((next) => {
+							if (nextPage > 0) next.set("page", String(nextPage));
+							else next.delete("page");
 						})
 					}
 					onBookConsignment={() => setScreen("booking")}
 					onOpenOffers={() => setScreen("offers")}
+					onOpenBalance={() => setScreen("balance")}
+					onOpenMine={() => setScreen("mine")}
+				/>
+			) : null}
+
+			{screen === "mine" ? (
+				<ConsignmentMineDashboard
+					onBack={() => setScreen("catalog")}
+					onBookConsignment={() => setScreen("booking")}
 					onOpenBalance={() => setScreen("balance")}
 				/>
 			) : null}

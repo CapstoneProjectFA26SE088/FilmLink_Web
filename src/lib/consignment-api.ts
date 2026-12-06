@@ -1,17 +1,27 @@
 import { z } from "zod";
 import {
+  BuyerSalePageSchema,
+  BuyerSaleResponseSchema,
   ConsignmentBookingResponseSchema,
+  ConsignmentItemDetailSchema,
+  ConsignmentItemOverviewPageSchema,
   ConsignmentListingDetailSchema,
   ConsignmentListingPageSchema,
+  ConsignmentSaleResponseSchema,
   ConsignmentSlotSchema,
+  FilmLabSummaryPageSchema,
   PaymentByCodeResponseSchema,
   PayoutAccountSchema,
+  PayoutPageSchema,
   PriceOfferResponseSchema,
-  ConsignmentSaleResponseSchema,
+  SellerBookingSummaryPageSchema,
+  SellerSaleSummaryPageSchema,
 } from "@/lib/api-schemas";
 import { PhotographerApiError, parseApiPayload } from "@/lib/photographer-api";
 
 export type ConsignmentItemType = "CAMERA_BODY" | "LENS" | "FILM";
+export type ConsignmentConditionGrade = "A" | "B" | "C" | "D";
+export type ConsignmentListingSort = "newest" | "price";
 export type ConsignmentPaymentMethod = "ONLINE" | "PAY_AT_LAB";
 export type ConsignmentHandoverMethod = "PICKUP_AT_LAB" | "DELIVERY";
 
@@ -24,6 +34,28 @@ export type PriceOffer = z.infer<typeof PriceOfferResponseSchema>;
 export type ConsignmentSale = z.infer<typeof ConsignmentSaleResponseSchema>;
 export type PayoutAccount = z.infer<typeof PayoutAccountSchema>;
 export type PaymentByCode = z.infer<typeof PaymentByCodeResponseSchema>;
+export type SellerBookingSummary = z.infer<typeof SellerBookingSummaryPageSchema>["content"][number];
+export type SellerBookingPage = z.infer<typeof SellerBookingSummaryPageSchema>;
+export type ConsignmentItemOverview = z.infer<typeof ConsignmentItemOverviewPageSchema>["content"][number];
+export type ConsignmentItemOverviewPage = z.infer<typeof ConsignmentItemOverviewPageSchema>;
+export type ConsignmentItemDetail = z.infer<typeof ConsignmentItemDetailSchema>;
+export type SellerSaleSummary = z.infer<typeof SellerSaleSummaryPageSchema>["content"][number];
+export type SellerSalePage = z.infer<typeof SellerSaleSummaryPageSchema>;
+export type BuyerSale = z.infer<typeof BuyerSaleResponseSchema>;
+export type BuyerSalePage = z.infer<typeof BuyerSalePageSchema>;
+export type PayoutRecord = z.infer<typeof PayoutPageSchema>["content"][number];
+export type PayoutPage = z.infer<typeof PayoutPageSchema>;
+
+export type ConsignmentListingParams = {
+  itemType?: string;
+  grade?: string;
+  filmLabId?: number;
+  minPriceVnd?: number;
+  maxPriceVnd?: number;
+  sort?: ConsignmentListingSort;
+  page?: number;
+  size?: number;
+};
 
 export type CreateConsignmentBookingInput = {
   filmLabId: number;
@@ -40,6 +72,7 @@ export type CreateConsignmentPurchaseInput = {
   idempotencyKey: string;
   paymentMethod: ConsignmentPaymentMethod;
   handoverMethod: ConsignmentHandoverMethod;
+  returnUrl?: string | null;
 };
 
 export type UpdatePayoutAccountInput = {
@@ -85,13 +118,50 @@ export const CONDITION_RESULT_LABELS: Record<string, string> = {
   NOT_CHECKABLE: "Không kiểm tra được",
 };
 
+export const CONSIGNMENT_BOOKING_STATUS_LABELS: Record<string, string> = {
+  BOOKED: "Đã đặt lịch",
+  CHECKED_IN: "Đã tiếp nhận tại Lab",
+  CANCELLED: "Đã hủy",
+  MISSED: "Trễ hẹn",
+};
+
+export const CONSIGNMENT_ITEM_STATUS_LABELS: Record<string, string> = {
+  AWAITING_DROP_OFF: "Chờ mang tới Lab",
+  AWAITING_INSPECTION: "Đang kiểm định",
+  AWAITING_SELLER_CONFIRMATION: "Chờ người bán chốt giá",
+  READY_TO_LIST: "Sẵn sàng đăng bán",
+  LISTED: "Đang mở bán",
+  SOLD: "Đã bán",
+  AWAITING_COLLECTION: "Chờ nhận lại thiết bị",
+  CLOSED: "Đã đóng",
+};
+
+export const CONSIGNMENT_SALE_STATUS_LABELS: Record<string, string> = {
+  AWAITING_PAYMENT: "Chờ thanh toán",
+  AWAITING_HANDOVER: "Chờ bàn giao tại Lab",
+  IN_DELIVERY: "Đang giao hàng",
+  COMPLETED: "Đã hoàn tất",
+  CANCELLED: "Đã hủy",
+  RETURNED: "Đã hoàn trả",
+};
+
 export const consignmentQueryKeys = {
   listings: (params: Record<string, string | number | null | undefined>) =>
     ["consignment-listings", params] as const,
   listingsRoot: ["consignment-listings"] as const,
   listing: (id: number) => ["consignment-listing", id] as const,
+  publicLabs: ["consignment-public-labs"] as const,
   slots: (labId: number, date: string) => ["consignment-slots", labId, date] as const,
   payoutAccount: ["me", "payout-account"] as const,
+  myPayouts: (page = 0) => ["me", "payouts", page] as const,
+  sellerBookings: (params: Record<string, string | number | null | undefined>) =>
+    ["consignments", "seller-bookings", params] as const,
+  sellerItems: (params: Record<string, string | number | null | undefined>) =>
+    ["consignments", "seller-items", params] as const,
+  sellerItemDetail: (id: number) => ["consignments", "seller-item", id] as const,
+  sellerSales: (page = 0) => ["consignments", "seller-sales", page] as const,
+  buyerSales: (page = 0) => ["consignment-sales", "buyer", page] as const,
+  buyerSaleDetail: (id: number) => ["consignment-sales", "buyer-detail", id] as const,
   paymentByCode: (code: string) => ["payment-by-code", code] as const,
 };
 
@@ -171,21 +241,57 @@ export function mapConsignmentErrorMessage(error: unknown): string {
   return "Không thể kết nối máy chủ ký gửi. Vui lòng thử lại.";
 }
 
+function buildQuery(params: Record<string, string | number | null | undefined>): string {
+  const search = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined && value !== null && value !== "") {
+      search.set(key, String(value));
+    }
+  }
+  const qs = search.toString();
+  return qs ? `?${qs}` : "";
+}
+
 export const consignmentApi = {
-  listings: (params: { page?: number; size?: number; sort?: string } = {}) => {
-    const search = new URLSearchParams();
-    if (params.page !== undefined) search.set("page", String(params.page));
-    if (params.size !== undefined) search.set("size", String(params.size));
-    if (params.sort) search.set("sort", params.sort);
-    const qs = search.toString();
-    return requestPublic(`consignment-listings${qs ? `?${qs}` : ""}`, ConsignmentListingPageSchema);
-  },
+  listings: (params: ConsignmentListingParams = {}) =>
+    requestPublic(
+      `consignment-listings${buildQuery(params)}`,
+      ConsignmentListingPageSchema,
+    ),
+  publicLabs: () =>
+    requestPublic("film-labs?page=0&size=50", FilmLabSummaryPageSchema),
   listing: (id: number) =>
     requestPublic(`consignment-listings/${id}`, ConsignmentListingDetailSchema),
   slots: (labId: number, date: string) =>
     requestPublic(`film-labs/${labId}/consignment-slots?date=${encodeURIComponent(date)}`, SlotListSchema),
   createBooking: (payload: CreateConsignmentBookingInput) =>
     requestAuth("consignments/bookings", ConsignmentBookingResponseSchema, jsonInit("POST", payload)),
+  sellerBookings: (params: { status?: string; page?: number; size?: number } = {}) =>
+    requestAuth(
+      `consignments/bookings${buildQuery({ page: 0, size: 20, ...params })}`,
+      SellerBookingSummaryPageSchema,
+    ),
+  sellerItems: (params: { status?: string; page?: number; size?: number } = {}) =>
+    requestAuth(
+      `consignments/items${buildQuery({ page: 0, size: 20, ...params })}`,
+      ConsignmentItemOverviewPageSchema,
+    ),
+  sellerItem: (itemId: number) =>
+    requestAuth(`consignments/items/${itemId}`, ConsignmentItemDetailSchema),
+  sellerSales: (params: { page?: number; size?: number } = {}) =>
+    requestAuth(
+      `consignments/sales${buildQuery({ page: 0, size: 20, ...params })}`,
+      SellerSaleSummaryPageSchema,
+    ),
+  buyerSales: (params: { page?: number; size?: number } = {}) =>
+    requestAuth(
+      `consignment-sales${buildQuery({ page: 0, size: 20, ...params })}`,
+      BuyerSalePageSchema,
+    ),
+  buyerSale: (saleId: number) =>
+    requestAuth(`consignment-sales/${saleId}`, BuyerSaleResponseSchema),
+  myPayouts: (params: { page?: number; size?: number } = {}) =>
+    requestAuth(`me/payouts${buildQuery({ page: 0, size: 20, ...params })}`, PayoutPageSchema),
   acceptOffer: (offerId: number) =>
     requestAuth(`consignments/offers/${offerId}/accept`, PriceOfferResponseSchema, jsonInit("POST", {})),
   createPurchase: (listingId: number, payload: CreateConsignmentPurchaseInput) =>

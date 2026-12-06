@@ -109,14 +109,19 @@ export function MarketplaceProductDetail({
 		setPurchasing(true);
 		setPurchaseError(null);
 		try {
+			const returnUrl =
+				typeof window !== "undefined"
+					? `${window.location.origin}/payments/vnpay-return`
+					: undefined;
 			const sale = await consignmentApi.createPurchase(listing.id, {
 				idempotencyKey,
 				paymentMethod,
 				handoverMethod: effectiveHandover,
+				...(returnUrl ? { returnUrl } : {}),
 			});
 			setCreatedSale(sale);
-			// Only invalidate the catalog list because BE transitions this listing to LOCKED (GET detail returns 404).
 			void queryClient.invalidateQueries({ queryKey: consignmentQueryKeys.listingsRoot });
+			void queryClient.invalidateQueries({ queryKey: ["consignment-sales"] });
 		} catch (cause) {
 			setPurchaseError(mapConsignmentErrorMessage(cause));
 			setIdempotencyKey(crypto.randomUUID());
