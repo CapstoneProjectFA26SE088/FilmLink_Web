@@ -19,6 +19,7 @@ import {
   hasValidPathSegments,
   isAllowedBackendPrefix,
   isValidUploadedFile,
+  validateSimulationMultipartFields,
 } from "@/lib/server/bff-security"
 
 const METHODS = new Set(["GET", "POST", "PUT", "PATCH", "DELETE"])
@@ -206,6 +207,61 @@ async function prepareConsignmentMultipart(request: NextRequest, action: Consign
   return incoming
 }
 
+async function prepareSimulationMultipart(request: NextRequest) {
+  const contentType = request.headers.get("content-type")
+  if (contentType?.split(";", 1)[0].trim().toLowerCase() !== "multipart/form-data") {
+    return uploadError("Yêu cầu giả lập film phải dùng multipart/form-data.", 415)
+  }
+  const maxBytes = MAX_LAB_IMAGE_BYTES + 64 * 1024
+  const tooLarge = () => uploadError("Ảnh giả lập không được vượt quá 10 MB.", 413)
+  if (Number(request.headers.get("content-length") || 0) > maxBytes) return tooLarge()
+  if (!request.body) return uploadError("Dữ liệu tải ảnh giả lập không hợp lệ.")
+
+  let incoming: FormData
+  let count = 0
+  const limitedBody = request.body.pipeThrough(new TransformStream<Uint8Array, Uint8Array>({
+    transform(chunk, controller) {
+      count += chunk.byteLength
+      if (count > maxBytes) controller.error(new Error("Upload limit exceeded"))
+      else controller.enqueue(chunk)
+    },
+  }))
+  try {
+    incoming = await new Response(limitedBody, { headers: { "content-type": contentType } }).formData()
+  } catch {
+    return count > maxBytes ? tooLarge() : uploadError("Dữ liệu tải ảnh giả lập không hợp lệ.")
+  }
+
+  const allowedKeys = new Set(["file", "filmStockId", "formatPreset", "pushPullStops"])
+  if ([...incoming.keys()].some((key) => !allowedKeys.has(key)) || incoming.getAll("file").length !== 1) {
+    return uploadError("Dữ liệu biểu mẫu giả lập film không hợp lệ.")
+  }
+
+  const fieldsCheck = validateSimulationMultipartFields({
+    filmStockId: incoming.get("filmStockId"),
+    formatPreset: incoming.get("formatPreset"),
+    pushPullStops: incoming.get("pushPullStops"),
+  })
+  if (!fieldsCheck.ok) {
+    return uploadError(fieldsCheck.message)
+  }
+
+  const file = incoming.get("file")
+  if (file instanceof File && file.size > MAX_LAB_IMAGE_BYTES) {
+    return tooLarge()
+  }
+  if (!(file instanceof File) || !(await isValidUploadedFile(file, MAX_LAB_IMAGE_BYTES, HANDOVER_IMAGE_TYPES))) {
+    return uploadError("Vui lòng chọn một ảnh JPG hoặc PNG hợp lệ tối đa 10 MB.")
+  }
+
+  const outgoing = new FormData()
+  outgoing.append("filmStockId", fieldsCheck.filmStockId)
+  outgoing.append("formatPreset", fieldsCheck.formatPreset)
+  outgoing.append("pushPullStops", fieldsCheck.pushPullStops)
+  outgoing.append("file", file, file.name)
+  return outgoing
+}
+
 async function callBackend(
   url: URL,
   method: string,
@@ -306,6 +362,10 @@ async function proxy(request: NextRequest, context: RouteContext) {
       const outgoing = new FormData()
       outgoing.append("receipt", receipt, receipt.name)
       body = outgoing
+    } else if (method === "POST" && backendPath === "ai/simulations") {
+      const prepared = await prepareSimulationMultipart(request)
+      if (prepared instanceof NextResponse) return prepared
+      body = prepared
     } else if (method === "POST" && backendPath === "film-labs/me/images") {
       const length = Number(request.headers.get("content-length") || 0)
       if (length > MAX_LAB_IMAGE_BYTES + 64 * 1024) {

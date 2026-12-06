@@ -10,6 +10,7 @@ import {
 	FilmLabSchema,
 	FilmLabSummaryPageSchema,
 	FilmStockSchema,
+	FilmSimulationResponseSchema,
 	OrderDetailSchema,
 	OrderPaymentRecordSchema,
 	OrderQuoteSchema,
@@ -20,6 +21,8 @@ import {
 	ScanPrintProfileRangesResponseSchema,
 	ScanPrintProfileResponseSchema,
 	ServiceOrderPaymentSchema,
+	SimulationFilmStockSchema,
+	SimulationFormatPresetSchema,
 	VnpaySandboxUrlSchema,
 } from "@/lib/api-schemas";
 import type { ProfileSource, ScanPrintProfile } from "@/lib/scan-print-profile";
@@ -106,6 +109,9 @@ export type CancellationQuote = z.infer<typeof CancellationQuoteSchema>;
 
 export type ArchiveSummary = z.infer<typeof ArchiveSummarySchema>;
 export type ArchiveRoll = z.infer<typeof ArchiveRollSchema>;
+export type SimulationFormatPreset = z.infer<typeof SimulationFormatPresetSchema>;
+export type SimulationFilmStock = z.infer<typeof SimulationFilmStockSchema>;
+export type FilmSimulation = z.infer<typeof FilmSimulationResponseSchema>;
 export type Citation = { articleId: number; title: string };
 export type ChatMessage = z.infer<typeof ChatMessageSchema>;
 export type ChatAnswer = z.infer<typeof ChatAnswerSchema>;
@@ -186,6 +192,7 @@ const CatalogListSchema = z.array(CatalogItemSchema);
 const FilmStockListSchema = z.array(FilmStockSchema);
 const OrderPaymentListSchema = z.array(OrderPaymentRecordSchema);
 const PrintSizeListSchema = z.array(PrintSizeSchema);
+const SimulationFilmStockListSchema = z.array(SimulationFilmStockSchema);
 
 export const photographerApi = {
 	answerScheduleChange,
@@ -200,6 +207,24 @@ export const photographerApi = {
 		request("ai/scan-print-profiles/ranges", ScanPrintProfileRangesResponseSchema),
 	suggestScanPrintProfile: (filmLabId: number, description: string) =>
 		request("ai/scan-print-profiles", ScanPrintProfileResponseSchema, json({ filmLabId, description })),
+	simulationFilmStocks: () => request("ai/simulations/film-stocks", SimulationFilmStockListSchema),
+	createSimulation: (payload: {
+		filmStockId: number;
+		formatPreset: SimulationFormatPreset;
+		pushPullStops: number;
+		file: File;
+	}) => {
+		const formData = new FormData();
+		formData.append("filmStockId", String(payload.filmStockId));
+		formData.append("formatPreset", payload.formatPreset);
+		formData.append("pushPullStops", String(payload.pushPullStops));
+		formData.append("file", payload.file, payload.file.name);
+		return request("ai/simulations", FilmSimulationResponseSchema, {
+			method: "POST",
+			body: formData,
+		});
+	},
+	simulation: (id: number) => request(`ai/simulations/${id}`, FilmSimulationResponseSchema),
 	labs: (params: Record<string, string | number | null | undefined>) =>
 		request(`public/film-labs${query(params)}`, FilmLabSummaryPageSchema),
 	lab: (id: number) => request(`public/film-labs/${id}`, FilmLabSchema),

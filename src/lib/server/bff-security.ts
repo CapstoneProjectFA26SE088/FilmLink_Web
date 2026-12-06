@@ -99,6 +99,33 @@ export async function isValidUploadedFile(
   }
 }
 
+export function validateSimulationMultipartFields(fields: {
+  filmStockId: FormDataEntryValue | null
+  formatPreset: FormDataEntryValue | null
+  pushPullStops: FormDataEntryValue | null
+}): { ok: true; filmStockId: string; formatPreset: string; pushPullStops: string } | { ok: false; message: string } {
+  if (
+    typeof fields.filmStockId !== "string" ||
+    typeof fields.formatPreset !== "string" ||
+    typeof fields.pushPullStops !== "string"
+  ) {
+    return { ok: false, message: "Thiếu thông tin dòng phim, khung ảnh hoặc mức push/pull." }
+  }
+  const filmStockId = fields.filmStockId.trim()
+  const formatPreset = fields.formatPreset.trim()
+  const pushPullStops = fields.pushPullStops.trim()
+  if (!/^[1-9]\d*$/.test(filmStockId)) {
+    return { ok: false, message: "Dòng phim giả lập không hợp lệ." }
+  }
+  if (!["35MM", "120_645", "120_66", "120_67"].includes(formatPreset)) {
+    return { ok: false, message: "Khung ảnh phải thuộc 35MM, 120_645, 120_66 hoặc 120_67." }
+  }
+  if (!/^-?\d+$/.test(pushPullStops)) {
+    return { ok: false, message: "Giá trị push/pull stop phải là số nguyên." }
+  }
+  return { ok: true, filmStockId, formatPreset, pushPullStops }
+}
+
 export async function hasInvalidFiles(
   files: FormDataEntryValue[],
   maxBytes: number,
