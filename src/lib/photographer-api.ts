@@ -16,9 +16,13 @@ import {
 	OrderSummaryPageSchema,
 	PaymentLinkSchema,
 	PaymentReturnSchema,
+	PrintSizeSchema,
+	ScanPrintProfileRangesResponseSchema,
+	ScanPrintProfileResponseSchema,
 	ServiceOrderPaymentSchema,
 	VnpaySandboxUrlSchema,
 } from "@/lib/api-schemas";
+import type { ProfileSource, ScanPrintProfile } from "@/lib/scan-print-profile";
 
 export type PageResponse<T> = {
 	content: T[];
@@ -67,6 +71,18 @@ export type RollDraft = {
 	servicePackageScanOptionId: number | null;
 	pushPullStops: number;
 };
+export type PrintSize = z.infer<typeof PrintSizeSchema>;
+export type ScanPrintProfileSuggestion = z.infer<typeof ScanPrintProfileResponseSchema>;
+export type ScanPrintProfileRanges = z.infer<typeof ScanPrintProfileRangesResponseSchema>;
+export type PrintLineDraftInput = {
+	printSizeId: number;
+	quantity: number;
+	rollSequence: number | null;
+};
+export type ConfirmedProfileInput = {
+	profile: ScanPrintProfile;
+	source: ProfileSource;
+};
 export type OrderPaymentMethod = "PAY_AT_LAB" | "ONLINE";
 export type OrderPayload = {
 	idempotencyKey: string | null;
@@ -82,6 +98,8 @@ export type OrderPayload = {
 	pickupWindowStartAt: string | null;
 	pickupWindowEndAt: string | null;
 	rolls: RollDraft[];
+	printLines?: PrintLineDraftInput[] | null;
+	profile?: ConfirmedProfileInput | null;
 };
 export type OrderQuote = z.infer<typeof OrderQuoteSchema>;
 export type CancellationQuote = z.infer<typeof CancellationQuoteSchema>;
@@ -167,6 +185,7 @@ async function answerScheduleChange(
 const CatalogListSchema = z.array(CatalogItemSchema);
 const FilmStockListSchema = z.array(FilmStockSchema);
 const OrderPaymentListSchema = z.array(OrderPaymentRecordSchema);
+const PrintSizeListSchema = z.array(PrintSizeSchema);
 
 export const photographerApi = {
 	answerScheduleChange,
@@ -176,6 +195,11 @@ export const photographerApi = {
 			request("film-processes", CatalogListSchema),
 			request("service-types", CatalogListSchema),
 		]).then(([formats, processes, serviceTypes]) => ({ formats, processes, serviceTypes })),
+	printSizes: () => request("print-sizes", PrintSizeListSchema),
+	scanPrintProfileRanges: () =>
+		request("ai/scan-print-profiles/ranges", ScanPrintProfileRangesResponseSchema),
+	suggestScanPrintProfile: (filmLabId: number, description: string) =>
+		request("ai/scan-print-profiles", ScanPrintProfileResponseSchema, json({ filmLabId, description })),
 	labs: (params: Record<string, string | number | null | undefined>) =>
 		request(`public/film-labs${query(params)}`, FilmLabSummaryPageSchema),
 	lab: (id: number) => request(`public/film-labs/${id}`, FilmLabSchema),

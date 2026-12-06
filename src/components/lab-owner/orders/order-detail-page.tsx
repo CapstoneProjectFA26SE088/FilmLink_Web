@@ -19,6 +19,11 @@ import { StatePanel } from "@/components/shared/feedback/state-panel";
 import { handoverPointLabel, serviceTierLabel, stageLabel } from "@/components/shared/status/labels";
 import { OrderStatusBadge, RollStatusBadge } from "@/components/shared/status/status-badge";
 import { formatDate, formatMoney, labOwnerApi, LabOwnerApiError, safeHttpUrl, type OrderDetail, type ProcessingStage, type ScheduleProposal } from "@/lib/lab-owner-api";
+import {
+	PROFILE_SOURCE_LABELS,
+	formatPrintProfileSummary,
+	formatScanProfileSummary,
+} from "@/lib/scan-print-profile";
 import { scheduleConfirmationBody } from "./schedule-confirmation";
 import { RejectOrderDialog } from "./reject-order-dialog";
 import { ScheduleProposalPanel } from "./schedule-proposal-panel";
@@ -90,7 +95,13 @@ export function OrderDetailPage({ orderId }: { orderId: string }) {
 			else setLoadFailure({ text, notFound: cause instanceof LabOwnerApiError && cause.status === 404 });
 		}
 	}, [orderId, loadProposal]);
-	useEffect(() => { void load(); }, [load]);
+	useEffect(() => {
+		let active = true;
+		Promise.resolve().then(() => {
+			if (active) void load();
+		});
+		return () => { active = false; };
+	}, [load]);
 
 	function retryLoad() {
 		setLoadFailure(null);
@@ -317,7 +328,8 @@ export function OrderDetailPage({ orderId }: { orderId: string }) {
 				{order.status === "READY_FOR_HANDOVER" && <Button onClick={() => router.push(`/lab-owner/orders/${order.id}/scan`)}>Trả phim hoặc giữ âm bản</Button>}
 				{!["AWAITING_LAB_CONFIRMATION", "AWAITING_FILM", "AWAITING_MACHINE_ASSIGNMENT", "IN_PROCESSING", "READY_FOR_HANDOVER"].includes(order.status) && <InlineMessage tone="info">Đơn này không cần thao tác thêm từ lab ở trạng thái hiện tại.</InlineMessage>}
 			</div></article>
-			<article className={styles.panel}><div className={styles.panelHeader}><h2>Cuộn phim và giá chốt</h2></div><div className={styles.tableWrap}><table className={styles.table}><caption className="sr-only">Danh sách cuộn phim của đơn</caption><thead><tr><th scope="col">Cuộn</th><th scope="col">Dòng phim</th><th scope="col">Quy trình · Khổ phim</th><th scope="col">Trạng thái</th><th scope="col">Giá</th></tr></thead><tbody>{order.rolls.map((roll) => <tr key={roll.id}><td>Cuộn {roll.rollSequence}</td><td>{filmName(roll)}</td><td>{processName(roll.filmProcessId)} · {formatName(roll.filmFormatId)}</td><td><RollStatusBadge value={roll.status} /></td><td>{formatMoney(roll.unitPriceVnd + (roll.scanOptionPriceVnd ?? 0) + (roll.pushPullSurchargeVnd ?? 0) + (roll.expressSurchargeVnd ?? 0))}</td></tr>)}</tbody></table></div></article>
+			<article className={styles.panel}><div className={styles.panelHeader}><h2>Cuộn phim và giá chốt</h2></div><div className={styles.tableWrap}><table className={styles.table}><caption className="sr-only">Danh sách cuộn phim của đơn</caption><thead><tr><th scope="col">Cuộn</th><th scope="col">Dòng phim</th><th scope="col">Quy trình · Khổ phim</th><th scope="col">Trạng thái</th><th scope="col">Giá</th></tr></thead><tbody>{order.rolls.map((roll) => <tr key={roll.id}><td>Cuộn {roll.rollSequence}</td><td>{filmName(roll)}{roll.scanProfile ? <small>{roll.scanProfileSource ? PROFILE_SOURCE_LABELS[roll.scanProfileSource] : "Scan"}: {formatScanProfileSummary(roll.scanProfile)}</small> : null}</td><td>{processName(roll.filmProcessId)} · {formatName(roll.filmFormatId)}</td><td><RollStatusBadge value={roll.status} /></td><td>{formatMoney(roll.unitPriceVnd + (roll.scanOptionPriceVnd ?? 0) + (roll.pushPullSurchargeVnd ?? 0) + (roll.expressSurchargeVnd ?? 0))}</td></tr>)}</tbody></table></div></article>
+			{order.printLines?.length ? <article className={styles.panel}><div className={styles.panelHeader}><div><h2>Dòng in ảnh</h2><p>Tổng tiền in tính phí: {formatMoney(order.printSubtotalVnd ?? 0)}</p></div></div><div className={styles.tableWrap}><table className={styles.table}><caption className="sr-only">Danh sách dòng in ảnh của đơn</caption><thead><tr><th scope="col">Khổ ảnh</th><th scope="col">Áp dụng</th><th scope="col">Số lượng</th><th scope="col">Đơn giá</th><th scope="col">Thành tiền</th></tr></thead><tbody>{order.printLines.map((line) => <tr key={line.id}><td>{line.code} · {line.displayName} ({line.widthMm}×{line.heightMm} mm){line.printProfile ? <small>{line.printProfileSource ? PROFILE_SOURCE_LABELS[line.printProfileSource] : "In"}: {formatPrintProfileSummary(line.printProfile)}</small> : null}</td><td>{line.rollSequence ? `Cuộn ${line.rollSequence}` : "Cả đơn"}</td><td>{line.quantity}</td><td>{formatMoney(line.unitPriceVnd)}</td><td><span className={line.billable ? "" : "line-through text-muted-foreground"}>{formatMoney(line.amountVnd)}</span>{!line.billable ? <small>Không tính phí</small> : null}</td></tr>)}</tbody></table></div></article> : null}
 			{order.status === "IN_PROCESSING" && <RollDamageForm
 				key={order.rolls.filter((roll) => roll.status === "RECEIVED").map((roll) => roll.id).join(",")}
 				rolls={order.rolls}

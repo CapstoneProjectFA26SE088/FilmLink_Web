@@ -637,6 +637,34 @@ function LabDetail({
 					))}
 				</div>
 			)}
+			{lab.printPrices?.length ? (
+				<div className="mt-6">
+					<div className="film-lab-package-heading">
+						<div>
+							<p className="eyebrow photographer-eyebrow">Bảng giá in ảnh</p>
+							<h2>In ảnh tại {lab.labName}</h2>
+						</div>
+						<span>{lab.printPrices.length} khổ ảnh</span>
+					</div>
+					<div className="film-lab-package-list">
+						{lab.printPrices.map((size) => (
+							<article className="film-lab-package" key={size.printSizeId}>
+								<div className="film-lab-package__icon">
+									<span>{size.code}</span>
+								</div>
+								<div className="film-lab-package__main">
+									<h3>{size.displayName}</h3>
+									<small>
+										{size.tiers
+											.map((tier) => `Từ ${tier.minQuantity} tấm: ${formatMoney(tier.unitPriceVnd)}`)
+											.join(" · ")}
+									</small>
+								</div>
+							</article>
+						))}
+					</div>
+				</div>
+			) : null}
 		</section>
 	);
 }

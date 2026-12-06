@@ -31,6 +31,11 @@ import {
 import { OrderStatusBadge, PaymentStatusBadge, RollStatusBadge } from "@/components/shared/status/status-badge";
 import { formatDate, formatMoney } from "@/lib/format";
 import {
+	PROFILE_SOURCE_LABELS,
+	formatPrintProfileSummary,
+	formatScanProfileSummary,
+} from "@/lib/scan-print-profile";
+import {
 	formatCancellationQuoteSummary,
 	isCancellableOrderStatus,
 	isPostReceiptCancelStatus,
@@ -411,6 +416,75 @@ export function PhotographerOrderDetail({ orderId }: { orderId: number }) {
 						) : (
 							<p className="order-card-description">Lab chưa ghi nhận công đoạn xử lý.</p>
 						)}
+					</section>
+
+					<section className="order-tracking-card" aria-labelledby="order-rolls-print-heading">
+						<div className="order-detail-section-heading">
+							<div>
+								<p className="eyebrow photographer-eyebrow">Cuộn phim &amp; In ảnh</p>
+								<h2 id="order-rolls-print-heading">Thông số đơn &amp; dòng in</h2>
+							</div>
+						</div>
+						<ul className="order-scan-list">
+							{order.rolls.map((roll) => (
+								<li className="order-scan-row flex-col items-start gap-1" key={roll.id}>
+									<div className="flex w-full items-center justify-between gap-2">
+										<span>
+											Cuộn {roll.rollSequence} · {roll.filmStockNameText || `Mã phim #${roll.filmStockId ?? "—"}`}{" "}
+											<RollStatusBadge value={roll.status} />
+										</span>
+										<strong className="tabular-nums">
+											{formatMoney(
+												roll.unitPriceVnd +
+													roll.scanOptionPriceVnd +
+													roll.pushPullSurchargeVnd +
+													roll.expressSurchargeVnd,
+											)}
+										</strong>
+									</div>
+									{roll.scanProfile ? (
+										<p className="text-xs text-muted-foreground">
+											Profile Scan ({roll.scanProfileSource ? PROFILE_SOURCE_LABELS[roll.scanProfileSource] : "Đã xác nhận"}):{" "}
+											{formatScanProfileSummary(roll.scanProfile)}
+										</p>
+									) : null}
+								</li>
+							))}
+						</ul>
+						{order.printLines?.length ? (
+							<div className="mt-3 border-t border-border pt-3">
+								<div className="mb-2 flex items-center justify-between text-sm font-semibold">
+									<span>Ảnh in vật lý ({order.printLines.length} dòng)</span>
+									<span className="tabular-nums">Tính tiền in: {formatMoney(order.printSubtotalVnd)}</span>
+								</div>
+								<ul className="order-scan-list">
+									{order.printLines.map((line) => (
+										<li className="order-scan-row flex-col items-start gap-1" key={line.id}>
+											<div className="flex w-full items-center justify-between gap-2">
+												<span>
+													{line.code} · {line.displayName} ({line.widthMm}×{line.heightMm} mm) × {line.quantity} tấm
+													{line.rollSequence ? ` · Cuộn ${line.rollSequence}` : " · Cả đơn"}
+												</span>
+												<strong className={`tabular-nums ${line.billable ? "" : "line-through text-muted-foreground"}`}>
+													{formatMoney(line.amountVnd)}
+												</strong>
+											</div>
+											{!line.billable ? (
+												<p className="text-xs text-amber-700 dark:text-amber-400">
+													Không tính phí (cuộn phim tương ứng không nhận được hoặc hư hỏng).
+												</p>
+											) : null}
+											{line.printProfile ? (
+												<p className="text-xs text-muted-foreground">
+													Profile In ({line.printProfileSource ? PROFILE_SOURCE_LABELS[line.printProfileSource] : "Đã xác nhận"}):{" "}
+													{formatPrintProfileSummary(line.printProfile)}
+												</p>
+											) : null}
+										</li>
+									))}
+								</ul>
+							</div>
+						) : null}
 					</section>
 
 					<section className="order-tracking-card" aria-labelledby="order-handover-heading">

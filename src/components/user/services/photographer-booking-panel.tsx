@@ -16,14 +16,18 @@ import {
 	PhotographerApiError,
 	errorMessage,
 	photographerApi,
+	type ConfirmedProfileInput,
 	type FilmLab,
 	type FilmStock,
 	type OrderPayload,
 	type OrderPaymentMethod,
 	type OrderQuote,
+	type PrintLineDraftInput,
 	type RollDraft,
 	type ServicePackage,
 } from "@/lib/photographer-api";
+import { BookingPrintLines } from "./booking-print-lines";
+import { BookingProfileAssistant } from "./booking-profile-assistant";
 
 const emptyRoll = (pkg: ServicePackage): RollDraft => ({
 	filmStockId: null,
@@ -84,6 +88,8 @@ export function PhotographerBookingPanel({
 		end: "",
 	});
 	const [specialRequest, setSpecialRequest] = useState("");
+	const [printLines, setPrintLines] = useState<PrintLineDraftInput[]>([]);
+	const [confirmedProfile, setConfirmedProfile] = useState<ConfirmedProfileInput | null>(null);
 	const [quoteEntry, setQuoteEntry] = useState<{
 		key: string;
 		data: OrderQuote;
@@ -117,8 +123,9 @@ export function PhotographerBookingPanel({
 				...roll,
 				filmStockNameText: roll.filmStockId ? null : roll.filmStockNameText?.trim() || null,
 			})),
+			printLines: printLines.length ? printLines : null,
 		}),
-		[handover, lab.id, paymentMethod, pickup, rolls, specialRequest],
+		[handover, lab.id, paymentMethod, pickup, printLines, rolls, specialRequest],
 	);
 
 	const materialKey = useMemo(() => JSON.stringify(payload), [payload]);
@@ -192,6 +199,17 @@ export function PhotographerBookingPanel({
 				return "Khung giờ lấy phim phải có giờ kết thúc sau giờ bắt đầu.";
 			}
 		}
+		if (printLines.length > 20) {
+			return "Tối đa 20 dòng in trong một đơn.";
+		}
+		for (const [index, line] of printLines.entries()) {
+			if (!Number.isInteger(line.quantity) || line.quantity < 1 || line.quantity > 500) {
+				return `Dòng in ${index + 1}: số tấm phải từ 1 đến 500.`;
+			}
+			if (line.rollSequence != null && (line.rollSequence < 1 || line.rollSequence > rolls.length)) {
+				return `Dòng in ${index + 1}: số thứ tự cuộn phải từ 1 đến ${rolls.length}.`;
+			}
+		}
 		return null;
 	}
 
@@ -227,6 +245,7 @@ export function PhotographerBookingPanel({
 		try {
 			const order = await photographerApi.createOrder({
 				...quotedPayload,
+				profile: confirmedProfile,
 				idempotencyKey,
 			});
 			router.replace(`/orders/${order.id}?created=1`);
@@ -405,6 +424,21 @@ export function PhotographerBookingPanel({
 							Thêm cuộn ({rolls.length}/20)
 						</Button>
 
+						<BookingPrintLines
+							lab={lab}
+							rollCount={rolls.length}
+							lines={printLines}
+							disabled={createAttempted}
+							onChange={setPrintLines}
+						/>
+
+						<BookingProfileAssistant
+							labId={lab.id}
+							value={confirmedProfile}
+							disabled={createAttempted}
+							onChange={setConfirmedProfile}
+						/>
+
 						<hr />
 						<h2 id="handover-heading">Bàn giao phim</h2>
 						<div role="radiogroup" aria-labelledby="handover-heading">
@@ -547,6 +581,21 @@ export function PhotographerBookingPanel({
 										<dd>{formatMoney(roll.rollPriceVnd)}</dd>
 									</div>
 								))}
+								{quote.printLines.map((line, index) => (
+									<div key={`${line.printSizeId}-${line.rollSequence ?? "all"}-${index}`}>
+										<dt>
+											In {line.code} × {line.quantity}
+											{line.rollSequence ? ` (Cuộn ${line.rollSequence})` : ""}
+										</dt>
+										<dd>{formatMoney(line.amountVnd)}</dd>
+									</div>
+								))}
+								{quote.printSubtotalVnd > 0 ? (
+									<div>
+										<dt>Tổng tiền in ảnh</dt>
+										<dd>{formatMoney(quote.printSubtotalVnd)}</dd>
+									</div>
+								) : null}
 							</dl>
 							<div className="service-estimate-total">
 								<span>Tổng tạm tính</span>
