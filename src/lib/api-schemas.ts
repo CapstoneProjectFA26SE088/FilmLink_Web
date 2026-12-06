@@ -471,15 +471,100 @@ export const ConsignmentSlotSchema = z
     available: z.boolean(),
   });
 
-export const PayoutAccountSchema = z
-  .object({
-    id: PositiveIdSchema.optional(),
-    bankName: z.string().min(1),
-    bankBin: z.string().nullable().optional().default(null),
-    accountNumber: z.string().min(1),
-    accountHolderName: z.string().min(1),
-    updatedAt: z.string().nullable().optional().default(null),
-  });
+export const ConsignmentBookingResponseSchema = z.object({
+  id: PositiveIdSchema,
+  bookingCode: z.string().min(1),
+  sellerAccountId: PositiveIdSchema,
+  filmLabId: PositiveIdSchema,
+  slotStartAt: z.string().min(1),
+  slotEndAt: z.string().min(1),
+  status: z.string().min(1),
+  checkedInAt: z.string().nullable().optional().default(null),
+  item: z
+    .object({
+      id: PositiveIdSchema,
+      bookingId: PositiveIdSchema,
+      itemType: z.string().min(1),
+      itemName: z.string().min(1),
+      sellerDescription: z.string(),
+      desiredPriceVnd: z.number().int().nonnegative().nullable().optional().default(null),
+      status: z.string().min(1),
+      agreedPriceVnd: z.number().int().nonnegative().nullable().optional().default(null),
+      createdAt: z.string().min(1),
+    })
+    .nullable()
+    .optional()
+    .default(null),
+  createdAt: z.string().min(1),
+});
+
+export const PriceOfferResponseSchema = z.object({
+  id: PositiveIdSchema,
+  consignmentItemId: PositiveIdSchema,
+  itemStatus: z.string().nullable().optional().default(null),
+  agreedPriceVnd: z.number().int().nonnegative().nullable().optional().default(null),
+  purpose: z.string().min(1),
+  roundNumber: z.number().int().positive(),
+  offeredByParty: z.string().min(1),
+  offeredByAccountId: PositiveIdSchema,
+  priceVnd: z.number().int().nonnegative(),
+  justification: z.string(),
+  status: z.string().min(1),
+  responseDueAt: z.string().min(1),
+  respondedAt: z.string().nullable().optional().default(null),
+  createdAt: z.string().min(1),
+});
+
+export const ConsignmentSaleResponseSchema = z.object({
+  id: PositiveIdSchema,
+  saleCode: z.string().min(1),
+  consignmentListingId: PositiveIdSchema,
+  listingStatus: z.string().min(1),
+  consignmentItemId: PositiveIdSchema,
+  itemStatus: z.string().min(1),
+  filmLabId: PositiveIdSchema,
+  buyerAccountId: PositiveIdSchema,
+  paymentMethod: z.string().min(1),
+  handoverMethod: z.string().min(1),
+  status: z.string().min(1),
+  itemPriceVnd: z.number().int().nonnegative(),
+  shippingFeeVnd: z.number().int().nonnegative(),
+  totalVnd: z.number().int().nonnegative(),
+  consignmentFeeRate: z.number().nonnegative(),
+  consignmentFeeVnd: z.number().int().nonnegative(),
+  commissionRate: z.number().nonnegative(),
+  commissionVnd: z.number().int().nonnegative(),
+  sellerPayoutVnd: z.number().int().nonnegative(),
+  paymentDueAt: z.string().min(1),
+  handedOverAt: z.string().nullable().optional().default(null),
+  returnWindowEndsAt: z.string().nullable().optional().default(null),
+  paymentLink: PaymentLinkSchema.nullable().optional().default(null),
+  createdAt: z.string().min(1),
+});
+
+export const PayoutAccountSchema = z.object({
+  id: PositiveIdSchema.optional(),
+  filmLabId: PositiveIdSchema.nullable().optional().default(null),
+  bankName: z.string().min(1),
+  bankAccountNumber: z.string().min(1),
+  accountHolderName: z.string().min(1),
+  updatedAt: z.string().nullable().optional().default(null),
+});
+
+export const PaymentByCodeResponseSchema = z.object({
+  id: PositiveIdSchema,
+  transactionCode: z.string().min(1),
+  purpose: z.string().min(1),
+  direction: z.string().min(1),
+  method: z.string().min(1),
+  status: z.string().min(1),
+  amountVnd: z.number().int().nonnegative(),
+  serviceOrderId: PositiveIdSchema.nullable().optional().default(null),
+  paymentUrl: z.string().nullable().optional().default(null),
+  succeededAt: z.string().nullable().optional().default(null),
+  failureReason: z.string().nullable().optional().default(null),
+  createdAt: z.string().min(1),
+});
 
 export const VnpaySandboxUrlSchema = z
   .object({

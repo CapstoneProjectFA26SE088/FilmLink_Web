@@ -2,6 +2,7 @@ import { cache } from "react";
 import { z } from "zod";
 import {
   CatalogItemSchema,
+  ConsignmentListingDetailSchema,
   ConsignmentListingPageSchema,
   FilmLabSchema,
   FilmLabSummaryPageSchema,
@@ -67,3 +68,8 @@ export const getPublicConsignmentListings = cache(
     return fetchPublicJson("public/consignment-listings", ConsignmentListingPageSchema, params);
   },
 );
+
+export const getPublicConsignmentListing = cache(async (id: number) => {
+  if (!Number.isInteger(id) || id <= 0) return null;
+  return fetchPublicJson(`public/consignment-listings/${id}`, ConsignmentListingDetailSchema);
+});
