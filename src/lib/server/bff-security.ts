@@ -3,10 +3,12 @@ import { createHash } from "node:crypto"
 export const ALLOWED_BACKEND_PREFIXES = new Set([
   "accounts",
   "admin",
+  "ai",
   "chatbot",
   "commission-debts",
   "commissions",
   "consignment-listings",
+  "consignment-sales",
   "consignments",
   "delivery",
   "film-formats",
@@ -15,8 +17,10 @@ export const ALLOWED_BACKEND_PREFIXES = new Set([
   "film-stocks",
   "lab",
   "me",
+  "notifications",
   "orders",
   "payments",
+  "print-sizes",
   "public",
   "service-types",
 ])

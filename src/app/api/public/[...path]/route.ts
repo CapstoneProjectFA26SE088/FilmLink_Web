@@ -19,6 +19,7 @@ function allowedGetPath(path: string[]) {
     joined === "film-formats" ||
     joined === "service-types" ||
     joined === "film-stocks" ||
+    joined === "print-sizes" ||
     joined === "film-labs" ||
     /^film-labs\/\d+$/.test(joined) ||
     joined === "consignment-listings" ||
