@@ -40,6 +40,16 @@ const coalesceRefresh = createSingleFlightRefresher<RefreshResult>(5_000)
 type RouteContext = { params: Promise<{ path: string[] }> }
 type OrderUpload = "receipt" | "scans" | "film-return" | "damage"
 
+type ConsignmentUpload = "condition-report" | "handover"
+
+const MAX_CONSIGNMENT_PHOTOS = 20
+
+function consignmentUploadFor(path: string): ConsignmentUpload | null {
+  if (/^lab\/consignments\/items\/\d+\/condition-report$/.test(path)) return "condition-report"
+  if (/^lab\/consignments\/sales\/\d+\/handover$/.test(path)) return "handover"
+  return null
+}
+
 function orderUploadFor(path: string): OrderUpload | null {
   if (/^lab\/orders\/\d+\/rolls\/\d+\/damage$/.test(path)) return "damage"
   if (/^lab\/orders\/\d+\/rolls\/\d+\/scans$/.test(path)) return "scans"
@@ -120,6 +130,82 @@ async function prepareOrderMultipart(request: NextRequest, action: OrderUpload) 
   return incoming
 }
 
+async function prepareConsignmentMultipart(request: NextRequest, action: ConsignmentUpload) {
+  const contentType = request.headers.get("content-type")
+  if (contentType?.split(";", 1)[0].trim().toLowerCase() !== "multipart/form-data") {
+    return uploadError("Yêu cầu tải ảnh ký gửi phải dùng multipart/form-data.", 415)
+  }
+  const maxBytes = MAX_CONSIGNMENT_PHOTOS * MAX_LAB_IMAGE_BYTES + 1024 * 1024
+  const tooLarge = () => uploadError(`Tổng dung lượng tải lên không được vượt quá ${maxBytes / 1024 / 1024} MB.`, 413)
+  if (Number(request.headers.get("content-length")) > maxBytes) return tooLarge()
+  if (!request.body) return uploadError("Dữ liệu tải lên không hợp lệ.")
+
+  let incoming: FormData
+  let count = 0
+  const limitedBody = request.body.pipeThrough(new TransformStream<Uint8Array, Uint8Array>({
+    transform(chunk, controller) {
+      count += chunk.byteLength
+      if (count > maxBytes) controller.error(new Error("Upload limit exceeded"))
+      else controller.enqueue(chunk)
+    },
+  }))
+  try {
+    incoming = await new Response(limitedBody, { headers: { "content-type": contentType } }).formData()
+  } catch {
+    return count > maxBytes ? tooLarge() : uploadError("Dữ liệu tải lên không hợp lệ.")
+  }
+
+  if ([...incoming.keys()].some((key) => key !== "data" && key !== "photos")) {
+    return uploadError("Trường dữ liệu ký gửi không hợp lệ.")
+  }
+
+  const data = incoming.get("data")
+  let metadata: Record<string, unknown> = {}
+  if (action === "condition-report" || data !== null) {
+    if (
+      !(data instanceof File) || data.type.split(";", 1)[0] !== "application/json"
+      || data.size === 0 || data.size > 64_000 || incoming.getAll("data").length !== 1
+    ) {
+      return uploadError("Phần data JSON không hợp lệ.")
+    }
+    try {
+      const parsed: unknown = JSON.parse(await data.text())
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+        return uploadError("Phần data JSON không hợp lệ.")
+      }
+      metadata = parsed as Record<string, unknown>
+    } catch {
+      return uploadError("Phần data JSON không hợp lệ.")
+    }
+  }
+
+  const photos = incoming.getAll("photos")
+  if (action === "condition-report") {
+    const isAccepted = metadata.conclusion === "ACCEPTED"
+    if (
+      (isAccepted && photos.length < 4)
+      || photos.length > MAX_CONSIGNMENT_PHOTOS
+      || (await hasInvalidFiles(photos, MAX_LAB_IMAGE_BYTES, HANDOVER_IMAGE_TYPES))
+    ) {
+      return uploadError(
+        isAccepted
+          ? "Biên bản ACCEPTED bắt buộc đính kèm từ 4 đến 20 ảnh JPG/PNG, tối đa 10 MB mỗi ảnh."
+          : "Số lượng ảnh kiểm định tối đa 20 ảnh JPG/PNG, tối đa 10 MB mỗi ảnh.",
+      )
+    }
+    return incoming
+  }
+
+  if (
+    photos.length < 1
+    || photos.length > 10
+    || (await hasInvalidFiles(photos, MAX_LAB_IMAGE_BYTES, HANDOVER_IMAGE_TYPES))
+  ) {
+    return uploadError("Bàn giao thiết bị ký gửi bắt buộc đính kèm 1–10 ảnh JPG/PNG, tối đa 10 MB mỗi ảnh.")
+  }
+  return incoming
+}
+
 async function callBackend(
   url: URL,
   method: string,
@@ -181,8 +267,13 @@ async function proxy(request: NextRequest, context: RouteContext) {
   ) {
     const backendPath = path.join("/")
     const orderUpload = method === "POST" ? orderUploadFor(backendPath) : null
+    const consignmentUpload = method === "POST" ? consignmentUploadFor(backendPath) : null
     if (orderUpload) {
       const prepared = await prepareOrderMultipart(request, orderUpload)
+      if (prepared instanceof NextResponse) return prepared
+      body = prepared
+    } else if (consignmentUpload) {
+      const prepared = await prepareConsignmentMultipart(request, consignmentUpload)
       if (prepared instanceof NextResponse) return prepared
       body = prepared
     } else if (method === "POST" && /^admin\/payouts\/\d+\/paid$/.test(backendPath)) {

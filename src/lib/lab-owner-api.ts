@@ -31,6 +31,125 @@ export type OrderDetail = OrderSummary & { specialRequest: string | null; custom
 export function fetchMachineIncidents(machineId: number, openOnly = false) {
 	return labOwnerApi<MachineIncident[]>(`film-labs/me/machines/${machineId}/incidents?openOnly=${openOnly}`);
 }
+
+export type LabBookingSummary = { id: number; bookingCode: string; sellerAccountId: number; sellerName: string; slotStartAt: string; status: string; itemName: string };
+export type PendingConsignmentOffer = { id: number; roundNumber: number; offeredByParty: string; priceVnd: number; justification: string; responseDueAt: string };
+export type ConsignmentListingBrief = { id: number; status: string; priceVnd: number };
+export type LabConsignmentItemOverview = {
+	id: number;
+	itemName: string;
+	itemType: string;
+	status: string;
+	closingReason: string | null;
+	filmLabId: number | null;
+	labName: string | null;
+	sellerAccountId: number | null;
+	sellerName: string | null;
+	grade: string | null;
+	desiredPriceVnd: number;
+	agreedPriceVnd: number | null;
+	pendingOffer: PendingConsignmentOffer | null;
+	listing: ConsignmentListingBrief | null;
+	listingId: number | null;
+	listingStatus: string | null;
+	saleStatus: string | null;
+	sellerPayoutVnd: number | null;
+};
+export type LabConsignmentItemDetail = {
+	item: LabConsignmentItemOverview;
+	sellerName: string;
+	sellerPhone: string | null;
+	sellerDescription: string | null;
+	offers: {
+		id: number;
+		consignmentItemId: number;
+		itemStatus: string | null;
+		agreedPriceVnd: number | null;
+		purpose: string;
+		roundNumber: number;
+		offeredByParty: string;
+		priceVnd: number;
+		justification: string;
+		status: string;
+		responseDueAt: string;
+		createdAt: string;
+	}[];
+	conditionReport: {
+		id: number;
+		overallGrade: string | null;
+		conclusion: string;
+		declineReason: string | null;
+		correctedItemName: string | null;
+		discrepancyNote: string | null;
+		filmExpiryDate: string | null;
+		inspectedAt: string;
+		checks: { checkCode: string; result: string; note: string | null }[];
+		photos: { id: number; displayOrder: number; downloadUrl: string | null }[];
+	} | null;
+};
+export type LabSaleSummary = {
+	id: number;
+	saleCode: string;
+	itemName: string;
+	buyerAccountId: number;
+	buyerName: string;
+	paymentMethod: string;
+	handoverMethod: string;
+	status: string;
+	totalVnd: number;
+	paymentDueAt: string;
+};
+export type LabConsignmentSettings = {
+	filmLabId: number;
+	isAcceptingConsignments: boolean;
+	consignmentFeeRate: number | null;
+	slotMinutes: number;
+	appointmentsPerSlot: number;
+	updatedAt: string;
+};
+
+function buildLabQuery(params: Record<string, string | number | undefined>) {
+	const search = new URLSearchParams();
+	for (const [key, value] of Object.entries(params)) {
+		if (value !== undefined && value !== "") search.set(key, String(value));
+	}
+	const qs = search.toString();
+	return qs ? `?${qs}` : "";
+}
+
+export function fetchLabConsignmentBookings(date?: string, status?: string) {
+	return labOwnerApi<LabBookingSummary[]>(`lab/consignments/bookings${buildLabQuery({ date, status })}`);
+}
+export function checkInLabConsignmentBooking(bookingId: number) {
+	return labOwnerApi<unknown>(`lab/consignments/bookings/${bookingId}/check-in`, { method: "POST" });
+}
+export function fetchLabConsignmentItems(status?: string, page = 0, size = 20) {
+	return labOwnerApi<PageResponse<LabConsignmentItemOverview>>(`lab/consignments/items${buildLabQuery({ status, page, size })}`);
+}
+export function fetchLabConsignmentItem(itemId: number) {
+	return labOwnerApi<LabConsignmentItemDetail>(`lab/consignments/items/${itemId}`);
+}
+export function recordLabConditionReport(itemId: number, body: FormData) {
+	return labOwnerApi<unknown>(`lab/consignments/items/${itemId}/condition-report`, { method: "POST", body });
+}
+export function createLabInitialOffer(itemId: number, payload: { priceVnd: number; justification: string }) {
+	return labOwnerApi<unknown>(`lab/consignments/items/${itemId}/offers`, { method: "POST", body: JSON.stringify(payload) });
+}
+export function publishLabListing(itemId: number, payload: { title: string; description: string; isPickupAtLab: boolean; isDeliveryAvailable: boolean }) {
+	return labOwnerApi<unknown>(`lab/consignments/items/${itemId}/listing`, { method: "POST", body: JSON.stringify(payload) });
+}
+export function fetchLabConsignmentSales(status?: string, page = 0, size = 20) {
+	return labOwnerApi<PageResponse<LabSaleSummary>>(`lab/consignments/sales${buildLabQuery({ status, page, size })}`);
+}
+export function recordLabSaleHandover(saleId: number, body: FormData) {
+	return labOwnerApi<unknown>(`lab/consignments/sales/${saleId}/handover`, { method: "POST", body });
+}
+export function fetchLabConsignmentSettings() {
+	return labOwnerApi<LabConsignmentSettings>("film-labs/me/consignment-settings");
+}
+export function updateLabConsignmentSettings(payload: { isAcceptingConsignments: boolean; consignmentFeeRate: number; slotMinutes: number; appointmentsPerSlot: number }) {
+	return labOwnerApi<LabConsignmentSettings>("film-labs/me/consignment-settings", { method: "PUT", body: JSON.stringify(payload) });
+}
 export type ScheduleProposal = { feasible: boolean; infeasibleReason: string | null; promisedReturnAt: string | null; tierCommitmentAt: string | null; allocations: { workDate: string; filmProcessId: number; filmFormatId: number; rollCount: number }[] };
 export type ScanFile = { id: number; frameNumber: number; widthPx: number; heightPx: number; sizeBytes: number; url: string; createdAt: string };
 
