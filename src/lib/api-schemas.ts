@@ -110,6 +110,56 @@ export const FilmLabImageSchema = z
     url: z.string().min(1),
   });
 
+export const PaperSurfaceSchema = z.enum(["GLOSS", "LUSTRE", "MATTE"]);
+export const ProfileSourceSchema = z.enum(["AI", "LAB_DEFAULT", "NEUTRAL", "MANUAL"]);
+
+export const ScanProfileSchema = z.object({
+  temperature: z.number().int().min(-100).max(100),
+  tint: z.number().int().min(-100).max(100),
+  saturation: z.number().int().min(-100).max(100),
+  contrast: z.number().int().min(-100).max(100),
+  density: z.number().min(-2).max(2),
+});
+
+export const PrintProfileSchema = z.object({
+  brightness: z.number().int().min(-100).max(100),
+  cyan: z.number().int().min(-50).max(50),
+  magenta: z.number().int().min(-50).max(50),
+  yellow: z.number().int().min(-50).max(50),
+  paperSurface: PaperSurfaceSchema.nullable().optional().default("LUSTRE"),
+});
+
+export const ScanPrintProfileSchema = z.object({
+  scan: ScanProfileSchema,
+  print: PrintProfileSchema,
+});
+
+export const PrintSizeSchema = z.object({
+  id: PositiveIdSchema,
+  code: z.string().min(1),
+  displayName: z.string().min(1),
+  description: z.string().nullable().optional().default(null),
+  widthMm: z.number().int().positive(),
+  heightMm: z.number().int().positive(),
+  status: z.string().min(1),
+});
+
+export const PrintPriceTierSchema = z.object({
+  minQuantity: z.number().int().min(1).max(500),
+  unitPriceVnd: z.number().int().min(1),
+});
+
+export const PrintSizePriceSchema = z.object({
+  printSizeId: PositiveIdSchema,
+  code: z.string().min(1),
+  displayName: z.string().min(1),
+  tiers: z.array(PrintPriceTierSchema),
+});
+
+export const PrintPriceListSchema = z.object({
+  sizes: z.array(PrintSizePriceSchema),
+});
+
 export const FilmLabSchema = z
   .object({
     id: PositiveIdSchema,
@@ -123,6 +173,7 @@ export const FilmLabSchema = z
     openingHours: z.array(FilmLabOpeningHourSchema).optional().default([]),
     images: z.array(FilmLabImageSchema).optional().default([]),
     packages: z.array(ServicePackageSchema).optional().default([]),
+    printPrices: z.array(PrintSizePriceSchema).optional().default([]),
   });
 
 export const PaymentLinkSchema = z
@@ -214,7 +265,36 @@ export const FilmRollSchema = z
     expressSurchargeVnd: z.number().int().nonnegative().optional().default(0),
     status: z.string().min(1),
     archiveRollId: PositiveIdSchema.nullable().optional().default(null),
+    scanProfile: ScanProfileSchema.nullable().optional().default(null),
+    scanProfileSource: ProfileSourceSchema.nullable().optional().default(null),
   });
+
+export const OrderPrintLineSchema = z.object({
+  id: PositiveIdSchema,
+  filmRollId: PositiveIdSchema.nullable().optional().default(null),
+  rollSequence: z.number().int().positive().nullable().optional().default(null),
+  printSizeId: PositiveIdSchema,
+  code: z.string().min(1),
+  displayName: z.string().min(1),
+  widthMm: z.number().int().positive(),
+  heightMm: z.number().int().positive(),
+  quantity: z.number().int().positive(),
+  unitPriceVnd: z.number().int().nonnegative(),
+  amountVnd: z.number().int().nonnegative(),
+  billable: z.boolean().optional().default(true),
+  printProfile: PrintProfileSchema.nullable().optional().default(null),
+  printProfileSource: ProfileSourceSchema.nullable().optional().default(null),
+});
+
+export const PrintLineQuoteSchema = z.object({
+  printSizeId: PositiveIdSchema,
+  code: z.string().min(1),
+  displayName: z.string().min(1),
+  quantity: z.number().int().positive(),
+  rollSequence: z.number().int().positive().nullable().optional().default(null),
+  unitPriceVnd: z.number().int().nonnegative(),
+  amountVnd: z.number().int().nonnegative(),
+});
 
 export const OrderDetailSchema = z
   .object({
@@ -254,7 +334,11 @@ export const OrderDetailSchema = z
     cancellationReason: z.string().nullable().optional().default(null),
     cancellationFeeVnd: z.number().int().nonnegative().nullable().optional().default(null),
     keepNegativesAtLab: z.boolean().optional().default(false),
+    filmReturnPending: z.boolean().optional().default(false),
     rolls: z.array(FilmRollSchema),
+    printLines: z.array(OrderPrintLineSchema).optional().default([]),
+    printSubtotalVnd: z.number().int().nonnegative().optional().default(0),
+    outstandingVnd: z.number().int().nonnegative().nullable().optional().default(null),
     stages: z.array(
       z
         .object({
@@ -300,6 +384,8 @@ export const OrderQuoteSchema = z
     deliveryFeeVnd: z.number().int().nonnegative(),
     estimatedTotalVnd: z.number().int().nonnegative(),
     expectedReturnAt: z.string().min(1),
+    printLines: z.array(PrintLineQuoteSchema).optional().default([]),
+    printSubtotalVnd: z.number().int().nonnegative().optional().default(0),
   });
 
 export const CreateOrderResponseSchema = z
@@ -570,3 +656,261 @@ export const VnpaySandboxUrlSchema = z
   .object({
     paymentUrl: z.string().min(1),
   });
+
+export const NotificationTypeSchema = z.enum([
+  "SECURITY",
+  "ORDER_STATUS",
+  "PAYMENT",
+  "COMMISSION_DEBT",
+  "MARKETPLACE",
+  "MODERATION",
+  "COMMUNITY",
+  "SYSTEM",
+]);
+
+export const NotificationResponseSchema = z.object({
+  id: PositiveIdSchema,
+  type: NotificationTypeSchema,
+  title: z.string().min(1),
+  content: z.string(),
+  linkPath: z.string().nullable().optional().default(null),
+  targetType: z.string().nullable().optional().default(null),
+  targetId: PositiveIdSchema.nullable().optional().default(null),
+  read: z.boolean(),
+  readAt: z.string().nullable().optional().default(null),
+  createdAt: z.string().min(1),
+});
+
+export const NotificationPageSchema = createPageResponseSchema(NotificationResponseSchema);
+
+export const NotificationUnreadCountSchema = z.object({
+  count: z.number().int().nonnegative(),
+});
+
+export const NotificationReadAllSchema = z.object({
+  updated: z.number().int().nonnegative(),
+});
+
+export const FilmLabDefaultProfileResponseSchema = z.object({
+  profile: ScanPrintProfileSchema.nullable().optional().default(null),
+});
+
+export const ProfileRangeSpecSchema = z.object({
+  min: z.number(),
+  max: z.number(),
+  step: z.number().positive(),
+});
+
+export const ScanPrintProfileRangesResponseSchema = z.object({
+  scan: z.record(z.string(), ProfileRangeSpecSchema),
+  print: z.record(z.string(), ProfileRangeSpecSchema),
+  paperSurfaces: z.array(PaperSurfaceSchema),
+  defaultPaperSurface: PaperSurfaceSchema,
+});
+
+export const ScanPrintProfileResponseSchema = z.object({
+  source: ProfileSourceSchema,
+  profile: ScanPrintProfileSchema,
+  explanations: z.record(z.string(), z.string()).optional().default({}),
+  fallbackMessage: z.string().nullable().optional().default(null),
+  clampedFields: z.array(z.string()).optional().default([]),
+});
+
+export const SimulationFormatPresetSchema = z.enum(["35MM", "120_645", "120_66", "120_67"]);
+
+export const SimulationFilmStockSchema = z.object({
+  filmStockId: PositiveIdSchema,
+  manufacturer: z.string().min(1),
+  stockName: z.string().min(1),
+  iso: z.number().int().nullable().optional().default(null),
+  monochrome: z.boolean(),
+});
+
+export const FilmSimulationResponseSchema = z.object({
+  id: PositiveIdSchema,
+  filmStockId: PositiveIdSchema,
+  filmStockName: z.string().min(1),
+  formatPreset: SimulationFormatPresetSchema,
+  pushPullStops: z.number().int().min(-1).max(2),
+  previewUrl: z.string().min(1),
+  widthPx: z.number().int().positive(),
+  heightPx: z.number().int().positive(),
+  outputSha256: z.string().min(1),
+  expiresAt: z.string().min(1),
+  notice: z.string().min(1),
+});
+
+export const BuyerSaleListingBriefSchema = z.object({
+  id: PositiveIdSchema,
+  title: z.string().min(1),
+  thumbnailUrl: z.string().nullable().optional().default(null),
+});
+
+export const BuyerSaleResponseSchema = z.object({
+  id: PositiveIdSchema,
+  saleCode: z.string().min(1),
+  status: z.string().min(1),
+  listing: BuyerSaleListingBriefSchema.nullable().optional().default(null),
+  listingId: PositiveIdSchema.nullable().optional().default(null),
+  listingTitle: z.string().nullable().optional().default(null),
+  thumbnailUrl: z.string().nullable().optional().default(null),
+  filmLabId: PositiveIdSchema.nullable().optional().default(null),
+  labName: z.string().nullable().optional().default(null),
+  paymentMethod: z.string().min(1),
+  handoverMethod: z.string().min(1),
+  totalVnd: z.number().int().nonnegative(),
+  paymentDueAt: z.string().min(1),
+  handedOverAt: z.string().nullable().optional().default(null),
+  cancellationReason: z.string().nullable().optional().default(null),
+});
+
+export const BuyerSalePageSchema = createPageResponseSchema(BuyerSaleResponseSchema);
+
+export const PendingOfferSchema = z.object({
+  id: PositiveIdSchema,
+  roundNumber: z.number().int().positive(),
+  offeredByParty: z.string().min(1),
+  priceVnd: z.number().int().nonnegative(),
+  justification: z.string(),
+  responseDueAt: z.string().min(1),
+});
+
+export const ListingBriefSchema = z.object({
+  id: PositiveIdSchema,
+  status: z.string().min(1),
+  priceVnd: z.number().int().nonnegative(),
+});
+
+export const ConsignmentItemOverviewSchema = z.object({
+  id: PositiveIdSchema,
+  itemName: z.string().min(1),
+  itemType: z.string().min(1),
+  status: z.string().min(1),
+  closingReason: z.string().nullable().optional().default(null),
+  filmLabId: PositiveIdSchema.nullable().optional().default(null),
+  labName: z.string().nullable().optional().default(null),
+  sellerAccountId: PositiveIdSchema.nullable().optional().default(null),
+  sellerName: z.string().nullable().optional().default(null),
+  grade: z.string().nullable().optional().default(null),
+  desiredPriceVnd: z.number().int().nonnegative(),
+  agreedPriceVnd: z.number().int().nonnegative().nullable().optional().default(null),
+  pendingOffer: PendingOfferSchema.nullable().optional().default(null),
+  listing: ListingBriefSchema.nullable().optional().default(null),
+  listingId: PositiveIdSchema.nullable().optional().default(null),
+  listingStatus: z.string().nullable().optional().default(null),
+  saleStatus: z.string().nullable().optional().default(null),
+  sellerPayoutVnd: z.number().int().nonnegative().nullable().optional().default(null),
+});
+
+export const ConsignmentItemOverviewPageSchema = createPageResponseSchema(ConsignmentItemOverviewSchema);
+
+export const ConsignmentItemDetailSchema = z.object({
+  item: ConsignmentItemOverviewSchema,
+  sellerName: z.string().min(1),
+  sellerPhone: z.string().nullable().optional().default(null),
+  sellerDescription: z.string().nullable().optional().default(null),
+  offers: z.array(PriceOfferResponseSchema),
+  conditionReport: ConsignmentListingDetailSchema.shape.conditionReport.nullable().optional().default(null),
+});
+
+export const SellerBookingSummarySchema = z.object({
+  id: PositiveIdSchema,
+  bookingCode: z.string().min(1),
+  filmLabId: PositiveIdSchema,
+  labName: z.string().min(1),
+  slotStartAt: z.string().min(1),
+  slotEndAt: z.string().min(1),
+  status: z.string().min(1),
+  checkedInAt: z.string().nullable().optional().default(null),
+  itemCount: z.number().int().nonnegative(),
+});
+
+export const SellerBookingSummaryPageSchema = createPageResponseSchema(SellerBookingSummarySchema);
+
+export const SellerSaleSummarySchema = z.object({
+  id: PositiveIdSchema,
+  saleCode: z.string().min(1),
+  itemName: z.string().min(1),
+  status: z.string().min(1),
+  itemPriceVnd: z.number().int().nonnegative(),
+  consignmentFeeVnd: z.number().int().nonnegative(),
+  commissionVnd: z.number().int().nonnegative(),
+  sellerPayoutVnd: z.number().int().nonnegative(),
+  handedOverAt: z.string().nullable().optional().default(null),
+  returnWindowEndsAt: z.string().nullable().optional().default(null),
+  payoutStatus: z.string().nullable().optional().default(null),
+});
+
+export const SellerSaleSummaryPageSchema = createPageResponseSchema(SellerSaleSummarySchema);
+
+export const LabBookingSummarySchema = z.object({
+  id: PositiveIdSchema,
+  bookingCode: z.string().min(1),
+  sellerAccountId: PositiveIdSchema,
+  sellerName: z.string().min(1),
+  slotStartAt: z.string().min(1),
+  status: z.string().min(1),
+  itemName: z.string().min(1),
+});
+
+export const LabSaleSummarySchema = z.object({
+  id: PositiveIdSchema,
+  saleCode: z.string().min(1),
+  itemName: z.string().min(1),
+  buyerAccountId: PositiveIdSchema,
+  buyerName: z.string().min(1),
+  paymentMethod: z.string().min(1),
+  handoverMethod: z.string().min(1),
+  status: z.string().min(1),
+  totalVnd: z.number().int().nonnegative(),
+  paymentDueAt: z.string().min(1),
+});
+
+export const LabSaleSummaryPageSchema = createPageResponseSchema(LabSaleSummarySchema);
+
+export const PayoutItemSchema = z.object({
+  id: PositiveIdSchema,
+  serviceOrderId: PositiveIdSchema.nullable().optional().default(null),
+  consignmentSaleId: PositiveIdSchema.nullable().optional().default(null),
+  amountVnd: z.number().int(),
+});
+
+export const PayoutResponseSchema = z.object({
+  id: PositiveIdSchema,
+  payoutCode: z.string().min(1),
+  recipientType: z.string().min(1),
+  filmLabId: PositiveIdSchema.nullable().optional().default(null),
+  recipientAccountId: PositiveIdSchema.nullable().optional().default(null),
+  amountVnd: z.number().int().nonnegative(),
+  status: z.string().min(1),
+  bankName: z.string().nullable().optional().default(null),
+  bankAccountNumber: z.string().nullable().optional().default(null),
+  accountHolderName: z.string().nullable().optional().default(null),
+  receiptBlobKey: z.string().nullable().optional().default(null),
+  receiptUrl: z.string().nullable().optional().default(null),
+  executedByAccountId: PositiveIdSchema.nullable().optional().default(null),
+  paidAt: z.string().nullable().optional().default(null),
+  failureReason: z.string().nullable().optional().default(null),
+  version: z.number().int().nonnegative(),
+  createdAt: z.string().min(1),
+  updatedAt: z.string().min(1),
+  items: z.array(PayoutItemSchema).optional().default([]),
+});
+
+export const PayoutPageSchema = createPageResponseSchema(PayoutResponseSchema);
+
+export const MachineIncidentSchema = z.object({
+  id: PositiveIdSchema,
+  machineId: PositiveIdSchema,
+  machineCode: z.string().min(1),
+  cause: z.string().min(1),
+  description: z.string().nullable().optional().default(null),
+  unavailableFrom: z.string().min(1),
+  expectedAvailableAt: z.string().nullable().optional().default(null),
+  machineStatusAfter: z.string().min(1),
+  reportedByAccountId: PositiveIdSchema,
+  resolvedAt: z.string().nullable().optional().default(null),
+  affectedOrderCount: z.number().int().nonnegative(),
+  scheduleChanges: z.array(z.unknown()).optional().default([]),
+  createdAt: z.string().min(1),
+});
