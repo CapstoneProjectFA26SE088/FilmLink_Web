@@ -1,15 +1,27 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, MapPin } from "lucide-react";
+import { useCallback, useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { ArrowLeft, ArrowRight, Check, GitCompareArrows, MapPin, Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { InlineMessage } from "@/components/shared/feedback/inline-message";
 import { StatePanel } from "@/components/shared/feedback/state-panel";
 import { SignedMediaImage } from "@/components/shared/media/signed-media-image";
 import { formatMoney } from "@/lib/format";
+import {
+	filterLabsBySearchQuery,
+	MAX_COMPARE_LABS,
+	MIN_COMPARE_LABS,
+	parseCompareIdsParam,
+	serializeCompareIdsParam,
+	toggleCompareId,
+} from "@/lib/lab-compare";
 import { useUserWorkspace } from "../user-workspace";
+import { LabCompareDialog } from "./lab-compare-dialog";
 import {
 	errorMessage,
 	isPhotographerRole,
@@ -20,17 +32,10 @@ import {
 	type ServicePackage,
 } from "@/lib/photographer-api";
 
-type Catalogs = {
+export type Catalogs = {
 	formats: CatalogItem[];
 	processes: CatalogItem[];
 	serviceTypes: CatalogItem[];
-};
-
-type Filters = {
-	filmProcessId: string;
-	filmFormatId: string;
-	serviceTypeId: string;
-	sort: string;
 };
 
 const NOT_PHOTOGRAPHER_TITLE = "Khu vực này chỉ dành cho tài khoản Photographer.";
@@ -53,65 +58,98 @@ const PhotographerBookingPanel = dynamic(
 	{ ssr: false, loading: () => <BookingPanelSkeleton /> },
 );
 
-export function PhotographerServices() {
+function parseOptionalPositiveId(raw: string | null): number | null {
+	if (!raw) return null;
+	const parsed = Number.parseInt(raw, 10);
+	return Number.isInteger(parsed) && parsed > 0 ? parsed : null;
+}
+
+export function PhotographerServices({ initialCatalogs }: { initialCatalogs?: Catalogs }) {
 	const { account, accountLoaded } = useUserWorkspace();
-	const [catalogs, setCatalogs] = useState<Catalogs | null>(null);
-	const cachedCatalogs = useRef<Catalogs | null>(null);
-	const listVersion = useRef(0);
-	const [labs, setLabs] = useState<FilmLabSummary[]>([]);
-	const [page, setPage] = useState(0);
-	const [hasNext, setHasNext] = useState(false);
-	const [filters, setFilters] = useState<Filters>({
-		filmProcessId: "",
-		filmFormatId: "",
-		serviceTypeId: "",
-		sort: "price",
-	});
+	const router = useRouter();
+	const pathname = usePathname();
+	const searchParams = useSearchParams();
+
+	const queryText = searchParams.get("q") ?? "";
+	const filmProcessId = searchParams.get("process") ?? "";
+	const filmFormatId = searchParams.get("format") ?? "";
+	const serviceTypeId = searchParams.get("type") ?? "";
+	const rawSort = searchParams.get("sort");
+	const page = Math.max(0, Number.parseInt(searchParams.get("page") ?? "0", 10) || 0);
+	const compareIds = useMemo(() => parseCompareIdsParam(searchParams.get("compare")), [searchParams]);
+	const selectedLabId = parseOptionalPositiveId(searchParams.get("lab"));
+
 	const [coordinates, setCoordinates] = useState<{ lat: number; lng: number } | null>(null);
-	const [selected, setSelected] = useState<FilmLab | null>(null);
+	const [compareOpen, setCompareOpen] = useState(false);
 	const [bookingPackage, setBookingPackage] = useState<ServicePackage | null>(null);
-	const [loading, setLoading] = useState(true);
-	const [opening, setOpening] = useState<number | null>(null);
-	const [error, setError] = useState<string | null>(null);
 	const [notice, setNotice] = useState<string | null>(null);
 
-	const load = useCallback(async () => {
-		if (!accountLoaded || !isPhotographerRole(account?.role)) return;
-		const version = ++listVersion.current;
-		setLoading(true);
-		setError(null);
-		try {
-			const [catalogData, result] = await Promise.all([
-				cachedCatalogs.current ?? photographerApi.catalogs(),
-				photographerApi.labs({
-					...filters,
-					page,
-					size: 20,
-					lat: coordinates?.lat,
-					lng: coordinates?.lng,
-				}),
-			]);
-			if (version !== listVersion.current) return;
-			cachedCatalogs.current = catalogData;
-			setCatalogs(catalogData);
-			setLabs(result.content);
-			setHasNext(result.hasNext);
-		} catch (cause) {
-			if (version === listVersion.current) setError(errorMessage(cause));
-		} finally {
-			if (version === listVersion.current) setLoading(false);
-		}
-	}, [account?.role, accountLoaded, coordinates, filters, page]);
+	const sort = rawSort === "distance" && coordinates ? "distance" : "price";
+	const canAccess = accountLoaded && isPhotographerRole(account?.role);
 
-	useEffect(() => {
-		const timer = setTimeout(() => {
-			void load();
-		}, 0);
-		return () => {
-			clearTimeout(timer);
-			listVersion.current += 1;
-		};
-	}, [load]);
+	const updateSearchParams = useCallback(
+		(mutator: (next: URLSearchParams) => void) => {
+			const next = new URLSearchParams(searchParams.toString());
+			mutator(next);
+			const qs = next.toString();
+			router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+		},
+		[pathname, router, searchParams],
+	);
+
+	const catalogsQuery = useQuery({
+		queryKey: ["photographer", "catalogs"],
+		queryFn: () => photographerApi.catalogs(),
+		enabled: canAccess && !(initialCatalogs && initialCatalogs.formats.length > 0),
+		initialData:
+			initialCatalogs && initialCatalogs.formats.length > 0 ? initialCatalogs : undefined,
+	});
+
+	const labsQuery = useQuery({
+		queryKey: [
+			"photographer",
+			"labs",
+			{
+				filmProcessId,
+				filmFormatId,
+				serviceTypeId,
+				sort,
+				page,
+				lat: coordinates?.lat ?? null,
+				lng: coordinates?.lng ?? null,
+			},
+		],
+		queryFn: () =>
+			photographerApi.labs({
+				filmProcessId,
+				filmFormatId,
+				serviceTypeId,
+				sort,
+				page,
+				size: 20,
+				lat: coordinates?.lat,
+				lng: coordinates?.lng,
+			}),
+		enabled: canAccess,
+	});
+
+	const selectedLabQuery = useQuery({
+		queryKey: ["photographer", "lab", selectedLabId],
+		queryFn: () => photographerApi.lab(selectedLabId!),
+		enabled: canAccess && selectedLabId !== null,
+	});
+
+	const catalogs = catalogsQuery.data ?? initialCatalogs ?? null;
+	const rawLabs = useMemo(() => labsQuery.data?.content ?? [], [labsQuery.data]);
+	const visibleLabs = useMemo(
+		() => filterLabsBySearchQuery(rawLabs, queryText),
+		[rawLabs, queryText],
+	);
+	const summariesById = useMemo(
+		() => new Map(rawLabs.map((item) => [item.id, item])),
+		[rawLabs],
+	);
+	const hasNext = labsQuery.data?.hasNext ?? false;
 
 	if (!accountLoaded) {
 		return <StatePanel variant="loading" label="Đang tải thông tin tài khoản…" />;
@@ -119,35 +157,88 @@ export function PhotographerServices() {
 	if (!isPhotographerRole(account?.role)) {
 		return <StatePanel variant="empty" title={NOT_PHOTOGRAPHER_TITLE} />;
 	}
-	if (bookingPackage && selected) {
+
+	const selectedLab = selectedLabQuery.data ?? null;
+
+	if (selectedLabId !== null) {
+		if (selectedLabQuery.isLoading) {
+			return (
+				<section className="subpage-section space-y-4">
+					<Button
+						variant="ghost"
+						onClick={() => {
+							setBookingPackage(null);
+							updateSearchParams((next) => next.delete("lab"));
+						}}
+					>
+						<ArrowLeft data-icon="inline-start" /> Danh sách Film Lab
+					</Button>
+					<StatePanel variant="loading" rows={4} label="Đang tải thông tin Film Lab…" />
+				</section>
+			);
+		}
+		if (selectedLabQuery.error || !selectedLab) {
+			return (
+				<section className="subpage-section space-y-4">
+					<Button
+						variant="ghost"
+						onClick={() => {
+							setBookingPackage(null);
+							updateSearchParams((next) => next.delete("lab"));
+						}}
+					>
+						<ArrowLeft data-icon="inline-start" /> Danh sách Film Lab
+					</Button>
+					<StatePanel
+						variant="error"
+						title="Không thể tải chi tiết Film Lab"
+						description={selectedLabQuery.error ? errorMessage(selectedLabQuery.error) : "Không tìm thấy Film Lab."}
+						onRetry={() => void selectedLabQuery.refetch()}
+					/>
+				</section>
+			);
+		}
+		if (bookingPackage) {
+			return (
+				<PhotographerBookingPanel
+					lab={selectedLab}
+					initialPackage={bookingPackage}
+					phone={account?.phoneNumber}
+					onBack={() => setBookingPackage(null)}
+				/>
+			);
+		}
 		return (
-			<PhotographerBookingPanel
-				lab={selected}
-				initialPackage={bookingPackage}
-				phone={account?.phoneNumber}
-				onBack={() => setBookingPackage(null)}
+			<LabDetail
+				lab={selectedLab}
+				onBack={() => {
+					setBookingPackage(null);
+					updateSearchParams((next) => next.delete("lab"));
+				}}
+				onBook={setBookingPackage}
 			/>
 		);
 	}
-	if (selected) {
-		return <LabDetail lab={selected} onBack={() => setSelected(null)} onBook={setBookingPackage} />;
+
+	function updateFilterParam(key: "process" | "format" | "type" | "sort" | "q", value: string) {
+		updateSearchParams((next) => {
+			if (value) next.set(key, value);
+			else next.delete(key);
+			next.delete("page");
+		});
 	}
 
-	async function openLab(id: number) {
-		setOpening(id);
+	function handleToggleCompare(labId: number) {
 		setNotice(null);
-		try {
-			setSelected(await photographerApi.lab(id));
-		} catch (cause) {
-			setNotice(errorMessage(cause));
-		} finally {
-			setOpening(null);
+		const result = toggleCompareId(compareIds, labId);
+		if (result.limitReached) {
+			setNotice(`Chỉ có thể so sánh tối đa ${MAX_COMPARE_LABS} Film Lab cùng lúc.`);
+			return;
 		}
-	}
-
-	function updateFilter(key: keyof Filters, value: string) {
-		setPage(0);
-		setFilters((current) => ({ ...current, [key]: value }));
+		updateSearchParams((next) => {
+			if (result.ids.length) next.set("compare", serializeCompareIdsParam(result.ids));
+			else next.delete("compare");
+		});
 	}
 
 	function requestLocation() {
@@ -159,49 +250,78 @@ export function PhotographerServices() {
 		navigator.geolocation.getCurrentPosition(
 			(position) => {
 				setCoordinates({ lat: position.coords.latitude, lng: position.coords.longitude });
-				setPage(0);
-				setFilters((current) => ({ ...current, sort: "distance" }));
+				updateSearchParams((next) => {
+					next.set("sort", "distance");
+					next.delete("page");
+				});
 			},
 			() => setNotice("Không thể lấy vị trí. Bạn vẫn có thể sắp xếp theo giá."),
 		);
 	}
 
-	const hasFilters = Boolean(filters.filmProcessId || filters.filmFormatId || filters.serviceTypeId);
-	const busy = loading || opening !== null;
+	const hasFilters = Boolean(queryText.trim() || filmProcessId || filmFormatId || serviceTypeId);
+	const loading = labsQuery.isLoading;
+	const error = labsQuery.error ? errorMessage(labsQuery.error) : null;
 
 	return (
-		<section className="subpage-section film-lab-discovery">
+		<section className="subpage-section film-lab-discovery pb-20">
 			<p className="eyebrow photographer-eyebrow">Đặt dịch vụ · Khám phá Film Lab</p>
 			<div className="subpage-title-row">
 				<div>
 					<h1>Tìm Film Lab phù hợp</h1>
-					<p>Dữ liệu lab, gói dịch vụ và giá được tải trực tiếp từ FilmLink.</p>
+					<p>Tìm kiếm, lọc gói dịch vụ và so sánh song song 2–3 lab trước khi đặt đơn.</p>
 				</div>
-				<span className="service-total">{labs.length} lab trong trang</span>
+				<span className="service-total">{visibleLabs.length} lab hiển thị</span>
+			</div>
+
+			<div className="mb-3 flex items-center gap-2">
+				<div className="relative flex-1">
+					<Search
+						aria-hidden="true"
+						className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+					/>
+					<Input
+						value={queryText}
+						onChange={(event) => updateFilterParam("q", event.target.value)}
+						placeholder="Tìm tên Film Lab, địa chỉ, quận hoặc tỉnh/thành…"
+						aria-label="Tìm kiếm Film Lab"
+						className="pl-9"
+					/>
+				</div>
+				{queryText ? (
+					<Button
+						type="button"
+						variant="ghost"
+						size="sm"
+						onClick={() => updateFilterParam("q", "")}
+					>
+						Xoá từ khoá
+					</Button>
+				) : null}
 			</div>
 
 			<div className="lab-discovery-toolbar photographer-filter-grid">
 				<Filter
 					label="Quy trình"
-					value={filters.filmProcessId}
+					value={filmProcessId}
 					items={catalogs?.processes || []}
-					onChange={(value) => updateFilter("filmProcessId", value)}
+					onChange={(value) => updateFilterParam("process", value)}
 				/>
 				<Filter
 					label="Khổ phim"
-					value={filters.filmFormatId}
+					value={filmFormatId}
 					items={catalogs?.formats || []}
-					onChange={(value) => updateFilter("filmFormatId", value)}
+					onChange={(value) => updateFilterParam("format", value)}
 				/>
 				<Filter
 					label="Loại dịch vụ"
-					value={filters.serviceTypeId}
+					value={serviceTypeId}
 					items={catalogs?.serviceTypes || []}
-					onChange={(value) => updateFilter("serviceTypeId", value)}
+					onChange={(value) => updateFilterParam("type", value)}
 				/>
 				<label className="photographer-field">
 					<span>Sắp xếp</span>
-					<select value={filters.sort} onChange={(event) => updateFilter("sort", event.target.value)}>
+					<select value={sort} onChange={(event) => updateFilterParam("sort", event.target.value)}>
 						<option value="price">Giá thấp trước</option>
 						{coordinates ? <option value="distance">Gần nhất</option> : null}
 					</select>
@@ -223,19 +343,22 @@ export function PhotographerServices() {
 						variant="error"
 						title="Không thể tải danh sách Film Lab"
 						description={error}
-						onRetry={() => void load()}
+						onRetry={() => void labsQuery.refetch()}
 					/>
 				) : loading ? (
 					<StatePanel variant="loading" rows={4} label="Đang tải danh sách Film Lab…" />
-				) : labs.length ? (
+				) : visibleLabs.length ? (
 					<div className="film-lab-grid">
-						{labs.map((lab) => (
+						{visibleLabs.map((lab) => (
 							<LabCard
 								key={lab.id}
 								lab={lab}
-								opening={opening === lab.id}
-								disabled={opening !== null}
-								onOpen={() => void openLab(lab.id)}
+								compared={compareIds.includes(lab.id)}
+								onToggleCompare={() => handleToggleCompare(lab.id)}
+								onOpen={() => {
+									setBookingPackage(null);
+									updateSearchParams((next) => next.set("lab", String(lab.id)));
+								}}
 							/>
 						))}
 					</div>
@@ -245,7 +368,7 @@ export function PhotographerServices() {
 						title={hasFilters ? "Không có Film Lab phù hợp" : "Chưa có Film Lab nào"}
 						description={
 							hasFilters
-								? "Không có Film Lab phù hợp với bộ lọc hiện tại. Hãy thử bỏ bớt bộ lọc."
+								? "Không có Film Lab phù hợp với từ khoá hoặc bộ lọc hiện tại. Hãy thử điều chỉnh lại."
 								: "Hiện chưa có Film Lab nào đang mở bán dịch vụ."
 						}
 					/>
@@ -253,27 +376,109 @@ export function PhotographerServices() {
 			</div>
 
 			<div className="photographer-pagination">
-				<Button variant="outline" disabled={page === 0 || busy} onClick={() => setPage((value) => value - 1)}>
+				<Button
+					variant="outline"
+					disabled={page === 0 || loading}
+					onClick={() =>
+						updateSearchParams((next) => {
+							const prevPage = page - 1;
+							if (prevPage > 0) next.set("page", String(prevPage));
+							else next.delete("page");
+						})
+					}
+				>
 					Trang trước
 				</Button>
 				<span>Trang {page + 1}</span>
-				<Button variant="outline" disabled={!hasNext || busy} onClick={() => setPage((value) => value + 1)}>
+				<Button
+					variant="outline"
+					disabled={!hasNext || loading}
+					onClick={() => updateSearchParams((next) => next.set("page", String(page + 1)))}
+				>
 					Trang sau
 				</Button>
 			</div>
+
+			{compareIds.length > 0 ? (
+				<aside
+					aria-label="Thanh so sánh Film Lab"
+					className="fixed right-4 bottom-4 left-4 z-40 mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface p-3 shadow-lg"
+				>
+					<div className="flex flex-wrap items-center gap-2">
+						<span className="inline-flex items-center gap-1.5 text-sm font-semibold">
+							<GitCompareArrows className="size-4 text-brand" aria-hidden="true" />
+							So sánh ({compareIds.length}/{MAX_COMPARE_LABS})
+						</span>
+						{compareIds.map((id) => (
+							<span
+								key={id}
+								className="inline-flex items-center gap-1 rounded-full border border-border bg-surface-muted px-2.5 py-1 text-xs"
+							>
+								<span>{summariesById.get(id)?.labName ?? `Lab #${id}`}</span>
+								<button
+									type="button"
+									aria-label={`Bỏ ${summariesById.get(id)?.labName ?? `Lab #${id}`} khỏi so sánh`}
+									onClick={() => handleToggleCompare(id)}
+									className="text-muted-foreground hover:text-foreground"
+								>
+									<X className="size-3.5" />
+								</button>
+							</span>
+						))}
+					</div>
+					<div className="flex items-center gap-2">
+						<Button
+							type="button"
+							variant="ghost"
+							size="sm"
+							onClick={() => updateSearchParams((next) => next.delete("compare"))}
+						>
+							Xoá chọn
+						</Button>
+						<Button
+							type="button"
+							size="sm"
+							disabled={compareIds.length < MIN_COMPARE_LABS}
+							onClick={() => setCompareOpen(true)}
+						>
+							{compareIds.length < MIN_COMPARE_LABS
+								? `Chọn thêm ${MIN_COMPARE_LABS - compareIds.length} lab`
+								: "So sánh ngay"}
+						</Button>
+					</div>
+				</aside>
+			) : null}
+
+			<LabCompareDialog
+				open={compareOpen && compareIds.length >= MIN_COMPARE_LABS}
+				onOpenChange={setCompareOpen}
+				labIds={compareIds}
+				summariesById={summariesById}
+				filterContext={{
+					serviceTypeId: parseOptionalPositiveId(serviceTypeId),
+					processId: parseOptionalPositiveId(filmProcessId),
+					formatId: parseOptionalPositiveId(filmFormatId),
+				}}
+				onRemoveLab={handleToggleCompare}
+				onBookLab={(lab, preferredPackage) => {
+					setCompareOpen(false);
+					setBookingPackage(preferredPackage);
+					updateSearchParams((next) => next.set("lab", String(lab.id)));
+				}}
+			/>
 		</section>
 	);
 }
 
 function LabCard({
 	lab,
-	opening,
-	disabled,
+	compared,
+	onToggleCompare,
 	onOpen,
 }: {
 	lab: FilmLabSummary;
-	opening: boolean;
-	disabled: boolean;
+	compared: boolean;
+	onToggleCompare: () => void;
 	onOpen: () => void;
 }) {
 	const address = [lab.addressLine, lab.district, lab.province].filter(Boolean).join(", ");
@@ -305,18 +510,31 @@ function LabCard({
 				<div className="film-lab-facts">
 					{lab.distanceKm != null ? <span>{lab.distanceKm.toLocaleString("vi-VN")} km</span> : null}
 				</div>
-				<div className="film-lab-card__footer">
+				<div className="film-lab-card__footer flex-wrap gap-2">
 					<strong>
 						Từ {formatMoney(lab.minPriceVnd)} <small>/ cuộn</small>
 					</strong>
-					<Button
-						type="button"
-						disabled={disabled}
-						aria-label={`Xem lab ${lab.labName}`}
-						onClick={onOpen}
-					>
-						{opening ? "Đang mở…" : "Xem lab"} <ArrowRight data-icon="inline-end" />
-					</Button>
+					<div className="flex items-center gap-2">
+						<Button
+							type="button"
+							size="sm"
+							variant={compared ? "secondary" : "outline"}
+							aria-pressed={compared}
+							aria-label={`So sánh ${lab.labName}`}
+							onClick={onToggleCompare}
+						>
+							{compared ? <Check className="size-3.5" /> : <GitCompareArrows className="size-3.5" />}
+							{compared ? "Đã chọn" : "So sánh"}
+						</Button>
+						<Button
+							type="button"
+							size="sm"
+							aria-label={`Xem lab ${lab.labName}`}
+							onClick={onOpen}
+						>
+							Xem lab <ArrowRight data-icon="inline-end" />
+						</Button>
+					</div>
 				</div>
 			</div>
 		</article>
