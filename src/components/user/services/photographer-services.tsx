@@ -1,33 +1,22 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, Clock3, MapPin } from "lucide-react";
-import { useRouter } from "next/navigation";
+import dynamic from "next/dynamic";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ArrowLeft, ArrowRight, MapPin } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
 import { InlineMessage } from "@/components/shared/feedback/inline-message";
 import { StatePanel } from "@/components/shared/feedback/state-panel";
-import {
-	handoverMethodLabel,
-	paymentMethodLabel,
-	serviceTierLabel,
-} from "@/components/shared/status/labels";
-import { formatDate, formatMoney } from "@/lib/format";
+import { SignedMediaImage } from "@/components/shared/media/signed-media-image";
+import { formatMoney } from "@/lib/format";
 import { useUserWorkspace } from "../user-workspace";
 import {
-	PhotographerApiError,
 	errorMessage,
 	isPhotographerRole,
-	isSafeHttpUrl,
 	photographerApi,
 	type CatalogItem,
 	type FilmLab,
 	type FilmLabSummary,
-	type FilmStock,
-	type OrderPayload,
-	type OrderPaymentMethod,
-	type OrderQuote,
-	type RollDraft,
 	type ServicePackage,
 } from "@/lib/photographer-api";
 
@@ -46,18 +35,23 @@ type Filters = {
 
 const NOT_PHOTOGRAPHER_TITLE = "Khu vực này chỉ dành cho tài khoản Photographer.";
 
-const emptyRoll = (pkg: ServicePackage): RollDraft => ({
-	filmStockId: null,
-	filmStockNameText: "",
-	filmFormatId: pkg.filmFormat.id,
-	exposureCount: 36,
-	shootingIso: null,
-	servicePackageId: pkg.id,
-	servicePackageScanOptionId: null,
-	pushPullStops: 0,
-});
+function BookingPanelSkeleton() {
+	return (
+		<section className="service-booking-page space-y-4" aria-busy="true" aria-label="Đang tải biểu mẫu đặt dịch vụ">
+			<Skeleton className="h-9 w-44" />
+			<Skeleton className="h-8 w-64" />
+			<div className="grid gap-6 md:grid-cols-[1fr_20rem]">
+				<Skeleton className="h-80 w-full rounded-xl" />
+				<Skeleton className="h-56 w-full rounded-xl" />
+			</div>
+		</section>
+	);
+}
 
-const lowerFirst = (value: string) => value.charAt(0).toLowerCase() + value.slice(1);
+const PhotographerBookingPanel = dynamic(
+	() => import("./photographer-booking-panel").then((mod) => mod.PhotographerBookingPanel),
+	{ ssr: false, loading: () => <BookingPanelSkeleton /> },
+);
 
 export function PhotographerServices() {
 	const { account, accountLoaded } = useUserWorkspace();
@@ -110,8 +104,11 @@ export function PhotographerServices() {
 	}, [account?.role, accountLoaded, coordinates, filters, page]);
 
 	useEffect(() => {
-		void load();
+		const timer = setTimeout(() => {
+			void load();
+		}, 0);
 		return () => {
+			clearTimeout(timer);
 			listVersion.current += 1;
 		};
 	}, [load]);
@@ -124,7 +121,7 @@ export function PhotographerServices() {
 	}
 	if (bookingPackage && selected) {
 		return (
-			<Booking
+			<PhotographerBookingPanel
 				lab={selected}
 				initialPackage={bookingPackage}
 				phone={account?.phoneNumber}
@@ -282,14 +279,16 @@ function LabCard({
 	const address = [lab.addressLine, lab.district, lab.province].filter(Boolean).join(", ");
 	return (
 		<article className="film-lab-card">
-			<div
-				className="film-lab-card__art"
-				style={
-					isSafeHttpUrl(lab.coverImageUrl)
-						? { backgroundImage: `url(${JSON.stringify(lab.coverImageUrl)})`, backgroundSize: "cover" }
-						: undefined
-				}
-			>
+			<div className="film-lab-card__art">
+				{lab.coverImageUrl ? (
+					<SignedMediaImage
+						src={lab.coverImageUrl}
+						alt=""
+						decorative
+						className="absolute inset-0 z-0"
+						sizes="(max-width: 760px) 100vw, 33vw"
+					/>
+				) : null}
 				<span className="film-lab-card__monogram" aria-hidden="true">
 					{lab.labName.slice(0, 2).toUpperCase()}
 				</span>
@@ -421,530 +420,5 @@ function LabDetail({
 				</div>
 			)}
 		</section>
-	);
-}
-
-function Booking({
-	lab,
-	initialPackage,
-	phone,
-	onBack,
-}: {
-	lab: FilmLab;
-	initialPackage: ServicePackage;
-	phone?: string;
-	onBack: () => void;
-}) {
-	const router = useRouter();
-	const [rolls, setRolls] = useState<RollDraft[]>([emptyRoll(initialPackage)]);
-	const [stockQuery, setStockQuery] = useState("");
-	const [stocks, setStocks] = useState<FilmStock[]>([]);
-	const [stockError, setStockError] = useState(false);
-	const [handover, setHandover] = useState<"SELF_DROP_OFF" | "PICKUP">("SELF_DROP_OFF");
-	const [paymentMethod, setPaymentMethod] = useState<OrderPaymentMethod>("PAY_AT_LAB");
-	const [pickup, setPickup] = useState({
-		address: "",
-		district: "",
-		province: "",
-		phone: phone || "",
-		start: "",
-		end: "",
-	});
-	const [specialRequest, setSpecialRequest] = useState("");
-	const [quote, setQuote] = useState<OrderQuote | null>(null);
-	const [quotedPayload, setQuotedPayload] = useState<OrderPayload | null>(null);
-	const [pending, setPending] = useState(false);
-	const [createAttempted, setCreateAttempted] = useState(false);
-	const [error, setError] = useState<string | null>(null);
-	const idempotencyKey = useRef(crypto.randomUUID());
-	const stockRequestSequence = useRef(0);
-	const quoteRequestSequence = useRef(0);
-	const currentPayloadKey = useRef("");
-	const createInFlight = useRef(false);
-
-	const packages = lab.packages;
-	const payload = useMemo<OrderPayload>(
-		() => ({
-			idempotencyKey: null,
-			filmLabId: lab.id,
-			serviceTier: "STANDARD",
-			filmHandoverMethod: handover,
-			paymentMethod,
-			specialRequest: specialRequest.trim() || null,
-			customerAddressLine: handover === "PICKUP" ? pickup.address.trim() || null : null,
-			customerDistrict: handover === "PICKUP" ? pickup.district.trim() || null : null,
-			customerProvince: handover === "PICKUP" ? pickup.province.trim() || null : null,
-			customerPhone: handover === "PICKUP" ? pickup.phone.trim() || null : null,
-			pickupWindowStartAt:
-				handover === "PICKUP" && pickup.start ? new Date(pickup.start).toISOString() : null,
-			pickupWindowEndAt: handover === "PICKUP" && pickup.end ? new Date(pickup.end).toISOString() : null,
-			rolls: rolls.map((roll) => ({
-				...roll,
-				filmStockNameText: roll.filmStockId ? null : roll.filmStockNameText?.trim() || null,
-			})),
-		}),
-		[handover, lab.id, paymentMethod, pickup, rolls, specialRequest],
-	);
-	const materialKey = JSON.stringify(payload);
-	currentPayloadKey.current = materialKey;
-
-	useEffect(() => {
-		quoteRequestSequence.current += 1;
-		setPending(false);
-		setQuote(null);
-		setQuotedPayload(null);
-	}, [materialKey]);
-
-	useEffect(() => {
-		const requestNumber = ++stockRequestSequence.current;
-		const timer = setTimeout(() => {
-			if (!stockQuery.trim()) return;
-			void photographerApi
-				.filmStocks(stockQuery.trim())
-				.then((results) => {
-					if (requestNumber !== stockRequestSequence.current) return;
-					setStockError(false);
-					setStocks((current) =>
-						Array.from(new Map([...current, ...results].map((stock) => [stock.id, stock])).values()),
-					);
-				})
-				.catch(() => {
-					if (requestNumber === stockRequestSequence.current) setStockError(true);
-				});
-		}, 250);
-		return () => clearTimeout(timer);
-	}, [stockQuery]);
-
-	function changeRoll(index: number, patch: Partial<RollDraft>) {
-		setRolls((current) =>
-			current.map((roll, rollIndex) => (rollIndex === index ? { ...roll, ...patch } : roll)),
-		);
-	}
-
-	function selectPackage(index: number, id: number) {
-		const pkg = packages.find((item) => item.id === id)!;
-		changeRoll(index, {
-			servicePackageId: id,
-			filmFormatId: pkg.filmFormat.id,
-			servicePackageScanOptionId: null,
-			pushPullStops: 0,
-		});
-	}
-
-	function validateDraft() {
-		if (rolls.length < 1 || rolls.length > 20) return "Đơn phải có từ 1 đến 20 cuộn.";
-		for (const [index, roll] of payload.rolls.entries()) {
-			if ((!roll.filmStockId && !roll.filmStockNameText) || (roll.filmStockId && roll.filmStockNameText)) {
-				return `Cuộn ${index + 1}: chọn một dòng phim hoặc nhập tên tự do.`;
-			}
-			if (!Number.isInteger(roll.exposureCount) || roll.exposureCount < 1 || roll.exposureCount > 40) {
-				return `Cuộn ${index + 1}: số kiểu phải từ 1 đến 40.`;
-			}
-			if (
-				roll.shootingIso != null &&
-				(!Number.isInteger(roll.shootingIso) || roll.shootingIso < 1 || roll.shootingIso > 12800)
-			) {
-				return `Cuộn ${index + 1}: ISO phải từ 1 đến 12.800.`;
-			}
-		}
-		if (handover === "PICKUP") {
-			if (!pickup.address.trim() || !pickup.district.trim() || !pickup.province.trim()) {
-				return "Yêu cầu lấy phim tận nơi cần đủ địa chỉ, quận/huyện và tỉnh/thành.";
-			}
-			if (pickup.phone.trim().length < 9 || pickup.phone.trim().length > 15) {
-				return "Số điện thoại nhận phim phải dài từ 9 đến 15 ký tự.";
-			}
-			if (!pickup.start || !pickup.end || new Date(pickup.end) <= new Date(pickup.start)) {
-				return "Khung giờ lấy phim phải có giờ kết thúc sau giờ bắt đầu.";
-			}
-		}
-		return null;
-	}
-
-	async function getQuote() {
-		if (createAttempted) return;
-		const invalid = validateDraft();
-		if (invalid) {
-			setError(invalid);
-			return;
-		}
-		const requestPayload = structuredClone(payload);
-		const requestKey = JSON.stringify(requestPayload);
-		const requestNumber = ++quoteRequestSequence.current;
-		setPending(true);
-		setError(null);
-		try {
-			const result = await photographerApi.quote(requestPayload);
-			if (requestNumber !== quoteRequestSequence.current || requestKey !== currentPayloadKey.current) return;
-			setQuote(result);
-			setQuotedPayload(requestPayload);
-		} catch (cause) {
-			if (requestNumber === quoteRequestSequence.current) setError(errorMessage(cause));
-		} finally {
-			if (requestNumber === quoteRequestSequence.current) setPending(false);
-		}
-	}
-
-	async function submit() {
-		if (!quotedPayload || !quote || createInFlight.current) return;
-		createInFlight.current = true;
-		setCreateAttempted(true);
-		setPending(true);
-		setError(null);
-		try {
-			const order = await photographerApi.createOrder({
-				...quotedPayload,
-				idempotencyKey: idempotencyKey.current,
-			});
-			router.replace(`/orders/${order.id}?created=1`);
-		} catch (cause) {
-			createInFlight.current = false;
-			setPending(false);
-			if (cause instanceof PhotographerApiError && [400, 422].includes(cause.status)) {
-				setCreateAttempted(false);
-				setQuote(null);
-				setQuotedPayload(null);
-				idempotencyKey.current = crypto.randomUUID();
-				setError(`${errorMessage(cause)} Kiểm tra thông tin và lấy lại báo giá.`);
-			} else {
-				setError(`${errorMessage(cause)} Hãy thử lại cùng đơn để tránh tạo trùng.`);
-			}
-		}
-	}
-
-	const unavailableNote = [
-		lowerFirst(paymentMethodLabel("COD")),
-		`hạng ${lowerFirst(serviceTierLabel("EXPRESS"))}`,
-		lowerFirst(handoverMethodLabel("PARCEL_SHIPPING")),
-	].join(", ");
-
-	return (
-		<section className="service-booking-page">
-			<Button variant="ghost" disabled={pending && createAttempted} onClick={onBack}>
-				<ArrowLeft data-icon="inline-start" /> Quay lại gói dịch vụ
-			</Button>
-			<div className="service-booking-page-heading">
-				<p className="eyebrow photographer-eyebrow">{lab.labName}</p>
-				<h1>Khai báo cuộn phim</h1>
-				<p>Mỗi cuộn có thể chọn gói, khổ phim, scan và push/pull riêng.</p>
-			</div>
-			<div className="service-booking-layout">
-				<div className="service-booking-main">
-					<div className="service-step-panel">
-						{rolls.map((roll, index) => {
-							const pkg = packages.find((item) => item.id === roll.servicePackageId) || initialPackage;
-							return (
-								<fieldset className="photographer-roll" disabled={createAttempted} key={index}>
-									<legend>Cuộn {index + 1}</legend>
-									<div className="service-order-form-grid">
-										<label className="service-order-field">
-											<span>Gói dịch vụ</span>
-											<select
-												value={roll.servicePackageId}
-												onChange={(event) => selectPackage(index, Number(event.target.value))}
-											>
-												{packages.map((item) => (
-													<option key={item.id} value={item.id}>
-														{item.packageName}
-													</option>
-												))}
-											</select>
-										</label>
-										<label className="service-order-field">
-											<span>Tìm dòng phim</span>
-											<Input
-												value={stockQuery}
-												onChange={(event) => setStockQuery(event.target.value)}
-												placeholder="Kodak, Portra..."
-											/>
-										</label>
-										<label className="service-order-field">
-											<span>Dòng phim trong danh mục</span>
-											<select
-												value={roll.filmStockId || ""}
-												onChange={(event) => {
-													const id = Number(event.target.value) || null;
-													const stock = stocks.find((item) => item.id === id);
-													changeRoll(index, {
-														filmStockId: id,
-														filmStockNameText: id ? null : "",
-														shootingIso: stock?.iso || roll.shootingIso,
-													});
-												}}
-											>
-												<option value="">Không tìm thấy — nhập tự do</option>
-												{stocks.map((stock) => (
-													<option key={stock.id} value={stock.id}>
-														{stock.manufacturer} {stock.stockName}
-													</option>
-												))}
-											</select>
-										</label>
-										{!roll.filmStockId ? (
-											<label className="service-order-field">
-												<span>Tên dòng phim</span>
-												<Input
-													maxLength={100}
-													value={roll.filmStockNameText || ""}
-													onChange={(event) => changeRoll(index, { filmStockNameText: event.target.value })}
-												/>
-											</label>
-										) : null}
-										<label className="service-order-field">
-											<span>Số kiểu (1–40)</span>
-											<Input
-												type="number"
-												min={1}
-												max={40}
-												value={roll.exposureCount}
-												onChange={(event) => changeRoll(index, { exposureCount: Number(event.target.value) })}
-											/>
-										</label>
-										<label className="service-order-field">
-											<span>ISO chụp</span>
-											<Input
-												type="number"
-												min={1}
-												max={12800}
-												value={roll.shootingIso || ""}
-												onChange={(event) => changeRoll(index, { shootingIso: Number(event.target.value) || null })}
-											/>
-										</label>
-										<label className="service-order-field">
-											<span>Tuỳ chọn scan</span>
-											<select
-												value={roll.servicePackageScanOptionId || ""}
-												onChange={(event) =>
-													changeRoll(index, {
-														servicePackageScanOptionId: Number(event.target.value) || null,
-													})
-												}
-											>
-												<option value="">Không chọn</option>
-												{pkg.scanOptions.map((option) => (
-													<option key={option.id} value={option.id}>
-														{option.resolutionLabel} (+{formatMoney(option.priceVnd)})
-													</option>
-												))}
-											</select>
-										</label>
-										<label className="service-order-field">
-											<span>Push/Pull</span>
-											<select
-												disabled={!pkg.pushPullAvailable}
-												value={roll.pushPullStops}
-												onChange={(event) => changeRoll(index, { pushPullStops: Number(event.target.value) })}
-											>
-												{[-3, -2, -1, 0, 1, 2, 3].map((stop) => (
-													<option key={stop} value={stop}>
-														{stop === 0 ? "Không" : `${stop > 0 ? "+" : ""}${stop} stop`}
-													</option>
-												))}
-											</select>
-										</label>
-									</div>
-									{rolls.length > 1 ? (
-										<Button
-											variant="ghost"
-											aria-label={`Xoá cuộn ${index + 1}`}
-											onClick={() =>
-												setRolls((current) => current.filter((_, itemIndex) => itemIndex !== index))
-											}
-										>
-											Xoá cuộn
-										</Button>
-									) : null}
-								</fieldset>
-							);
-						})}
-
-						{stockError ? (
-							<InlineMessage tone="warning" className="photographer-message">
-								Không tải được danh sách dòng phim. Bạn vẫn có thể nhập tên dòng phim thủ công.
-							</InlineMessage>
-						) : null}
-
-						<Button
-							variant="outline"
-							disabled={rolls.length >= 20 || createAttempted}
-							onClick={() => setRolls((current) => [...current, emptyRoll(initialPackage)])}
-						>
-							Thêm cuộn ({rolls.length}/20)
-						</Button>
-
-						<hr />
-						<h2 id="handover-heading">Bàn giao phim</h2>
-						<div role="radiogroup" aria-labelledby="handover-heading">
-							<label className="photographer-choice">
-								<input
-									type="radio"
-									name="film-handover"
-									disabled={createAttempted}
-									checked={handover === "SELF_DROP_OFF"}
-									onChange={() => setHandover("SELF_DROP_OFF")}
-								/>{" "}
-								{handoverMethodLabel("SELF_DROP_OFF")}
-							</label>
-							<label className="photographer-choice">
-								<input
-									type="radio"
-									name="film-handover"
-									disabled={createAttempted}
-									checked={handover === "PICKUP"}
-									onChange={() => setHandover("PICKUP")}
-								/>{" "}
-								Lab ghi nhận yêu cầu lấy tận nơi (FilmLink chưa điều phối tài xế)
-							</label>
-						</div>
-						{handover === "PICKUP" ? (
-							<fieldset disabled={createAttempted} className="service-order-form-grid photographer-fieldset">
-								<Field
-									label="Địa chỉ"
-									value={pickup.address}
-									onChange={(value) => setPickup((current) => ({ ...current, address: value }))}
-								/>
-								<Field
-									label="Quận/huyện"
-									value={pickup.district}
-									onChange={(value) => setPickup((current) => ({ ...current, district: value }))}
-								/>
-								<Field
-									label="Tỉnh/thành"
-									value={pickup.province}
-									onChange={(value) => setPickup((current) => ({ ...current, province: value }))}
-								/>
-								<Field
-									label="Số điện thoại"
-									value={pickup.phone}
-									onChange={(value) => setPickup((current) => ({ ...current, phone: value }))}
-								/>
-								<Field
-									label="Bắt đầu khung giờ"
-									type="datetime-local"
-									value={pickup.start}
-									onChange={(value) => setPickup((current) => ({ ...current, start: value }))}
-								/>
-								<Field
-									label="Kết thúc khung giờ"
-									type="datetime-local"
-									value={pickup.end}
-									onChange={(value) => setPickup((current) => ({ ...current, end: value }))}
-								/>
-							</fieldset>
-						) : null}
-
-						<h2 id="payment-heading">Thanh toán</h2>
-						<div role="radiogroup" aria-labelledby="payment-heading">
-							<label className="photographer-choice">
-								<input
-									type="radio"
-									name="payment-method"
-									disabled={createAttempted}
-									checked={paymentMethod === "PAY_AT_LAB"}
-									onChange={() => setPaymentMethod("PAY_AT_LAB")}
-								/>{" "}
-								{paymentMethodLabel("PAY_AT_LAB")}
-							</label>
-							<label className="photographer-choice">
-								<input
-									type="radio"
-									name="payment-method"
-									disabled={createAttempted}
-									checked={paymentMethod === "ONLINE"}
-									onChange={() => setPaymentMethod("ONLINE")}
-								/>{" "}
-								Thanh toán trực tuyến qua VNPay
-							</label>
-						</div>
-						{paymentMethod === "ONLINE" ? (
-							<InlineMessage tone="warning" title="Thanh toán VNPay đang thử nghiệm" className="my-3">
-								Đơn sẽ được tạo ở trạng thái chờ thanh toán. Hiện backend chưa gắn VNPay vào đơn (FA26-157), nên
-								trang đơn sẽ hiện thông tin kiểm tra thay vì link thanh toán.
-							</InlineMessage>
-						) : null}
-
-						<label className="service-order-field">
-							<span>Yêu cầu đặc biệt (tối đa 500 ký tự)</span>
-							<textarea
-								disabled={createAttempted}
-								maxLength={500}
-								value={specialRequest}
-								onChange={(event) => setSpecialRequest(event.target.value)}
-							/>
-						</label>
-
-						<p className="marketplace-demo-note">
-							Hạng {serviceTierLabel("STANDARD")} ·{" "}
-							{paymentMethod === "ONLINE" ? "thanh toán trực tuyến qua VNPay" : lowerFirst(paymentMethodLabel("PAY_AT_LAB"))}. Hiện chưa
-							khả dụng: {unavailableNote}.
-						</p>
-
-						{error ? (
-							<InlineMessage tone="error" className="photographer-message">
-								{error}
-							</InlineMessage>
-						) : null}
-
-						<div className="service-step-footer">
-							<Button disabled={pending || createAttempted} onClick={() => void getQuote()}>
-								{pending && !createAttempted ? "Đang báo giá..." : "Lấy báo giá"}
-							</Button>
-							{quote ? (
-								<Button disabled={pending || !quotedPayload} onClick={() => void submit()}>
-									{pending ? "Đang tạo đơn..." : createAttempted ? "Thử lại cùng đơn" : "Xác nhận tạo đơn"}
-								</Button>
-							) : null}
-						</div>
-					</div>
-				</div>
-
-				<aside className="service-estimate-card" aria-label="Báo giá">
-					<p className="eyebrow photographer-eyebrow">Báo giá từ FilmLink</p>
-					<h2>
-						<Clock3 aria-hidden="true" /> Chi phí
-					</h2>
-					{quote ? (
-						<>
-							<dl>
-								{quote.rolls.map((roll) => (
-									<div key={roll.rollSequence}>
-										<dt>
-											Cuộn {roll.rollSequence} · {roll.packageName}
-										</dt>
-										<dd>{formatMoney(roll.rollPriceVnd)}</dd>
-									</div>
-								))}
-							</dl>
-							<div className="service-estimate-total">
-								<span>Tổng tạm tính</span>
-								<strong>{formatMoney(quote.estimatedTotalVnd)}</strong>
-							</div>
-							<small>Dự kiến trả: {formatDate(quote.expectedReturnAt)}</small>
-						</>
-					) : (
-						<p>Chọn “Lấy báo giá” để nhận giá và ngày dự kiến từ hệ thống.</p>
-					)}
-				</aside>
-			</div>
-		</section>
-	);
-}
-
-function Field({
-	label,
-	value,
-	onChange,
-	type = "text",
-}: {
-	label: string;
-	value: string;
-	onChange: (value: string) => void;
-	type?: string;
-}) {
-	return (
-		<label className="service-order-field">
-			<span>{label}</span>
-			<Input type={type} value={value} onChange={(event) => onChange(event.target.value)} />
-		</label>
 	);
 }

@@ -6,6 +6,7 @@ import { ArrowLeft, Copy, Download, Images } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { InlineMessage } from "@/components/shared/feedback/inline-message";
 import { StatePanel } from "@/components/shared/feedback/state-panel";
+import { SignedMediaImage } from "@/components/shared/media/signed-media-image";
 import { formatDate } from "@/lib/format";
 import { useUserWorkspace } from "../user-workspace";
 import {
@@ -18,10 +19,6 @@ import {
 } from "@/lib/photographer-api";
 
 const NOT_PHOTOGRAPHER_TITLE = "Khu vực này chỉ dành cho tài khoản Photographer.";
-
-function backgroundImage(url: string | null) {
-	return url && isSafeHttpUrl(url) ? { backgroundImage: `url(${JSON.stringify(url)})` } : undefined;
-}
 
 export function PhotographerArchive() {
 	const { account, accountLoaded } = useUserWorkspace();
@@ -50,7 +47,10 @@ export function PhotographerArchive() {
 	}, [account?.role, accountLoaded, page]);
 
 	useEffect(() => {
-		void load();
+		const timer = setTimeout(() => {
+			void load();
+		}, 0);
+		return () => clearTimeout(timer);
 	}, [load]);
 
 	if (!accountLoaded) {
@@ -118,8 +118,14 @@ function ArchiveCard({ roll }: { roll: ArchiveSummary }) {
 			className="archive-card"
 			aria-label={`Cuộn ${roll.rollSequence} · ${stockName} · đơn ${roll.orderCode}`}
 		>
-			<div className="archive-cover" style={backgroundImage(roll.coverPreviewUrl)} aria-hidden="true">
-				{!roll.coverPreviewUrl ? <Images /> : null}
+			<div className="archive-cover relative overflow-hidden">
+				<SignedMediaImage
+					src={roll.coverPreviewUrl}
+					alt={`Ảnh bìa cuộn ${roll.rollSequence} (${stockName})`}
+					className="absolute inset-0"
+					sizes="(max-width: 760px) 100vw, 240px"
+					fallback={<Images aria-hidden="true" />}
+				/>
 			</div>
 			<div>
 				<strong>{stockName}</strong>
@@ -158,7 +164,10 @@ export function PhotographerArchiveDetail({ archiveRollId }: { archiveRollId: nu
 	}, [account?.role, accountLoaded, archiveRollId]);
 
 	useEffect(() => {
-		void load();
+		const timer = setTimeout(() => {
+			void load();
+		}, 0);
+		return () => clearTimeout(timer);
 	}, [load]);
 
 	async function copyFullResolutionLink(link: string) {
@@ -305,7 +314,16 @@ export function PhotographerArchiveDetail({ archiveRollId }: { archiveRollId: nu
 							className="archive-preview"
 							aria-label={`Mở ảnh khung ${preview.frameNumber}, ${preview.widthPx}×${preview.heightPx}, trong tab mới`}
 						>
-							<div style={backgroundImage(preview.url)} aria-hidden="true" />
+							<div className="relative overflow-hidden">
+								<SignedMediaImage
+									src={preview.url}
+									alt={`Ảnh khung ${preview.frameNumber}`}
+									className="absolute inset-0"
+									sizes="(max-width: 760px) 100vw, 25vw"
+									fallback={<Images aria-hidden="true" />}
+									onRefreshUrl={load}
+								/>
+							</div>
 							<span>
 								Khung {preview.frameNumber} · {preview.widthPx}×{preview.heightPx}
 							</span>
