@@ -7,7 +7,7 @@ import { InlineMessage } from "@/components/shared/feedback/inline-message";
 import { WorkspaceShell } from "@/components/shared/layout/workspace-shell";
 import type { Account } from "@/components/shared/model";
 import { clearAppQueryCache } from "@/lib/query-provider";
-import { labOwnerNavigation, labOwnerNotifications, type LabOwnerSection } from "./dashboard-data";
+import { labOwnerNavigation, type LabOwnerSection } from "./dashboard-data";
 import styles from "./lab-owner-dashboard.module.css";
 
 type FilmLabProfile = {
@@ -131,8 +131,6 @@ export function LabOwnerWorkspace({ children }: { children: ReactNode }) {
 			accountInitials={initials}
 			navigationItems={labOwnerNavigation}
 			communityNote={false}
-			notifications={labOwnerNotifications}
-			notificationsPrototype
 			onLogout={logout}
 			onNavigate={(section) => router.push(pathBySection[section as LabOwnerSection] ?? "/lab-owner")}
 		>

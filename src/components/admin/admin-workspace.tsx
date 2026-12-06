@@ -21,7 +21,6 @@ import {
 } from "lucide-react";
 import { WorkspaceShell } from "@/components/shared/layout/workspace-shell";
 import type { Account } from "@/components/shared/model";
-import type { WorkspaceNotification } from "@/components/shared/layout/workspace-notifications";
 import styles from "./admin-pages.module.css";
 
 export type AdminSection =
@@ -87,12 +86,6 @@ const pathBySection: Record<AdminSection, string> = {
 	"knowledge-base": "/admin/knowledge-base",
 };
 
-const adminNotifications: WorkspaceNotification[] = [
-	{ id: "lab-review", title: "Hồ sơ Film Lab chờ duyệt", description: "Có hồ sơ mới cần xem xét.", time: "Vừa xong" },
-	{ id: "expert-review", title: "Yêu cầu xác minh chuyên gia", description: "Kiểm tra hồ sơ và minh chứng chuyên môn.", time: "Hôm nay" },
-	{ id: "report-review", title: "Báo cáo nội dung mới", description: "Một nội dung đang chờ kiểm duyệt.", time: "Hôm nay" },
-];
-
 export function AdminWorkspace({ children }: { children: ReactNode }) {
 	const pathname = usePathname();
 	const router = useRouter();
@@ -152,8 +145,6 @@ export function AdminWorkspace({ children }: { children: ReactNode }) {
 			accountInitials={initials}
 			navigationItems={navigationItems}
 			communityNote={false}
-			notifications={adminNotifications}
-			notificationsPrototype
 			onLogout={logout}
 			onNavigate={(section) => router.push(pathBySection[section as AdminSection] ?? "/admin")}
 		>
