@@ -121,13 +121,3 @@
   --chart-4: #ffd240;
   --chart-5: #ff8549;
 }
-
-.auth-form-page {
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-}
-
-.dark .auth-form-page {
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-}

@@ -103,7 +103,7 @@ export function LoginForm({
 
   return (
     <div className={cn("flex flex-col gap-6", className)} {...props}>
-      <Card>
+      <Card className="border-border/80 bg-surface shadow-sm">
         <CardHeader>
           <CardTitle>Đăng nhập FilmLink</CardTitle>
           <CardDescription>
@@ -129,7 +129,7 @@ export function LoginForm({
                   <FieldLabel htmlFor="password">Mật khẩu</FieldLabel>
                   <Link
                     href="/forgot-password"
-                    className="ml-auto inline-block text-sm underline-offset-4 hover:underline"
+                    className="ml-auto inline-block text-sm text-brand underline-offset-4 hover:underline"
                   >
                     Quên mật khẩu?
                   </Link>
@@ -171,7 +171,9 @@ export function LoginForm({
                 </Button>
                 <FieldDescription className="text-center">
                   Chưa có tài khoản?{" "}
-                  <Link href="/register">Đăng ký</Link>
+                  <Link href="/register" className="text-brand underline-offset-4 hover:underline">
+                    Đăng ký
+                  </Link>
                 </FieldDescription>
               </Field>
             </FieldGroup>

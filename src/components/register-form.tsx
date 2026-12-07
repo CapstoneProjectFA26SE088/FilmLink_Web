@@ -184,7 +184,7 @@ export function RegisterForm({
 
   return (
     <div className={cn("flex flex-col gap-6", className)} {...props}>
-      <Card>
+      <Card className="border-border/80 bg-surface shadow-sm">
         <CardHeader>
           <CardTitle>{awaitingOtp ? "Xác thực email" : "Tạo tài khoản"}</CardTitle>
           <CardDescription>
@@ -234,7 +234,10 @@ export function RegisterForm({
                         : "Gửi lại mã"}
                   </Button>
                   <FieldDescription className="text-center">
-                    Đã có tài khoản? <Link href="/login">Đăng nhập</Link>
+                    Đã có tài khoản?{" "}
+                    <Link href="/login" className="text-brand underline-offset-4 hover:underline">
+                      Đăng nhập
+                    </Link>
                   </FieldDescription>
                 </Field>
               </FieldGroup>
@@ -338,7 +341,10 @@ export function RegisterForm({
                     Đăng ký bằng Google
                   </Button>
                   <FieldDescription className="text-center">
-                    Đã có tài khoản? <Link href="/login">Đăng nhập</Link>
+                    Đã có tài khoản?{" "}
+                    <Link href="/login" className="text-brand underline-offset-4 hover:underline">
+                      Đăng nhập
+                    </Link>
                   </FieldDescription>
                 </Field>
               </FieldGroup>
