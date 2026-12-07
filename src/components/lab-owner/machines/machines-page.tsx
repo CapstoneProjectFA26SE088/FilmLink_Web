@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { InlineMessage, type InlineMessageTone } from "@/components/shared/feedback/inline-message";
 import { StatePanel } from "@/components/shared/feedback/state-panel";
@@ -7,6 +7,7 @@ import { labOwnerApi, LabOwnerApiError, type CatalogOption, type Machine, type M
 import { useLabOwnerWorkspace } from "../workspace";
 import { IncidentDialog, type IncidentDraft } from "./incident-dialog";
 import { IncidentResultsPanel } from "./incident-results-panel";
+import { mergeIncidentResults } from "./merge-incidents";
 import { blankForm, formFromMachine, validateHours, type MachineForm } from "./machine-form";
 import { MachineFormDialog } from "./machine-form-dialog";
 import { MachinesTable } from "./machines-table";
@@ -150,7 +151,11 @@ export function MachinesPage() {
 
 	const activeProcesses = processes.filter((item) => item.status === "ACTIVE");
 	const activeFormats = formats.filter((item) => item.status === "ACTIVE");
-		const reportingMachine = machines.find((machine) => machine.id === incidentMachine);
+	const incidents = useMemo(
+		() => mergeIncidentResults(machines.flatMap((machine) => machine.openIncidents ?? []), reported),
+		[machines, reported],
+	);
+	const reportingMachine = machines.find((machine) => machine.id === incidentMachine);
 	const dialogError = message?.tone === "error" && (showForm || incidentMachine !== null) ? message.text : undefined;
 	const ready = !loading && !loadError;
 	const stat = (value: number) => (ready ? value : "—");
@@ -177,7 +182,7 @@ export function MachinesPage() {
 				<MachinesTable machines={machines} processes={processes} formats={formats} busy={busy} onEdit={(machine) => { setForm(formFromMachine(machine)); setMessage(null); setShowForm(true); }} onReport={(machineId) => { setMessage(null); setIncidentMachine(machineId); }} onResolve={(machineId, incidentId) => void resolve(machineId, incidentId)} />
 			</>}
 		</section>
-		{reported.length > 0 && <IncidentResultsPanel incidents={reported} />}
+		{incidents.length > 0 && <IncidentResultsPanel incidents={incidents} />}
 		<MachineFormDialog open={showForm} onOpenChange={setShowForm} form={form} onChange={setForm} processes={activeProcesses} formats={activeFormats} busy={busy} error={showForm ? dialogError : undefined} onSubmit={(event) => void saveMachine(event)} />
 		<IncidentDialog open={incidentMachine !== null} onOpenChange={(open) => { if (!open) setIncidentMachine(null); }} machineCode={reportingMachine?.machineCode ?? ""} draft={draft} onChange={setDraft} busy={busy} error={incidentMachine !== null ? dialogError : undefined} onSubmit={(event) => void report(event)} />
 	</div>;
