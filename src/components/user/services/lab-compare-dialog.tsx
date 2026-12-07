@@ -2,10 +2,11 @@
 
 import { useMemo } from "react";
 import { useQueries } from "@tanstack/react-query";
-import { CheckCircle2, Clock3, MapPin, Trash2 } from "lucide-react";
+import { ArrowRight, CheckCircle2, Clock3, MapPin, RefreshCw, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
 	Dialog,
+	DialogClose,
 	DialogContent,
 	DialogDescription,
 	DialogHeader,
@@ -26,6 +27,7 @@ import {
 	buildLabComparisonResult,
 	formatPushPullLabel,
 	formatScanOptionsSummary,
+	formatScanTotalRangeLabel,
 	type CompareFilterContext,
 } from "@/lib/lab-compare";
 import {
@@ -36,6 +38,10 @@ import {
 	type ServicePackage,
 } from "@/lib/photographer-api";
 
+const LABEL_CELL_CLASS =
+	"!px-4 !py-4 !pl-0 !align-top !whitespace-nowrap font-medium text-sm text-muted-foreground";
+const DATA_CELL_CLASS = "!px-4 !py-4 !align-top !whitespace-normal text-sm text-foreground";
+
 export function LabCompareDialog({
 	open,
 	onOpenChange,
@@ -43,6 +49,7 @@ export function LabCompareDialog({
 	summariesById,
 	filterContext,
 	onRemoveLab,
+	onOpenLab,
 	onBookLab,
 }: {
 	open: boolean;
@@ -51,6 +58,7 @@ export function LabCompareDialog({
 	summariesById: ReadonlyMap<number, FilmLabSummary>;
 	filterContext: CompareFilterContext;
 	onRemoveLab: (labId: number) => void;
+	onOpenLab: (labId: number) => void;
 	onBookLab: (lab: FilmLab, preferredPackage: ServicePackage | null) => void;
 }) {
 	const labQueries = useQueries({
@@ -68,46 +76,104 @@ export function LabCompareDialog({
 				labId,
 				summary: summariesById.get(labId) ?? null,
 				detail: query?.data ?? null,
-				isLoading: Boolean(query?.isLoading),
+				isLoading: Boolean(query?.isLoading || query?.isPending),
 				errorMessage: query?.error ? errorMessage(query.error) : null,
 			};
 		});
 		return buildLabComparisonResult(inputs, filterContext);
 	}, [filterContext, labIds, labQueries, summariesById]);
 
+	const isAnyLoading = labQueries.some((query) => query.isLoading || query.isFetching);
+	const failedIndices = labQueries.reduce<number[]>((acc, query, index) => {
+		if (query.isError) acc.push(index);
+		return acc;
+	}, []);
+
+	function retryFailedQueries() {
+		for (const index of failedIndices) {
+			void labQueries[index]?.refetch();
+		}
+	}
+
 	return (
 		<Dialog open={open} onOpenChange={onOpenChange}>
-			<DialogContent className="sm:max-w-4xl max-h-[85vh] overflow-y-auto">
-				<DialogHeader>
-					<DialogTitle>So sánh Film Lab song song ({comparison.columns.length})</DialogTitle>
-					<DialogDescription>
-						Đối chiếu giá gói tiêu biểu, thời gian xử lý, tùy chọn scan và giờ mở cửa theo bộ lọc hiện tại.
-					</DialogDescription>
+			<DialogContent
+				showCloseButton={false}
+				aria-busy={isAnyLoading}
+				className="!box-border !w-[min(calc(100%-2rem),1040px)] !max-w-[1040px] max-h-[88vh] overflow-y-auto rounded-2xl border border-border bg-surface !p-6 sm:!p-8 shadow-2xl"
+			>
+				<DialogHeader className="flex flex-row items-start justify-between gap-4">
+					<div className="flex min-w-0 flex-col gap-1.5">
+						<DialogTitle className="!text-xl sm:!text-2xl font-semibold tracking-tight text-foreground">
+							So sánh Film Lab song song ({comparison.columns.length})
+						</DialogTitle>
+						<DialogDescription className="text-sm text-muted-foreground">
+							Đối chiếu giá gói tiêu biểu, thời gian xử lý, tùy chọn scan và giờ mở cửa theo bộ lọc hiện tại.
+						</DialogDescription>
+					</div>
+					<DialogClose
+						render={
+							<Button
+								type="button"
+								variant="ghost"
+								size="icon"
+								aria-label="Đóng hộp thoại so sánh"
+								className="!size-10 shrink-0 !rounded-full text-muted-foreground hover:text-foreground"
+							/>
+						}
+					>
+						<X className="size-5" aria-hidden="true" />
+					</DialogClose>
 				</DialogHeader>
 
 				{!comparison.specsAligned ? (
-					<InlineMessage tone="info">
+					<InlineMessage tone="info" className="rounded-xl px-4 py-3">
 						Các lab đang hiển thị gói khác nhau về loại dịch vụ, quy trình hoặc khổ phim. Hãy chọn thêm bộ lọc
 						trước khi so sánh giá trực tiếp.
 					</InlineMessage>
 				) : null}
 
-				<Table>
+				{failedIndices.length > 0 ? (
+					<InlineMessage tone="error" className="rounded-xl px-4 py-3">
+						<div className="flex flex-wrap items-center justify-between gap-3">
+							<span>
+								Không thể tải đầy đủ dữ liệu cho {failedIndices.length} Film Lab. Vui lòng thử lại.
+							</span>
+							<Button
+								type="button"
+								variant="outline"
+								size="sm"
+								onClick={retryFailedQueries}
+								className="!box-border !h-8 !rounded-full !border-current/30 !bg-surface !px-3.5 text-destructive hover:!bg-surface-hover"
+							>
+								<RefreshCw className="size-3.5" aria-hidden="true" />
+								Thử lại
+							</Button>
+						</div>
+					</InlineMessage>
+				) : null}
+
+				<Table className="border-collapse">
 					<TableHeader>
-						<TableRow>
-							<TableHead className="w-40">Tiêu chí</TableHead>
+						<TableRow className="hover:bg-transparent">
+							<TableHead className="!h-auto w-36 sm:w-40 !px-4 !py-3 !pl-0 !align-middle text-xs font-medium uppercase tracking-wider text-muted-foreground">
+								Tiêu chí
+							</TableHead>
 							{comparison.columns.map((col) => (
-								<TableHead key={col.labId} className="min-w-48 align-top">
+								<TableHead key={col.labId} className="!h-auto min-w-[220px] !px-4 !py-3 !align-top !whitespace-normal">
 									<div className="flex items-start justify-between gap-2">
-										<span className="font-semibold text-foreground">{col.labName}</span>
+										<span className="text-base font-semibold leading-snug text-foreground">
+											{col.labName}
+										</span>
 										<Button
 											type="button"
-											size="icon-xs"
+											size="icon-sm"
 											variant="ghost"
 											aria-label={`Bỏ ${col.labName} khỏi so sánh`}
 											onClick={() => onRemoveLab(col.labId)}
+											className="shrink-0 !rounded-full text-muted-foreground hover:text-destructive"
 										>
-											<Trash2 className="size-3.5" />
+											<Trash2 className="size-4" aria-hidden="true" />
 										</Button>
 									</div>
 								</TableHead>
@@ -115,167 +181,227 @@ export function LabCompareDialog({
 						</TableRow>
 					</TableHeader>
 					<TableBody>
-						<TableRow>
-							<TableCell className="font-medium text-muted-foreground">Địa chỉ</TableCell>
+						<TableRow className="hover:bg-transparent">
+							<TableCell className={LABEL_CELL_CLASS}>Địa chỉ</TableCell>
 							{comparison.columns.map((col) => (
-								<TableCell key={col.labId} className="whitespace-normal text-xs text-muted-foreground">
-									<div className="flex items-start gap-1">
-										<MapPin className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
-										<span>
-											{col.address || "Đang tải…"}
-											{col.distanceKm != null ? ` (${col.distanceKm.toLocaleString("vi-VN")} km)` : ""}
-										</span>
-									</div>
+								<TableCell key={col.labId} className={`${DATA_CELL_CLASS} text-muted-foreground`}>
+									{col.isLoading && !col.address ? (
+										<div className="flex flex-col gap-1.5">
+											<Skeleton className="h-4 w-44" />
+											<Skeleton className="h-4 w-32" />
+										</div>
+									) : (
+										<div className="flex items-start gap-1.5">
+											<MapPin className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+											<span className="leading-snug">
+												{col.address || "Đang cập nhật địa chỉ"}
+												{col.distanceKm != null ? (
+													<span className="whitespace-nowrap font-mono text-xs tabular-nums">
+														{" "}
+														({col.distanceKm.toLocaleString("vi-VN", { maximumFractionDigits: 1 })} km)
+													</span>
+												) : null}
+											</span>
+										</div>
+									)}
 								</TableCell>
 							))}
 						</TableRow>
-						<TableRow>
-							<TableCell className="font-medium text-muted-foreground">Gói đối chiếu</TableCell>
-							{comparison.columns.map((col) => (
-								<TableCell key={col.labId} className="whitespace-normal">
+
+						<TableRow className="hover:bg-transparent">
+							<TableCell className={LABEL_CELL_CLASS}>Gói đối chiếu</TableCell>
+							{comparison.columns.map((col, index) => (
+								<TableCell key={col.labId} className={DATA_CELL_CLASS}>
 									{col.isLoading ? (
-										<Skeleton className="h-5 w-32" />
+										<div className="flex flex-col gap-1.5">
+											<Skeleton className="h-5 w-40" />
+											<Skeleton className="h-4 w-32" />
+										</div>
 									) : col.errorMessage ? (
-										<span className="text-xs text-destructive">{col.errorMessage}</span>
+										<div className="flex flex-col items-start gap-2">
+											<span className="text-xs text-destructive">{col.errorMessage}</span>
+											<Button
+												type="button"
+												variant="outline"
+												size="xs"
+												className="!rounded-full"
+												onClick={() => void labQueries[index]?.refetch()}
+											>
+												<RefreshCw className="size-3" aria-hidden="true" />
+												Thử lại
+											</Button>
+										</div>
 									) : col.featuredPackage ? (
 										<div className="flex flex-col gap-1">
-											<span className="font-medium text-foreground">{col.featuredPackage.packageName}</span>
-											<span className="text-xs text-muted-foreground">
+											<span className="font-medium leading-snug text-foreground">
+												{col.featuredPackage.packageName}
+											</span>
+											<span className="font-mono text-xs text-muted-foreground tabular-nums">
 												{col.featuredPackage.serviceType.displayName} ·{" "}
 												{col.featuredPackage.filmProcess.displayName} ·{" "}
 												{col.featuredPackage.filmFormat.displayName}
+												{col.matchingPackagesCount > 1
+													? ` (${col.matchingPackagesCount} gói phù hợp)`
+													: ""}
 											</span>
-											{col.matchingPackagesCount > 1 ? (
-												<span className="text-xs text-muted-foreground">
-													({col.matchingPackagesCount} gói phù hợp)
-												</span>
-											) : null}
 										</div>
 									) : (
-										<span className="text-xs text-muted-foreground">Không có gói khớp bộ lọc</span>
+										<span className="text-muted-foreground">Không có gói khớp bộ lọc</span>
 									)}
 								</TableCell>
 							))}
 						</TableRow>
-						<TableRow>
-							<TableCell className="font-medium text-muted-foreground">Giá cơ bản</TableCell>
+
+						<TableRow className="hover:bg-transparent">
+							<TableCell className={LABEL_CELL_CLASS}>Giá cơ bản</TableCell>
 							{comparison.columns.map((col) => (
-								<TableCell key={col.labId} className="whitespace-normal">
+								<TableCell key={col.labId} className={DATA_CELL_CLASS}>
 									{col.isLoading ? (
 										<Skeleton className="h-5 w-24" />
 									) : col.featuredPackage ? (
-										<div className="flex flex-wrap items-center gap-1.5">
-											<strong className="text-sm font-semibold">
+										<div className="flex flex-wrap items-center gap-2">
+											<strong className="whitespace-nowrap font-mono text-sm font-semibold text-primary tabular-nums">
 												{formatMoney(col.featuredPackage.priceVnd)}
 											</strong>
 											{col.isCheapest ? (
-												<span className="inline-flex items-center gap-1 rounded-full bg-success-soft px-2 py-0.5 text-xs font-medium text-success">
-													<CheckCircle2 className="size-3" /> Tốt nhất
+												<span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-success-soft px-2.5 py-0.5 text-xs font-medium text-success">
+													<CheckCircle2 className="size-3" aria-hidden="true" />
+													Tốt nhất
 												</span>
 											) : null}
 										</div>
 									) : (
-										"—"
+										<span className="text-muted-foreground">—</span>
 									)}
 								</TableCell>
 							))}
 						</TableRow>
-						<TableRow>
-							<TableCell className="font-medium text-muted-foreground">Thời gian trả</TableCell>
+
+						<TableRow className="hover:bg-transparent">
+							<TableCell className={LABEL_CELL_CLASS}>Thời gian trả</TableCell>
 							{comparison.columns.map((col) => (
-								<TableCell key={col.labId} className="whitespace-normal">
+								<TableCell key={col.labId} className={DATA_CELL_CLASS}>
 									{col.isLoading ? (
 										<Skeleton className="h-5 w-20" />
 									) : col.featuredPackage ? (
-										<div className="flex flex-wrap items-center gap-1.5">
-											<span className="inline-flex items-center gap-1">
-												<Clock3 className="size-3.5 text-muted-foreground" aria-hidden="true" />
+										<div className="flex flex-wrap items-center gap-2">
+											<span className="inline-flex items-center gap-1.5 whitespace-nowrap tabular-nums">
+												<Clock3 className="size-4 text-muted-foreground" aria-hidden="true" />
 												{col.featuredPackage.turnaroundDays} ngày
 											</span>
 											{col.isFastest ? (
-												<span className="inline-flex items-center rounded-full bg-info-soft px-2 py-0.5 text-xs font-medium text-info">
+												<span className="inline-flex items-center whitespace-nowrap rounded-full bg-info-soft px-2.5 py-0.5 text-xs font-medium text-info">
 													Nhanh nhất
 												</span>
 											) : null}
 										</div>
 									) : (
-										"—"
+										<span className="text-muted-foreground">—</span>
 									)}
 								</TableCell>
 							))}
 						</TableRow>
-						<TableRow>
-							<TableCell className="font-medium text-muted-foreground">Tùy chọn scan</TableCell>
+
+						<TableRow className="hover:bg-transparent">
+							<TableCell className={LABEL_CELL_CLASS}>Tùy chọn scan</TableCell>
 							{comparison.columns.map((col) => (
-								<TableCell key={col.labId} className="whitespace-normal text-xs">
+								<TableCell key={col.labId} className={DATA_CELL_CLASS}>
 									{col.isLoading ? (
-										<Skeleton className="h-5 w-36" />
+										<div className="flex flex-col gap-1.5">
+											<Skeleton className="h-4 w-36" />
+											<Skeleton className="h-4 w-40" />
+										</div>
 									) : col.featuredPackage ? (
-										<div className="flex flex-col gap-0.5">
-											<span>{formatScanOptionsSummary(col.featuredPackage)}</span>
+										<div className="flex flex-col gap-1 tabular-nums">
+											<span className="leading-snug text-foreground">
+												{formatScanOptionsSummary(col.featuredPackage)}
+											</span>
 											{col.scanTotalRange ? (
-												<span className="text-muted-foreground">
-													Tổng tráng + scan: {formatMoney(col.scanTotalRange.minTotalVnd)} –{" "}
-													{formatMoney(col.scanTotalRange.maxTotalVnd)}
+												<span className="text-xs text-muted-foreground">
+													Tổng tráng + scan:{" "}
+													<span className="whitespace-nowrap font-mono font-medium text-foreground">
+														{formatScanTotalRangeLabel(col.scanTotalRange)}
+													</span>
 												</span>
 											) : null}
 										</div>
 									) : (
-										"—"
+										<span className="text-muted-foreground">—</span>
 									)}
 								</TableCell>
 							))}
 						</TableRow>
-						<TableRow>
-							<TableCell className="font-medium text-muted-foreground">Push / Pull</TableCell>
+
+						<TableRow className="hover:bg-transparent">
+							<TableCell className={LABEL_CELL_CLASS}>Push / Pull</TableCell>
 							{comparison.columns.map((col) => (
-								<TableCell key={col.labId} className="whitespace-normal text-xs">
+								<TableCell key={col.labId} className={`${DATA_CELL_CLASS} text-muted-foreground tabular-nums`}>
 									{col.isLoading ? (
 										<Skeleton className="h-5 w-24" />
 									) : col.featuredPackage ? (
-										formatPushPullLabel(col.featuredPackage)
+										<span className="whitespace-nowrap">{formatPushPullLabel(col.featuredPackage)}</span>
 									) : (
 										"—"
 									)}
 								</TableCell>
 							))}
 						</TableRow>
-						<TableRow>
-							<TableCell className="font-medium text-muted-foreground">Giờ mở cửa</TableCell>
+
+						<TableRow className="hover:bg-transparent">
+							<TableCell className={LABEL_CELL_CLASS}>Giờ mở cửa</TableCell>
 							{comparison.columns.map((col) => (
-								<TableCell key={col.labId} className="whitespace-normal text-xs">
+								<TableCell key={col.labId} className={DATA_CELL_CLASS}>
 									{col.isLoading ? (
-										<Skeleton className="h-5 w-28" />
+										<div className="flex flex-col gap-1.5">
+											<Skeleton className="h-4 w-32" />
+											<Skeleton className="h-4 w-24" />
+										</div>
 									) : col.detail ? (
-										<div className="flex flex-col gap-0.5">
-											<span>{col.openingSummary}</span>
+										<div className="flex flex-col gap-0.5 tabular-nums">
+											<span className={col.openWeekend === null ? "text-muted-foreground" : "text-foreground"}>
+												{col.openingSummary}
+											</span>
 											{col.openWeekend !== null ? (
-												<span className="text-muted-foreground">
+												<span className="text-xs text-muted-foreground">
 													{col.openWeekend ? "Mở cuối tuần" : "Nghỉ cuối tuần"}
 												</span>
 											) : null}
 										</div>
 									) : (
-										"—"
+										<span className="text-muted-foreground">—</span>
 									)}
 								</TableCell>
 							))}
 						</TableRow>
-						<TableRow>
-							<TableCell className="font-medium text-muted-foreground">Hành động</TableCell>
+
+						<TableRow className="hover:bg-transparent">
+							<TableCell className={LABEL_CELL_CLASS}>Hành động</TableCell>
 							{comparison.columns.map((col) => (
-								<TableCell key={col.labId}>
-									<Button
-										type="button"
-										size="sm"
-										disabled={!col.detail}
-										onClick={() => {
-											if (!col.detail) return;
-											onBookLab(col.detail, col.featuredPackage);
-										}}
-									>
-										Đặt dịch vụ
-									</Button>
+								<TableCell key={col.labId} className={DATA_CELL_CLASS}>
+									<div className="flex flex-wrap items-center gap-2">
+										<Button
+											type="button"
+											size="sm"
+											disabled={!col.detail}
+											className="!box-border !h-9 !rounded-full !px-4 font-medium"
+											onClick={() => {
+												if (!col.detail) return;
+												onBookLab(col.detail, col.featuredPackage);
+											}}
+										>
+											Đặt dịch vụ
+										</Button>
+										<Button
+											type="button"
+											size="sm"
+											variant="outline"
+											className="!box-border !h-9 !rounded-full !px-3.5"
+											onClick={() => onOpenLab(col.labId)}
+										>
+											Xem lab
+											<ArrowRight className="size-3.5" aria-hidden="true" />
+										</Button>
+									</div>
 								</TableCell>
 							))}
 						</TableRow>

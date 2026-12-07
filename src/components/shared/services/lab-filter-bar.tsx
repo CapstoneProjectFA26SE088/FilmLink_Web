@@ -120,7 +120,7 @@ export function LabFilterBar({
 								onChange={(event) => onSearchChange(event.target.value)}
 								placeholder={searchPlaceholder}
 								aria-label="Tìm kiếm Film Lab"
-								className="!box-border h-11 rounded-xl border-border bg-surface-hover pl-10 text-sm hover:border-primary dark:bg-surface-muted"
+								className="!box-border h-11 rounded-full border-border bg-surface-muted pl-10 pr-4 text-sm hover:border-primary"
 							/>
 						</div>
 						{searchValue ? (
