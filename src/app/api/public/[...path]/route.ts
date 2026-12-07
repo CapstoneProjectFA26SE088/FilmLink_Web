@@ -19,14 +19,22 @@ function allowedGetPath(path: string[]) {
     joined === "film-formats" ||
     joined === "service-types" ||
     joined === "film-stocks" ||
+    joined === "print-sizes" ||
     joined === "film-labs" ||
-    /^film-labs\/\d+$/.test(joined)
+    /^film-labs\/\d+$/.test(joined) ||
+    joined === "consignment-listings" ||
+    /^consignment-listings\/\d+$/.test(joined) ||
+    /^film-labs\/\d+\/consignment-slots$/.test(joined) ||
+    joined === "payments/vnpay/return"
   )
 }
 
 function backendPath(path: string[]) {
   const joined = path.join("/")
-  return joined === "film-labs" || joined.startsWith("film-labs/")
+  return joined === "film-labs" ||
+    joined.startsWith("film-labs/") ||
+    joined === "consignment-listings" ||
+    joined.startsWith("consignment-listings/")
     ? `public/${joined}`
     : joined
 }

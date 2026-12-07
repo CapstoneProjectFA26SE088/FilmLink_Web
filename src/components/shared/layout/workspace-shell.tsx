@@ -5,8 +5,9 @@ import { ArrowRight, Menu, X } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { type ReactNode, useEffect, useState } from "react";
+import { OfflineBanner } from "../feedback/offline-banner";
 import { navigation, type Account, type Section } from "../model";
-import { WorkspaceNotifications, type WorkspaceNotification } from "./workspace-notifications";
+import { WorkspaceNotifications } from "./workspace-notifications";
 import { WorkspaceSidebar } from "./workspace-sidebar";
 
 type NavigationItem = { id: string; label: string; icon: LucideIcon };
@@ -21,8 +22,6 @@ export function WorkspaceShell<T extends string = Section>({
 	accountInitials,
 	navigationItems,
 	communityNote = true,
-	notifications = [],
-	notificationsPrototype = false,
 	onLogout,
 	onNavigate,
 	children,
@@ -36,8 +35,6 @@ export function WorkspaceShell<T extends string = Section>({
 	accountInitials?: string;
 	navigationItems?: readonly NavigationItem[];
 	communityNote?: boolean;
-	notifications?: readonly WorkspaceNotification[];
-	notificationsPrototype?: boolean;
 	onLogout?: () => void;
 	onNavigate: (section: T) => void;
 	children: ReactNode;
@@ -123,7 +120,7 @@ export function WorkspaceShell<T extends string = Section>({
 					<div className="topbar-actions">
 						{account ? (
 							<>
-								<WorkspaceNotifications items={notifications} prototype={notificationsPrototype} />
+								<WorkspaceNotifications enabled={mode !== "guest"} accountRole={account.role} />
 								<span className="topbar-signin">Xin chào, {account.fullName || account.email}</span>
 							</>
 						) : mode === "guest" ? (
@@ -138,6 +135,7 @@ export function WorkspaceShell<T extends string = Section>({
 						) : null}
 					</div>
 				</header>
+				<OfflineBanner />
 				<div id="workspace-content" tabIndex={-1} className="page-content">{children}</div>
 			</main>
 		</div>

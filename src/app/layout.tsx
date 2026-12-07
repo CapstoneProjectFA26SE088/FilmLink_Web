@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Script from "next/script";
 import "./fonts/geist.css";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { AppQueryProvider } from "@/lib/query-provider";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -18,8 +19,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <body className="min-h-full flex flex-col">
         <Script src="/theme-init.js" strategy="beforeInteractive" />
-        <ThemeToggle />
-        {children}
+        <AppQueryProvider>
+          <ThemeToggle />
+          {children}
+        </AppQueryProvider>
       </body>
     </html>
   );

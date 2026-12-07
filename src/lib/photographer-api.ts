@@ -1,3 +1,32 @@
+import { z } from "zod";
+import {
+	ArchiveRollSchema,
+	ArchiveSummaryPageSchema,
+	CancellationQuoteSchema,
+	CatalogItemSchema,
+	ChatAnswerSchema,
+	ChatMessagePageSchema,
+	CreateOrderResponseSchema,
+	FilmLabSchema,
+	FilmLabSummaryPageSchema,
+	FilmStockSchema,
+	FilmSimulationResponseSchema,
+	OrderDetailSchema,
+	OrderPaymentRecordSchema,
+	OrderQuoteSchema,
+	OrderSummaryPageSchema,
+	PaymentLinkSchema,
+	PaymentReturnSchema,
+	ScanPrintProfileRangesResponseSchema,
+	ScanPrintProfileResponseSchema,
+	ServiceOrderPaymentSchema,
+	SimulationFilmStockSchema,
+	SimulationFormatPresetSchema,
+	VnpaySandboxUrlSchema,
+} from "@/lib/api-schemas";
+import { buildQuery } from "@/lib/format";
+import type { ProfileSource, ScanPrintProfile } from "@/lib/scan-print-profile";
+
 export type PageResponse<T> = {
 	content: T[];
 	page: number;
@@ -7,99 +36,228 @@ export type PageResponse<T> = {
 	hasNext: boolean;
 };
 
-export type CatalogItem = { id: number; code: string; displayName: string; description?: string | null; status: string };
-export type FilmStock = { id: number; stockName: string; manufacturer: string; iso: number | null; defaultFilmProcessId: number | null; defaultFilmProcessName: string | null; status: string };
+export type CatalogItem = z.infer<typeof CatalogItemSchema>;
+export type FilmStock = z.infer<typeof FilmStockSchema>;
 export type CatalogRef = Pick<CatalogItem, "id" | "code" | "displayName">;
 export type ScanOption = { id: number; resolutionLabel: string; priceVnd: number };
 export type ServicePackage = {
-	id: number; packageName: string; serviceType: CatalogRef; filmProcess: CatalogRef; filmFormat: CatalogRef;
-	priceVnd: number; turnaroundDays: number; pushPullAvailable: boolean;
-	pushPullSurchargePerStopVnd: number; scanOptions: ScanOption[];
-};
-export type FilmLabSummary = { id: number; labName: string; addressLine: string; district: string; province: string; coverImageUrl: string | null; minPriceVnd: number; distanceKm: number | null };
-export type FilmLab = { id: number; labName: string; description: string | null; addressLine: string; district: string; province: string; latitude: number | null; longitude: number | null; openingHours: { dayOfWeek: number; closed: boolean; opensAt: string | null; closesAt: string | null }[]; images: { id: number; displayOrder: number; url: string }[]; packages: ServicePackage[] };
-
-export type OrderPayment = {
 	id: number;
-	transactionCode: string;
-	serviceOrderId: number;
-	amountVnd: number;
-	purpose: string;
-	method: string;
-	status: string;
-	createdAt: string;
+	packageName: string;
+	serviceType: CatalogRef;
+	filmProcess: CatalogRef;
+	filmFormat: CatalogRef;
+	priceVnd: number;
+	turnaroundDays: number;
+	pushPullAvailable: boolean;
+	pushPullSurchargePerStopVnd: number;
+	scanOptions: ScanOption[];
 };
+export type FilmLabSummary = z.infer<typeof FilmLabSummarySchema>;
+export type FilmLab = z.infer<typeof FilmLabSchema>;
 
-export type OrderStatus = "AWAITING_PAYMENT" | "AWAITING_LAB_CONFIRMATION" | "AWAITING_FILM" | "AWAITING_MACHINE_ASSIGNMENT" | "IN_PROCESSING" | "AWAITING_TOP_UP" | "READY_FOR_HANDOVER" | "DELIVERED" | "CLOSED" | "CANCELLED" | "SUSPENDED";
-export type OrderSummary = { id: number; orderCode: string; status: OrderStatus; filmLabId: number; labName: string; rollCount: number; estimatedTotalVnd: number | null; finalTotalVnd: number | null; expectedReturnAt: string | null; promisedReturnAt: string | null; createdAt: string };
-export type FilmRoll = { id: number; rollSequence: number; filmStockId: number | null; filmStockNameText: string | null; filmFormatId: number; filmProcessId: number; servicePackageId: number; servicePackageScanOptionId: number | null; exposureCount: number; shootingIso: number | null; pushPullStops: number; unitPriceVnd: number; scanOptionPriceVnd: number; pushPullSurchargeVnd: number; expressSurchargeVnd: number; status: string; archiveRollId: number | null };
-export type OrderDetail = { id: number; orderCode: string; status: OrderStatus; lab: { id: number; labName: string; addressLine: string; district: string; province: string } | null; serviceTier: string; filmHandoverMethod: string; paymentMethod: string; specialRequest: string | null; customerAddressLine: string | null; customerDistrict: string | null; customerProvince: string | null; customerPhone: string | null; pickupWindowStartAt: string | null; pickupWindowEndAt: string | null; estimatedTotalVnd: number | null; finalTotalVnd: number | null; priceLockedAt: string | null; expectedReturnAt: string | null; promisedReturnAt: string | null; acceptedAt: string | null; deliveredAt: string | null; closedAt: string | null; cancelledAt: string | null; cancellationReason: string | null; cancellationFeeVnd: number | null; keepNegativesAtLab: boolean; rolls: FilmRoll[]; stages: { stage: string; recordedAt: string; note: string | null }[]; handovers: { id: number; handoverPoint: string; rollCount: number; note: string | null; occurredAt: string; photos: { id: number; url: string }[] }[]; payment: unknown | null; createdAt: string };
+export type OrderPayment = z.infer<typeof OrderPaymentRecordSchema>;
+export type PaymentLink = z.infer<typeof PaymentLinkSchema>;
+export type PaymentReturn = z.infer<typeof PaymentReturnSchema>;
+export type ServiceOrderPayment = z.infer<typeof ServiceOrderPaymentSchema>;
+export type OrderStatus = z.infer<typeof OrderSummarySchema>["status"];
+export type OrderSummary = z.infer<typeof OrderSummarySchema>;
+export type FilmRoll = z.infer<typeof OrderDetailSchema>["rolls"][number];
+export type OrderDetail = z.infer<typeof OrderDetailSchema>;
 
-export type RollDraft = { filmStockId: number | null; filmStockNameText: string | null; filmFormatId: number; exposureCount: number; shootingIso: number | null; servicePackageId: number; servicePackageScanOptionId: number | null; pushPullStops: number };
+export type RollDraft = {
+	filmStockId: number | null;
+	filmStockNameText: string | null;
+	filmFormatId: number;
+	exposureCount: number;
+	shootingIso: number | null;
+	servicePackageId: number;
+	servicePackageScanOptionId: number | null;
+	pushPullStops: number;
+};
+export type ScanPrintProfileSuggestion = z.infer<typeof ScanPrintProfileResponseSchema>;
+export type ScanPrintProfileRanges = z.infer<typeof ScanPrintProfileRangesResponseSchema>;
+export type PrintLineDraftInput = {
+	printSizeId: number;
+	quantity: number;
+	rollSequence: number | null;
+};
+export type ConfirmedProfileInput = {
+	profile: ScanPrintProfile;
+	source: ProfileSource;
+};
 export type OrderPaymentMethod = "PAY_AT_LAB" | "ONLINE";
-export type OrderPayload = { idempotencyKey: string | null; filmLabId: number; serviceTier: "STANDARD"; filmHandoverMethod: "SELF_DROP_OFF" | "PICKUP"; paymentMethod: OrderPaymentMethod; specialRequest: string | null; customerAddressLine: string | null; customerDistrict: string | null; customerProvince: string | null; customerPhone: string | null; pickupWindowStartAt: string | null; pickupWindowEndAt: string | null; rolls: RollDraft[] };
-export type OrderQuote = { rolls: { rollSequence: number; servicePackageId: number; packageName: string; servicePackageScanOptionId: number | null; scanResolutionLabel: string | null; pushPullStops: number; unitPriceVnd: number; scanOptionPriceVnd: number; pushPullSurchargeVnd: number; rollPriceVnd: number }[]; subtotalVnd: number; expressSurchargeVnd: number; deliveryFeeVnd: number; estimatedTotalVnd: number; expectedReturnAt: string };
+export type OrderPayload = {
+	idempotencyKey: string | null;
+	filmLabId: number;
+	serviceTier: "STANDARD";
+	filmHandoverMethod: "SELF_DROP_OFF" | "PICKUP";
+	paymentMethod: OrderPaymentMethod;
+	specialRequest: string | null;
+	customerAddressLine: string | null;
+	customerDistrict: string | null;
+	customerProvince: string | null;
+	customerPhone: string | null;
+	pickupWindowStartAt: string | null;
+	pickupWindowEndAt: string | null;
+	rolls: RollDraft[];
+	printLines?: PrintLineDraftInput[] | null;
+	profile?: ConfirmedProfileInput | null;
+};
+export type OrderQuote = z.infer<typeof OrderQuoteSchema>;
+export type CancellationQuote = z.infer<typeof CancellationQuoteSchema>;
 
-export type ArchiveSummary = { archiveRollId: number; filmRollId: number; rollSequence: number; serviceOrderId: number; orderCode: string; filmLabId: number; labName: string; filmStockId: number | null; filmStockName: string | null; filmFormatId: number; filmFormatName: string | null; deliveredAt: string; previewCount: number; coverPreviewUrl: string | null };
-export type ArchiveRoll = ArchiveSummary & { exposureCount: number; fullResolutionLink: string | null; linkVerifiedAt: string | null; camera: string | null; lens: string | null; shotOn: string | null; location: string | null; note: string | null; frameCountDiscrepancyNote: string | null; previews: { id: number; frameNumber: number; widthPx: number; heightPx: number; sizeBytes: number; checksumSha256: string; url: string; createdAt: string }[] };
+export type ArchiveSummary = z.infer<typeof ArchiveSummarySchema>;
+export type ArchiveRoll = z.infer<typeof ArchiveRollSchema>;
+export type SimulationFormatPreset = z.infer<typeof SimulationFormatPresetSchema>;
+export type SimulationFilmStock = z.infer<typeof SimulationFilmStockSchema>;
+export type FilmSimulation = z.infer<typeof FilmSimulationResponseSchema>;
 export type Citation = { articleId: number; title: string };
-export type ChatMessage = { id: number; sender: "USER" | "ASSISTANT"; content: string; citations: Citation[]; createdAt: string };
-export type ChatAnswer = { sessionId: number; answer: string; citations: Citation[]; fallback: boolean };
+export type ChatMessage = z.infer<typeof ChatMessageSchema>;
+export type ChatAnswer = z.infer<typeof ChatAnswerSchema>;
+
+import type {
+	ArchiveSummarySchema,
+	ChatMessageSchema,
+	FilmLabSummarySchema,
+	OrderSummarySchema,
+} from "@/lib/api-schemas";
 
 export class PhotographerApiError extends Error {
-	constructor(public status: number, message: string, public code?: string) { super(message); }
+	constructor(public status: number, message: string, public code?: string) {
+		super(message);
+	}
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
+export async function fetchBackendWithRetry(path: string, init?: RequestInit): Promise<Response> {
 	const response = await fetch(`/api/backend/${path}`, { cache: "no-store", ...init });
+	if (response.status !== 401) return response;
+	await new Promise((resolve) => setTimeout(resolve, 150));
+	return fetch(`/api/backend/${path}`, { cache: "no-store", ...init });
+}
+
+export function parseApiPayload<T>(schema: z.ZodType<T>, raw: unknown, path: string): T {
+	const parsed = schema.safeParse(raw);
+	if (!parsed.success) {
+		throw new PhotographerApiError(
+			502,
+			`Dữ liệu máy chủ trả về không đúng định dạng (${path}).`,
+			"INVALID_API_RESPONSE",
+		);
+	}
+	return parsed.data;
+}
+
+export async function requestBackend<T>(
+	path: string,
+	schema: z.ZodType<T>,
+	init?: RequestInit,
+	fallbackError = "Không thể xử lý yêu cầu.",
+): Promise<T> {
+	const response = await fetchBackendWithRetry(path, init);
 	if (!response.ok) {
-		const body = await response.json().catch(() => ({})) as { message?: string; errorCode?: string };
-		throw new PhotographerApiError(response.status, body.message || "Không thể xử lý yêu cầu.", body.errorCode);
+		const body = (await response.json().catch(() => ({}))) as { message?: string; errorCode?: string };
+		throw new PhotographerApiError(response.status, body.message || fallbackError, body.errorCode);
 	}
 	if (response.status === 204) return undefined as T;
-	return response.json() as Promise<T>;
+	const raw: unknown = await response.json();
+	return parseApiPayload(schema, raw, path);
 }
 
-const json = (body: unknown): RequestInit => ({ method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
-const query = (params: Record<string, string | number | null | undefined>) => {
-	const search = new URLSearchParams();
-	Object.entries(params).forEach(([key, value]) => { if (value !== null && value !== undefined && value !== "") search.set(key, String(value)); });
-	return search.size ? `?${search}` : "";
-};
+const request = requestBackend;
+
+const json = (body: unknown): RequestInit => ({
+	method: "POST",
+	headers: { "content-type": "application/json" },
+	body: JSON.stringify(body),
+});
+
+const query = buildQuery;
 
 export type ScheduleChangeChoice = "WAIT" | "CANCEL" | "TRANSFER";
 
 /** Answer endpoint may reply 2xx with an empty body, so it is parsed leniently. */
-async function answerScheduleChange(orderId: number, changeId: number, payload: { choice: ScheduleChangeChoice; note?: string }) {
-	const response = await fetch(`/api/backend/orders/${orderId}/schedule-changes/${changeId}/answer`, { cache: "no-store", ...json(payload) });
+async function answerScheduleChange(
+	orderId: number,
+	changeId: number,
+	payload: { choice: ScheduleChangeChoice; note?: string },
+) {
+	const response = await fetchBackendWithRetry(`orders/${orderId}/schedule-changes/${changeId}/answer`, json(payload));
 	if (!response.ok) {
-		const body = await response.json().catch(() => ({})) as { message?: string; errorCode?: string };
+		const body = (await response.json().catch(() => ({}))) as { message?: string; errorCode?: string };
 		throw new PhotographerApiError(response.status, body.message || "Không thể xử lý yêu cầu.", body.errorCode);
 	}
 }
 
+const CatalogListSchema = z.array(CatalogItemSchema);
+const FilmStockListSchema = z.array(FilmStockSchema);
+const OrderPaymentListSchema = z.array(OrderPaymentRecordSchema);
+const SimulationFilmStockListSchema = z.array(SimulationFilmStockSchema);
+
 export const photographerApi = {
 	answerScheduleChange,
-	catalogs: () => Promise.all([
-		request<CatalogItem[]>("film-formats"), request<CatalogItem[]>("film-processes"), request<CatalogItem[]>("service-types"),
-	]).then(([formats, processes, serviceTypes]) => ({ formats, processes, serviceTypes })),
-	labs: (params: Record<string, string | number | null | undefined>) => request<PageResponse<FilmLabSummary>>(`public/film-labs${query(params)}`),
-	lab: (id: number) => request<FilmLab>(`public/film-labs/${id}`),
-	filmStocks: (q: string) => request<FilmStock[]>(`film-stocks${query({ q })}`),
-	quote: (payload: OrderPayload) => request<OrderQuote>("orders/quote", json(payload)),
-	createOrder: (payload: OrderPayload) => request<{ id: number; orderCode: string }>("orders", json(payload)),
-	orders: (params: Record<string, string | number | null | undefined>) => request<PageResponse<OrderSummary>>(`orders${query(params)}`),
-	orderPayments: (id: number, signal?: AbortSignal) => request<OrderPayment[]>(`payments/by-order/${id}`, { signal }),
-	order: (id: number) => request<OrderDetail>(`orders/${id}`),
+	catalogs: () =>
+		Promise.all([
+			request("film-formats", CatalogListSchema),
+			request("film-processes", CatalogListSchema),
+			request("service-types", CatalogListSchema),
+		]).then(([formats, processes, serviceTypes]) => ({ formats, processes, serviceTypes })),
+	scanPrintProfileRanges: () =>
+		request("ai/scan-print-profiles/ranges", ScanPrintProfileRangesResponseSchema),
+	suggestScanPrintProfile: (filmLabId: number, description: string) =>
+		request("ai/scan-print-profiles", ScanPrintProfileResponseSchema, json({ filmLabId, description })),
+	simulationFilmStocks: () => request("ai/simulations/film-stocks", SimulationFilmStockListSchema),
+	createSimulation: (payload: {
+		filmStockId: number;
+		formatPreset: SimulationFormatPreset;
+		pushPullStops: number;
+		file: File;
+	}) => {
+		const formData = new FormData();
+		formData.append("filmStockId", String(payload.filmStockId));
+		formData.append("formatPreset", payload.formatPreset);
+		formData.append("pushPullStops", String(payload.pushPullStops));
+		formData.append("file", payload.file, payload.file.name);
+		return request("ai/simulations", FilmSimulationResponseSchema, {
+			method: "POST",
+			body: formData,
+		});
+	},
+	simulation: (id: number) => request(`ai/simulations/${id}`, FilmSimulationResponseSchema),
+	labs: (params: Record<string, string | number | null | undefined>) =>
+		request(`public/film-labs${query(params)}`, FilmLabSummaryPageSchema),
+	lab: (id: number) => request(`public/film-labs/${id}`, FilmLabSchema),
+	filmStocks: (q: string) => request(`film-stocks${query({ q })}`, FilmStockListSchema),
+	quote: (payload: OrderPayload) => request("orders/quote", OrderQuoteSchema, json(payload)),
+	createOrder: (payload: OrderPayload) => request("orders", CreateOrderResponseSchema, json(payload)),
+	orders: (params: Record<string, string | number | null | undefined>) =>
+		request(`orders${query(params)}`, OrderSummaryPageSchema),
+	orderPayments: (id: number, signal?: AbortSignal) =>
+		request(`payments/by-order/${id}`, OrderPaymentListSchema, { signal }),
+	order: (id: number) => request(`orders/${id}`, OrderDetailSchema),
 	/** SPIKE on backend: standalone VNPay sandbox link, not tied to any order (no DB record). */
 	vnpaySandboxUrl: (amountVnd: number) =>
-		request<{ paymentUrl: string }>("payments/vnpay/sandbox-url", json({ amountVnd, locale: "vn" })),
-	cancelOrder: (id: number, reason: string) => request<OrderDetail>(`orders/${id}/cancel`, json({ reason })),
-	confirmReceipt: (id: number) => request<OrderDetail>(`orders/${id}/confirm-receipt`, json({})),
-	archive: (page = 0) => request<PageResponse<ArchiveSummary>>(`me/archive${query({ page, size: 20 })}`),
-	archiveRoll: (id: number) => request<ArchiveRoll>(`me/archive/rolls/${id}`),
-	ask: (question: string, sessionId?: number) => request<ChatAnswer>("chatbot/questions", json({ question, sessionId })),
-	messages: (sessionId: number, page = 0) => request<PageResponse<ChatMessage>>(`chatbot/sessions/${sessionId}/messages${query({ page, size: 100 })}`),
+		request("payments/vnpay/sandbox-url", VnpaySandboxUrlSchema, json({ amountVnd, locale: "vn" })),
+	createOrderPaymentUrl: (id: number, returnUrl?: string) =>
+		request(`payments/by-order/${id}/payment-url`, PaymentLinkSchema, json(returnUrl ? { returnUrl } : {})),
+	verifyVnpayReturn: async (search: string): Promise<PaymentReturn> => {
+		const normalized = search.startsWith("?") ? search : search ? `?${search}` : "";
+		const response = await fetch(`/api/public/payments/vnpay/return${normalized}`, { cache: "no-store" });
+		if (!response.ok) {
+			const body = (await response.json().catch(() => ({}))) as { message?: string; errorCode?: string };
+			throw new PhotographerApiError(response.status, body.message || "Không thể xác thực giao dịch VNPay.", body.errorCode);
+		}
+		const raw: unknown = await response.json();
+		return parseApiPayload(PaymentReturnSchema, raw, "payments/vnpay/return");
+	},
+	cancelQuote: (id: number) => request(`orders/${id}/cancellation-quote`, CancellationQuoteSchema),
+	cancelOrder: (id: number, reason: string) => request(`orders/${id}/cancel`, OrderDetailSchema, json({ reason })),
+	confirmReceipt: (id: number) => request(`orders/${id}/confirm-receipt`, OrderDetailSchema, json({})),
+	archive: (page = 0) => request(`me/archive${query({ page, size: 20 })}`, ArchiveSummaryPageSchema),
+	archiveRoll: (id: number) => request(`me/archive/rolls/${id}`, ArchiveRollSchema),
+	ask: (question: string, sessionId?: number) =>
+		request("chatbot/questions", ChatAnswerSchema, json({ question, sessionId })),
+	messages: (sessionId: number, page = 0) =>
+		request(`chatbot/sessions/${sessionId}/messages${query({ page, size: 100 })}`, ChatMessagePageSchema),
 };
 
 export function isPhotographerRole(role?: string) {
@@ -119,8 +277,17 @@ export function errorMessage(error: unknown) {
 
 export function isSafeHttpUrl(value: string | null): value is string {
 	if (!value) return false;
-	try { const url = new URL(value); return url.protocol === "http:" || url.protocol === "https:"; } catch { return false; }
+	try {
+		const url = new URL(value);
+		if (url.protocol === "https:") return true;
+		if (process.env.NODE_ENV !== "production" && url.protocol === "http:") {
+			return url.hostname === "localhost" || url.hostname === "127.0.0.1";
+		}
+		return false;
+	} catch {
+		return false;
+	}
 }
 
-export { formatDate, formatDateOnly, formatMoney } from "@/lib/format";
+export { formatDate, formatDateOnly, formatFileSize, formatMoney, shortSha256 } from "@/lib/format";
 export { orderStatusLabel, orderStatusTone } from "@/components/shared/status/labels";

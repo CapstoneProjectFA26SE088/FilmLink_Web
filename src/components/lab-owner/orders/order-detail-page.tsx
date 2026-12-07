@@ -3,12 +3,28 @@ import { useCallback, useEffect, useRef, useState, type ChangeEvent } from "reac
 import { FilePicker } from "@/components/shared/feedback/file-picker";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import {
+	AlertDialog,
+	AlertDialogAction,
+	AlertDialogCancel,
+	AlertDialogContent,
+	AlertDialogDescription,
+	AlertDialogFooter,
+	AlertDialogHeader,
+	AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { InlineMessage, type InlineMessageTone } from "@/components/shared/feedback/inline-message";
 import { StatePanel } from "@/components/shared/feedback/state-panel";
 import { handoverPointLabel, serviceTierLabel, stageLabel } from "@/components/shared/status/labels";
 import { OrderStatusBadge, RollStatusBadge } from "@/components/shared/status/status-badge";
 import { formatDate, formatMoney, labOwnerApi, LabOwnerApiError, safeHttpUrl, type OrderDetail, type ProcessingStage, type ScheduleProposal } from "@/lib/lab-owner-api";
+import { rollTotalPrice } from "@/lib/format";
+import {
+	PROFILE_SOURCE_LABELS,
+	formatPrintProfileSummary,
+	formatScanProfileSummary,
+} from "@/lib/scan-print-profile";
 import { scheduleConfirmationBody } from "./schedule-confirmation";
 import { RejectOrderDialog } from "./reject-order-dialog";
 import { ScheduleProposalPanel } from "./schedule-proposal-panel";
@@ -20,6 +36,8 @@ const stageOrder: ProcessingStage[] = ["RECEIVED", "DEVELOPING", "WASHING", "DRY
 const filmName = (roll: OrderDetail["rolls"][number]) => roll.filmStockNameText || `Dòng phim (mã #${roll.filmStockId ?? "—"})`;
 type Message = { tone: InlineMessageTone; text: string };
 type LoadFailure = { text: string; notFound: boolean };
+type AddedRollDraft = { key: number; sameAsRollId: string; filmStockNameText: string };
+const MAX_ADDED_ROLLS = 5;
 
 export function OrderDetailPage({ orderId }: { orderId: string }) {
 	const router = useRouter();
@@ -34,6 +52,9 @@ export function OrderDetailPage({ orderId }: { orderId: string }) {
 	const [message, setMessage] = useState<Message | null>(null);
 	const [busy, setBusy] = useState(false);
 	const [receipt, setReceipt] = useState<Record<number, boolean>>({});
+	const [addedRolls, setAddedRolls] = useState<AddedRollDraft[]>([]);
+	const nextAddedKey = useRef(1);
+	const [zeroRollConfirmOpen, setZeroRollConfirmOpen] = useState(false);
 	const [receiptNote, setReceiptNote] = useState("");
 	const [receiptPhotos, setReceiptPhotos] = useState<File[]>([]);
 	const [laterDate, setLaterDate] = useState("");
@@ -63,7 +84,10 @@ export function OrderDetailPage({ orderId }: { orderId: string }) {
 			setOrder(next);
 			hasOrder.current = true;
 			setLoadFailure(null);
-			if (next.status === "AWAITING_FILM") setReceipt({});
+			if (next.status === "AWAITING_FILM") {
+				setReceipt({});
+				setAddedRolls([]);
+			}
 			if (next.status === "AWAITING_MACHINE_ASSIGNMENT") await loadProposal();
 			else setProposal(null);
 		} catch (cause) {
@@ -72,7 +96,13 @@ export function OrderDetailPage({ orderId }: { orderId: string }) {
 			else setLoadFailure({ text, notFound: cause instanceof LabOwnerApiError && cause.status === 404 });
 		}
 	}, [orderId, loadProposal]);
-	useEffect(() => { void load(); }, [load]);
+	useEffect(() => {
+		let active = true;
+		Promise.resolve().then(() => {
+			if (active) void load();
+		});
+		return () => { active = false; };
+	}, [load]);
 
 	function retryLoad() {
 		setLoadFailure(null);
@@ -96,12 +126,63 @@ export function OrderDetailPage({ orderId }: { orderId: string }) {
 		}
 		setReceiptPhotos(selected); setMessage(null);
 	}
-	async function confirmReceipt() {
-		if (!order || order.rolls.some((roll) => receipt[roll.id] === undefined) || !order.rolls.some((roll) => receipt[roll.id]) || receiptPhotos.length < 1) { fail("Chọn kết quả rõ ràng cho mỗi cuộn, ít nhất một cuộn đã nhận và 1–10 ảnh bằng chứng."); return; }
+	function addExtraRoll() {
+		if (!order?.rolls.length || addedRolls.length >= MAX_ADDED_ROLLS) return;
+		const fallbackRoll = order.rolls[0];
+		setAddedRolls((current) => [
+			...current,
+			{
+				key: nextAddedKey.current++,
+				sameAsRollId: String(fallbackRoll.id),
+				filmStockNameText: "",
+			},
+		]);
+	}
+
+	async function submitReceipt(confirmedZeroRolls = false) {
+		if (!order || order.rolls.some((roll) => receipt[roll.id] === undefined) || receiptPhotos.length < 1) {
+			fail("Chọn kết quả rõ ràng cho mỗi cuộn và tải lên 1–10 ảnh bằng chứng.");
+			return;
+		}
+		if (addedRolls.some((entry) => !entry.sameAsRollId)) {
+			fail("Vui lòng chọn cuộn mẫu cho mỗi cuộn phát sinh.");
+			return;
+		}
+		const receivedDeclared = order.rolls.filter((roll) => receipt[roll.id]).length;
+		const totalReceived = receivedDeclared + addedRolls.length;
+		if (totalReceived === 0 && !confirmedZeroRolls) {
+			setZeroRollConfirmOpen(true);
+			return;
+		}
+		setZeroRollConfirmOpen(false);
 		const body = new FormData();
-		body.append("data", new Blob([JSON.stringify({ rolls: order.rolls.map((roll) => ({ filmRollId: roll.id, received: receipt[roll.id] })), note: receiptNote || null })], { type: "application/json" }), "data.json");
+		body.append(
+			"data",
+			new Blob(
+				[
+					JSON.stringify({
+						rolls: order.rolls.map((roll) => ({ filmRollId: roll.id, received: receipt[roll.id] })),
+						note: receiptNote || null,
+						...(addedRolls.length
+							? {
+									addedRolls: addedRolls.map((entry) => ({
+										sameAsRollId: Number(entry.sameAsRollId),
+										filmStockNameText: entry.filmStockNameText.trim() || null,
+									})),
+								}
+							: {}),
+					}),
+				],
+				{ type: "application/json" },
+			),
+			"data.json",
+		);
 		receiptPhotos.forEach((file) => body.append("photos", file));
-		await mutate(`lab/orders/${order.id}/receipt`, { method: "POST", body }, "Đã xác nhận nhận phim.");
+		await mutate(
+			`lab/orders/${order.id}/receipt`,
+			{ method: "POST", body },
+			totalReceived === 0 ? "Đã xác nhận không nhận được phim; đơn đã được hủy và hoàn tiền." : "Đã xác nhận nhận phim.",
+		);
 	}
 	async function confirmSchedule() {
 		if (!proposal?.feasible) return;
@@ -140,6 +221,11 @@ export function OrderDetailPage({ orderId }: { orderId: string }) {
 			<Button variant="outline" onClick={() => router.push("/lab-owner/orders")}>Về hàng đợi</Button>
 		</header>
 		{message && !rejectError && <InlineMessage tone={message.tone}>{message.text}</InlineMessage>}
+		{(order.status === "AWAITING_TOP_UP" || (order.outstandingVnd ?? 0) > 0) && (
+			<InlineMessage tone="warning">
+				Đơn có khoản chênh lệch {formatMoney(order.outstandingVnd)} phát sinh sau kiểm đếm; đang chờ khách hàng thanh toán bổ sung trước khi xếp máy / bàn giao.
+			</InlineMessage>
+		)}
 		<section className={styles.stats} aria-label="Tóm tắt đơn"><div className={styles.stat}><span>Tổng tiền</span><strong>{formatMoney(order.finalTotalVnd ?? order.estimatedTotalVnd)}</strong></div><div className={styles.stat}><span>Ngày hẹn trả</span><strong>{formatDate(order.promisedReturnAt ?? order.expectedReturnAt)}</strong></div><div className={styles.stat}><span>Gói dịch vụ</span><strong>{serviceTierLabel(order.serviceTier)}</strong></div><div className={styles.stat}><span>Số cuộn</span><strong>{order.rolls.length}</strong></div></section>
 		<section className={styles.details}><div className={styles.stack}>
 			<article className={styles.panel}><div className={styles.panelHeader}><div><h2>Thao tác hiện tại</h2><p>Chỉ hiển thị thao tác phù hợp với trạng thái đơn.</p></div></div><div className={styles.detailBody}>
@@ -147,7 +233,88 @@ export function OrderDetailPage({ orderId }: { orderId: string }) {
 					<Button disabled={busy} onClick={() => mutate(`lab/orders/${order.id}/accept`, { method: "POST", body: "{}" }, "Đã nhận đơn.")}>Nhận đơn</Button>
 					<Button type="button" variant="outline" disabled={busy} onClick={() => { setMessage(null); setRejectOpen(true); }}>Từ chối nhận đơn</Button>
 				</div>}
-				{order.status === "AWAITING_FILM" && <>{order.rolls.map((roll) => <label className={styles.detailLine} key={roll.id}><span>Cuộn {roll.rollSequence} · {filmName(roll)}</span><select className={styles.select} value={receipt[roll.id] === undefined ? "" : String(receipt[roll.id])} onChange={(event) => setReceipt((current) => ({ ...current, [roll.id]: event.target.value === "true" }))}><option value="" disabled>Chọn kết quả…</option><option value="true">Đã nhận</option><option value="false">Không nhận được</option></select></label>)}<label className={styles.fieldLabel}>Ghi chú<textarea className={styles.field} maxLength={500} value={receiptNote} onChange={(event) => setReceiptNote(event.target.value)} /></label><label className={styles.fieldLabel}>Ảnh bằng chứng (1–10 ảnh JPG/PNG)<FilePicker multiple accept="image/jpeg,image/png" onChange={pickReceiptPhotos} /></label><Button disabled={busy} onClick={confirmReceipt}>Xác nhận nhận phim</Button></>}
+				{order.status === "AWAITING_FILM" && <>
+					{order.rolls.map((roll) => (
+						<label className={styles.detailLine} key={roll.id}>
+							<span>Cuộn {roll.rollSequence} · {filmName(roll)}</span>
+							<select
+								className={styles.select}
+								value={receipt[roll.id] === undefined ? "" : String(receipt[roll.id])}
+								onChange={(event) => setReceipt((current) => ({ ...current, [roll.id]: event.target.value === "true" }))}
+							>
+								<option value="" disabled>Chọn kết quả…</option>
+								<option value="true">Đã nhận</option>
+								<option value="false">Không nhận được</option>
+							</select>
+						</label>
+					))}
+					<div className="mt-2 flex flex-col gap-2 rounded-lg border border-border bg-surface-muted p-3">
+						<div className="flex flex-wrap items-center justify-between gap-2">
+							<div>
+								<strong className="text-sm font-semibold">Cuộn nhận thêm thực tế ({addedRolls.length}/{MAX_ADDED_ROLLS})</strong>
+								<p className="text-xs text-muted-foreground">Dùng khi khách gửi dư so với số cuộn đã khai báo.</p>
+							</div>
+							<Button type="button" size="sm" variant="outline" disabled={busy || addedRolls.length >= MAX_ADDED_ROLLS} onClick={addExtraRoll}>
+								+ Thêm cuộn phát sinh
+							</Button>
+						</div>
+						{addedRolls.map((entry, idx) => (
+							<div className="grid gap-2 rounded-md border border-border bg-background p-2 sm:grid-cols-[1fr_1fr_auto]" key={entry.key}>
+								<label className={styles.fieldLabel}>
+									Mẫu cuộn #{idx + 1}
+									<select
+										className={styles.select}
+										value={entry.sameAsRollId}
+										onChange={(event) => setAddedRolls((cur) => cur.map((item) => item.key === entry.key ? { ...item, sameAsRollId: event.target.value } : item))}
+									>
+										{order.rolls.map((roll) => (
+											<option key={roll.id} value={String(roll.id)}>
+												Cuộn {roll.rollSequence} · {filmName(roll)}
+											</option>
+										))}
+									</select>
+								</label>
+								<label className={styles.fieldLabel}>
+									Tên dòng phim (tùy chọn)
+									<input
+										className={styles.field}
+										maxLength={100}
+										placeholder="Để trống để dùng tên cuộn mẫu"
+										value={entry.filmStockNameText}
+										onChange={(event) => setAddedRolls((cur) => cur.map((item) => item.key === entry.key ? { ...item, filmStockNameText: event.target.value } : item))}
+									/>
+								</label>
+								<Button
+									type="button"
+									size="sm"
+									variant="ghost"
+									onClick={() => setAddedRolls((cur) => cur.filter((item) => item.key !== entry.key))}
+								>
+									Xóa
+								</Button>
+							</div>
+						))}
+					</div>
+					<label className={styles.fieldLabel}>Ghi chú<textarea className={styles.field} maxLength={500} value={receiptNote} onChange={(event) => setReceiptNote(event.target.value)} /></label>
+					<label className={styles.fieldLabel}>Ảnh bằng chứng (1–10 ảnh JPG/PNG)<FilePicker multiple accept="image/jpeg,image/png" onChange={pickReceiptPhotos} /></label>
+					<Button disabled={busy} onClick={() => void submitReceipt(false)}>Xác nhận nhận phim</Button>
+					<AlertDialog open={zeroRollConfirmOpen} onOpenChange={(open) => !busy && setZeroRollConfirmOpen(open)}>
+						<AlertDialogContent>
+							<AlertDialogHeader>
+								<AlertDialogTitle>Không nhận được cuộn phim nào?</AlertDialogTitle>
+								<AlertDialogDescription>
+									Tất cả cuộn đều đánh dấu “Không nhận được” và không có cuộn phát sinh. Đơn {order.orderCode} sẽ tự động chuyển sang Đã hủy và hoàn 100% số tiền khách đã thanh toán.
+								</AlertDialogDescription>
+							</AlertDialogHeader>
+							<AlertDialogFooter>
+								<AlertDialogCancel disabled={busy}>Kiểm tra lại</AlertDialogCancel>
+								<AlertDialogAction variant="destructive" disabled={busy} onClick={() => void submitReceipt(true)}>
+									Xác nhận hủy đơn &amp; hoàn 100%
+								</AlertDialogAction>
+							</AlertDialogFooter>
+						</AlertDialogContent>
+					</AlertDialog>
+				</>}
 				{order.status === "AWAITING_MACHINE_ASSIGNMENT" && !proposal && (
 					loadingProposal
 						? <StatePanel variant="loading" rows={2} label="Đang tính lịch máy…" />
@@ -162,7 +329,8 @@ export function OrderDetailPage({ orderId }: { orderId: string }) {
 				{order.status === "READY_FOR_HANDOVER" && <Button onClick={() => router.push(`/lab-owner/orders/${order.id}/scan`)}>Trả phim hoặc giữ âm bản</Button>}
 				{!["AWAITING_LAB_CONFIRMATION", "AWAITING_FILM", "AWAITING_MACHINE_ASSIGNMENT", "IN_PROCESSING", "READY_FOR_HANDOVER"].includes(order.status) && <InlineMessage tone="info">Đơn này không cần thao tác thêm từ lab ở trạng thái hiện tại.</InlineMessage>}
 			</div></article>
-			<article className={styles.panel}><div className={styles.panelHeader}><h2>Cuộn phim và giá chốt</h2></div><div className={styles.tableWrap}><table className={styles.table}><caption className="sr-only">Danh sách cuộn phim của đơn</caption><thead><tr><th scope="col">Cuộn</th><th scope="col">Dòng phim</th><th scope="col">Quy trình · Khổ phim</th><th scope="col">Trạng thái</th><th scope="col">Giá</th></tr></thead><tbody>{order.rolls.map((roll) => <tr key={roll.id}><td>Cuộn {roll.rollSequence}</td><td>{filmName(roll)}</td><td>{processName(roll.filmProcessId)} · {formatName(roll.filmFormatId)}</td><td><RollStatusBadge value={roll.status} /></td><td>{formatMoney(roll.unitPriceVnd + (roll.scanOptionPriceVnd ?? 0) + (roll.pushPullSurchargeVnd ?? 0) + (roll.expressSurchargeVnd ?? 0))}</td></tr>)}</tbody></table></div></article>
+			<article className={styles.panel}><div className={styles.panelHeader}><h2>Cuộn phim và giá chốt</h2></div><div className={styles.tableWrap}><table className={styles.table}><caption className="sr-only">Danh sách cuộn phim của đơn</caption><thead><tr><th scope="col">Cuộn</th><th scope="col">Dòng phim</th><th scope="col">Quy trình · Khổ phim</th><th scope="col">Trạng thái</th><th scope="col">Giá</th></tr></thead><tbody>{order.rolls.map((roll) => <tr key={roll.id}><td>Cuộn {roll.rollSequence}</td><td>{filmName(roll)}{roll.scanProfile ? <small>{roll.scanProfileSource ? PROFILE_SOURCE_LABELS[roll.scanProfileSource] : "Scan"}: {formatScanProfileSummary(roll.scanProfile)}</small> : null}</td><td>{processName(roll.filmProcessId)} · {formatName(roll.filmFormatId)}</td><td><RollStatusBadge value={roll.status} /></td><td>{formatMoney(rollTotalPrice(roll))}</td></tr>)}</tbody></table></div></article>
+			{order.printLines?.length ? <article className={styles.panel}><div className={styles.panelHeader}><div><h2>Dòng in ảnh</h2><p>Tổng tiền in tính phí: {formatMoney(order.printSubtotalVnd ?? 0)}</p></div></div><div className={styles.tableWrap}><table className={styles.table}><caption className="sr-only">Danh sách dòng in ảnh của đơn</caption><thead><tr><th scope="col">Khổ ảnh</th><th scope="col">Áp dụng</th><th scope="col">Số lượng</th><th scope="col">Đơn giá</th><th scope="col">Thành tiền</th></tr></thead><tbody>{order.printLines.map((line) => <tr key={line.id}><td>{line.code ?? `#${line.printSizeId}`} · {line.displayName ?? "Khổ ảnh in"}{line.widthMm != null && line.heightMm != null ? ` (${line.widthMm}×${line.heightMm} mm)` : ""}{line.printProfile ? <small>{line.printProfileSource ? PROFILE_SOURCE_LABELS[line.printProfileSource] : "In"}: {formatPrintProfileSummary(line.printProfile)}</small> : null}</td><td>{line.rollSequence ? `Cuộn ${line.rollSequence}` : "Cả đơn"}</td><td>{line.quantity}</td><td>{formatMoney(line.unitPriceVnd)}</td><td><span className={line.billable ? "" : "line-through text-muted-foreground"}>{formatMoney(line.amountVnd)}</span>{!line.billable ? <small>Không tính phí</small> : null}</td></tr>)}</tbody></table></div></article> : null}
 			{order.status === "IN_PROCESSING" && <RollDamageForm
 				key={order.rolls.filter((roll) => roll.status === "RECEIVED").map((roll) => roll.id).join(",")}
 				rolls={order.rolls}

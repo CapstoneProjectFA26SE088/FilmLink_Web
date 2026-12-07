@@ -15,11 +15,12 @@ type Props = {
 	onEdit: (machine: Machine) => void;
 	onReport: (machineId: number) => void;
 	onResolve: (machineId: number) => void;
+	onViewHistory: (machine: Machine) => void;
 };
 
 const namesOf = (ids: number[], catalog: CatalogOption[]) => ids.length ? ids.map((id) => catalog.find((item) => item.id === id)?.displayName ?? `Mã #${id}`).join(", ") : "—";
 
-export function MachinesTable({ machines, processes, formats, incidents, busy, onEdit, onReport, onResolve }: Props) {
+export function MachinesTable({ machines, processes, formats, incidents, busy, onEdit, onReport, onResolve, onViewHistory }: Props) {
 	return (
 		<div className={styles.tableWrap}>
 			<table className={styles.table}>
@@ -39,6 +40,7 @@ export function MachinesTable({ machines, processes, formats, incidents, busy, o
 								<td>
 									<div className={styles.tableActions}>
 										<Button size="sm" variant="outline" onClick={() => onEdit(machine)} aria-label={`Sửa máy ${machine.machineCode}`}>Sửa</Button>
+										<Button size="sm" variant="outline" onClick={() => onViewHistory(machine)} aria-label={`Lịch sử sự cố máy ${machine.machineCode}`}>Lịch sử sự cố</Button>
 										<Button size="sm" variant="outline" onClick={() => onReport(machine.id)} aria-label={`Báo sự cố máy ${machine.machineCode}`}>Báo sự cố</Button>
 										{open && !open.resolvedAt && <Button size="sm" disabled={busy} onClick={() => onResolve(machine.id)} aria-label={`Giải quyết sự cố máy ${machine.machineCode}`}>Giải quyết sự cố</Button>}
 									</div>

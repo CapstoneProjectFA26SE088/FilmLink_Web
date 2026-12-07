@@ -1,4 +1,4 @@
-Enum values in the staging OpenAPI (v3/api-docs, captured 28/11/2026). Order, roll, payment, payout and debt status are plain strings, not enums, in the contract.
+Enum values mapped to backend `FA26SE088-backend` (`dev` @ `674465a`). Order, roll, payment, payout and debt status are plain strings, not enums, in the OpenAPI contract.
 
 labApplication.status: PENDING_REVIEW|AWAITING_INFORMATION|APPROVED|REJECTED
 machineType: PROCESSOR|SCANNER
@@ -18,3 +18,9 @@ payment.method: VNPAY|PAY_AT_LAB|COD|BANK_TRANSFER
 payment.confirmationStatus: NOT_REQUIRED|AWAITING_CONFIRMATION|CONFIRMED|DISPUTED
 payoutItem.kind: ORDER|SALE|ADJUSTMENT
 commission.collectionMode: DEDUCTED|DEBT
+notification.type: SECURITY|ORDER_STATUS|PAYMENT|COMMISSION_DEBT|MARKETPLACE|MODERATION|COMMUNITY|SYSTEM
+profile.source: AI|LAB_DEFAULT|NEUTRAL|MANUAL
+printProfile.paperSurface: GLOSS|LUSTRE|MATTE
+simulation.formatPreset: 35MM|120_645|120_66|120_67
+storage.purpose: AVATAR|LAB_DOCUMENT|LAB_IMAGE|HANDOVER_PHOTO|PREVIEW_SCAN|PAYOUT_RECEIPT|DAMAGE_PHOTO|CONSIGNMENT_PHOTO|AI_SIMULATION
+systemCancellationReason: PAYMENT_EXPIRED|LAB_NO_RESPONSE|FILM_NOT_DELIVERED|NO_COMPATIBLE_MACHINE|SCHEDULE_CHANGE_DECLINED|ZERO_ROLLS_RECEIVED

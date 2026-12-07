@@ -6,7 +6,8 @@ import { usePathname, useRouter } from "next/navigation";
 import { InlineMessage } from "@/components/shared/feedback/inline-message";
 import { WorkspaceShell } from "@/components/shared/layout/workspace-shell";
 import type { Account } from "@/components/shared/model";
-import { labOwnerNavigation, labOwnerNotifications, type LabOwnerSection } from "./dashboard-data";
+import { clearAppQueryCache } from "@/lib/query-provider";
+import { labOwnerNavigation, type LabOwnerSection } from "./dashboard-data";
 import styles from "./lab-owner-dashboard.module.css";
 
 type FilmLabProfile = {
@@ -82,6 +83,7 @@ export function LabOwnerWorkspace({ children }: { children: ReactNode }) {
 					fetch("/api/backend/film-labs/me", { cache: "no-store", signal: controller.signal }),
 				]);
 				if (accountResponse.status === 401 || labResponse.status === 401) {
+					clearAppQueryCache();
 					router.replace("/login");
 					return;
 				}
@@ -111,6 +113,7 @@ export function LabOwnerWorkspace({ children }: { children: ReactNode }) {
 	async function logout() {
 		const response = await fetch("/api/auth/logout", { method: "POST", cache: "no-store" });
 		if (!response.ok) throw new Error("Chưa thể đăng xuất. Vui lòng thử lại.");
+		clearAppQueryCache();
 		router.replace("/login");
 		router.refresh();
 	}
@@ -129,8 +132,6 @@ export function LabOwnerWorkspace({ children }: { children: ReactNode }) {
 			accountInitials={initials}
 			navigationItems={labOwnerNavigation}
 			communityNote={false}
-			notifications={labOwnerNotifications}
-			notificationsPrototype
 			onLogout={logout}
 			onNavigate={(section) => router.push(pathBySection[section as LabOwnerSection] ?? "/lab-owner")}
 		>
