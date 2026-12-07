@@ -31,7 +31,7 @@ export type ScheduleProposal = { feasible: boolean; infeasibleReason: string | n
 export type ScanFile = { id: number; frameNumber: number; widthPx: number; heightPx: number; sizeBytes: number; url: string; createdAt: string };
 
 export type MachineHour = { dayOfWeek: number; closed: boolean; opensAt: string | null; closesAt: string | null; dailyCapacityRolls?: number };
-export type Machine = { id: number; filmLabId: number; machineCode: string; modelName: string | null; machineType: "PROCESSOR" | "SCANNER"; capacityPerHour: number; status: "ACTIVE" | "MAINTENANCE" | "DOWN"; dailyCapacityRolls: number; filmProcessIds: number[]; filmFormatIds: number[]; workingHours: MachineHour[]; createdAt: string; updatedAt: string };
+export type Machine = { id: number; filmLabId: number; machineCode: string; modelName: string | null; machineType: "PROCESSOR" | "SCANNER"; capacityPerHour: number; status: "ACTIVE" | "MAINTENANCE" | "DOWN"; dailyCapacityRolls: number; filmProcessIds: number[]; filmFormatIds: number[]; workingHours: MachineHour[]; openIncidents?: MachineIncident[]; createdAt: string; updatedAt: string };
 export type CatalogOption = { id: number; code: string; displayName: string; status: string };
 export type ScheduleChange = { id: number; serviceOrderId: number; stepApplied: string; oldPromisedAt: string | null; newPromisedAt: string | null; requiresResponse: boolean; responseDueAt: string | null };
 export type MachineIncident = { id: number; machineId: number; machineCode: string; cause: string; description: string | null; unavailableFrom: string; expectedAvailableAt: string | null; machineStatusAfter: string; resolvedAt: string | null; affectedOrderCount: number; scheduleChanges: ScheduleChange[]; createdAt: string };

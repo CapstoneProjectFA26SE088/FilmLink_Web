@@ -6,7 +6,7 @@ import styles from "../lab-owner-pages.module.css";
 export function IncidentResultsPanel({ incidents }: { incidents: MachineIncident[] }) {
 	return (
 		<section className={styles.panel} aria-labelledby="incident-results-title">
-			<div className={styles.panelHeader}><div><h2 id="incident-results-title">Sự cố đã báo trong phiên làm việc</h2><p>Số đơn bị ảnh hưởng và thay đổi lịch do hệ thống tính.</p></div></div>
+			<div className={styles.panelHeader}><div><h2 id="incident-results-title">Kết quả báo sự cố gần đây</h2><p>Số đơn bị ảnh hưởng và thay đổi lịch do hệ thống tính.</p></div></div>
 			<div className={styles.tableWrap}>
 				<table className={styles.table}>
 					<caption className="sr-only">Kết quả các sự cố đã báo</caption>

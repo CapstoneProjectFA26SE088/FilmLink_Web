@@ -32,7 +32,7 @@ export function MachinesPage() {
 	const [settings, setSettings] = useState<SchedulingSettings>({ qc: "2", cap: "", commitment: "unselected" });
 	const [incidentMachine, setIncidentMachine] = useState<number | null>(null);
 	const [draft, setDraft] = useState<IncidentDraft>(blankIncident);
-	const [incidents, setIncidents] = useState<Record<number, MachineIncident>>({});
+	const [reported, setReported] = useState<MachineIncident[]>([]);
 
 	const fail = (text: string) => setMessage({ tone: "error", text });
 	const succeed = (text: string) => setMessage({ tone: "success", text });
@@ -122,7 +122,7 @@ export function MachinesPage() {
 		await run(async () => {
 			try {
 				const result = await labOwnerApi<MachineIncident>(`film-labs/me/machines/${incidentMachine}/incidents`, { method: "POST", body: JSON.stringify({ cause: draft.cause, description: draft.description || null, unavailableFrom: from.toISOString(), expectedAvailableAt: expected?.toISOString() ?? null }) });
-				setIncidents((current) => ({ ...current, [incidentMachine]: result }));
+				setReported((current) => [result, ...current.filter((item) => item.id !== result.id)]);
 				setIncidentMachine(null);
 				setDraft(blankIncident());
 				succeed(`Đã ghi nhận sự cố máy ${result.machineCode}; ảnh hưởng ${result.affectedOrderCount} đơn.`);
@@ -134,14 +134,12 @@ export function MachinesPage() {
 		});
 	}
 
-	async function resolve(machineId: number) {
-		const incident = incidents[machineId];
-		if (!incident) return;
+	async function resolve(machineId: number, incidentId: number) {
 		await run(async () => {
 			try {
-				const result = await labOwnerApi<MachineIncident>(`film-labs/me/machines/${machineId}/incidents/${incident.id}/resolve`, { method: "POST", body: "{}" });
-				setIncidents((current) => ({ ...current, [machineId]: result }));
-				succeed(`Đã giải quyết sự cố máy ${incident.machineCode}.`);
+				const result = await labOwnerApi<MachineIncident>(`film-labs/me/machines/${machineId}/incidents/${incidentId}/resolve`, { method: "POST", body: "{}" });
+				setReported((current) => current.map((item) => item.id === result.id ? result : item));
+				succeed(`Đã giải quyết sự cố máy ${result.machineCode}.`);
 				await load();
 			} catch (error) {
 				fail(error instanceof Error ? error.message : "Không giải quyết được sự cố.");
@@ -152,8 +150,7 @@ export function MachinesPage() {
 
 	const activeProcesses = processes.filter((item) => item.status === "ACTIVE");
 	const activeFormats = formats.filter((item) => item.status === "ACTIVE");
-	const incidentList = Object.values(incidents);
-	const reportingMachine = machines.find((machine) => machine.id === incidentMachine);
+		const reportingMachine = machines.find((machine) => machine.id === incidentMachine);
 	const dialogError = message?.tone === "error" && (showForm || incidentMachine !== null) ? message.text : undefined;
 	const ready = !loading && !loadError;
 	const stat = (value: number) => (ready ? value : "—");
@@ -177,11 +174,10 @@ export function MachinesPage() {
 			{!loading && loadError && <div className={styles.detailBody}><StatePanel variant="error" title="Không tải được danh sách máy" description={loadError} onRetry={retryLoad} /></div>}
 			{ready && machines.length === 0 && <div className={styles.detailBody}><StatePanel variant="empty" title="Chưa có máy nào" description="Thêm máy tráng và máy scan để hệ thống xếp lịch cho đơn." action={<Button onClick={() => { setForm(blankForm()); setMessage(null); setShowForm(true); }}>Thêm máy</Button>} /></div>}
 			{ready && machines.length > 0 && <>
-				<MachinesTable machines={machines} processes={processes} formats={formats} incidents={incidents} busy={busy} onEdit={(machine) => { setForm(formFromMachine(machine)); setMessage(null); setShowForm(true); }} onReport={(machineId) => { setMessage(null); setIncidentMachine(machineId); }} onResolve={(machineId) => void resolve(machineId)} />
-				<div className={styles.detailBody}><InlineMessage tone="info">Nút giải quyết chỉ xuất hiện với sự cố bạn vừa báo trong phiên làm việc này.</InlineMessage></div>
+				<MachinesTable machines={machines} processes={processes} formats={formats} busy={busy} onEdit={(machine) => { setForm(formFromMachine(machine)); setMessage(null); setShowForm(true); }} onReport={(machineId) => { setMessage(null); setIncidentMachine(machineId); }} onResolve={(machineId, incidentId) => void resolve(machineId, incidentId)} />
 			</>}
 		</section>
-		{incidentList.length > 0 && <IncidentResultsPanel incidents={incidentList} />}
+		{reported.length > 0 && <IncidentResultsPanel incidents={reported} />}
 		<MachineFormDialog open={showForm} onOpenChange={setShowForm} form={form} onChange={setForm} processes={activeProcesses} formats={activeFormats} busy={busy} error={showForm ? dialogError : undefined} onSubmit={(event) => void saveMachine(event)} />
 		<IncidentDialog open={incidentMachine !== null} onOpenChange={(open) => { if (!open) setIncidentMachine(null); }} machineCode={reportingMachine?.machineCode ?? ""} draft={draft} onChange={setDraft} busy={busy} error={incidentMachine !== null ? dialogError : undefined} onSubmit={(event) => void report(event)} />
 	</div>;
