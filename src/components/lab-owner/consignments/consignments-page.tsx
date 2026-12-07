@@ -485,9 +485,9 @@ export function ConsignmentsPage() {
 				)}
 			</section>
 
-			<LabConsignmentItemDialog key={selectedItemId ?? "none"} itemId={selectedItemId} onClose={() => setSelectedItemId(null)} />
+			<LabConsignmentItemDialog key={`item-${selectedItemId ?? "none"}`} itemId={selectedItemId} onClose={() => setSelectedItemId(null)} />
 			<LabSaleHandoverDialog
-				key={handoverSale?.id ?? "none"}
+				key={`handover-${handoverSale?.id ?? "none"}`}
 				sale={handoverSale}
 				onClose={() => setHandoverSale(null)}
 			/>
