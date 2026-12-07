@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useSearchParams } from "next/navigation";
+import { useState, type FormEvent } from "react";
 import { ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -15,12 +16,6 @@ import {
 
 const NOTE_MAX = 300;
 
-/** Reads ?scheduleChange=<id> so a link from the lab or a notification can prefill the change code. */
-function queryChangeId() {
-	const value = new URLSearchParams(window.location.search).get("scheduleChange") ?? "";
-	return /^\d+$/.test(value) ? value : "";
-}
-
 const CHOICES: { value: ScheduleChangeChoice; label: string; supported: boolean }[] = [
 	{ value: "WAIT", label: "Chờ lab xử lý", supported: true },
 	{ value: "CANCEL", label: "Hủy đơn", supported: false },
@@ -29,8 +24,9 @@ const CHOICES: { value: ScheduleChangeChoice; label: string; supported: boolean 
 
 /** Collapsible form that lets a photographer answer a schedule change caused by a machine incident. */
 export function ScheduleChangeAnswer({ orderId }: { orderId: number }) {
-	const [changeId, setChangeId] = useState("");
-	useEffect(() => { const fromLink = queryChangeId(); if (fromLink) setChangeId(fromLink); }, []);
+	// ?scheduleChange=<id> lets a link from the lab prefill the change code.
+	const fromLink = useSearchParams().get("scheduleChange") ?? "";
+	const [changeId, setChangeId] = useState(/^\d+$/.test(fromLink) ? fromLink : "");
 	const [choice, setChoice] = useState<ScheduleChangeChoice>("WAIT");
 	const [note, setNote] = useState("");
 	const [pending, setPending] = useState(false);

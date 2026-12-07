@@ -1,8 +1,8 @@
 "use client"
 
 import { useHydrated } from "@/hooks/use-hydrated"
-import { useEffect, useState, type FormEvent } from "react"
-import { useRouter } from "next/navigation"
+import { useState, type FormEvent } from "react"
+import { useRouter, useSearchParams } from "next/navigation"
 import Link from "next/link"
 import { cn } from "cn"
 
@@ -27,21 +27,16 @@ export function RegisterForm({
   const hydrated = useHydrated()
   const router = useRouter()
   const [termsAccepted, setTermsAccepted] = useState(false)
-  const [awaitingOtp, setAwaitingOtp] = useState(false)
-  const [email, setEmail] = useState("")
+  // Arriving from the login page for an account that has not verified its email yet.
+  const verifyEmail = useSearchParams().get("verify")?.trim() ?? ""
+  const [awaitingOtp, setAwaitingOtp] = useState(Boolean(verifyEmail))
+  const [email, setEmail] = useState(verifyEmail)
   const [pending, setPending] = useState(false)
   const [resending, setResending] = useState(false)
   const [error, setError] = useState("")
-  const [notice, setNotice] = useState("")
-
-  // Arriving from the login page for an account that has not verified its email yet.
-  useEffect(() => {
-    const pending = new URLSearchParams(window.location.search).get("verify")?.trim()
-    if (!pending) return
-    setEmail(pending)
-    setAwaitingOtp(true)
-    setNotice("Tài khoản chưa xác thực email. Nhập mã OTP đã gửi tới email, hoặc bấm gửi lại mã.")
-  }, [])
+  const [notice, setNotice] = useState(
+    verifyEmail ? "Tài khoản chưa xác thực email. Nhập mã OTP đã gửi tới email, hoặc bấm gửi lại mã." : "",
+  )
 
   async function handleRegister(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
