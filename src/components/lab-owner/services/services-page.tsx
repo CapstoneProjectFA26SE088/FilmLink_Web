@@ -88,7 +88,19 @@ export function ServicesPage() {
 	}
 
 	async function save(event: FormEvent<HTMLFormElement>) {
-		event.preventDefault(); setSaving(true); setError(""); setNotice("");
+		event.preventDefault(); setError(""); setNotice("");
+		const missing = [
+			!form.packageName.trim() && "tên gói",
+			!form.serviceTypeId && "loại dịch vụ",
+			!form.filmProcessId && "quy trình",
+			!form.filmFormatId && "khổ phim",
+		].filter(Boolean) as string[];
+		if (missing.length) { setError(`Vui lòng nhập hoặc chọn: ${missing.join(", ")}.`); return; }
+		if (!(Number(form.priceVnd) >= 1)) { setError("Giá gói phải lớn hơn 0."); return; }
+		if (!(Number(form.turnaroundDays) >= 1 && Number(form.turnaroundDays) <= 60)) { setError("Thời gian xử lý phải từ 1 đến 60 ngày."); return; }
+		if (form.pushPullAvailable && !(Number(form.pushPullSurchargePerStopVnd) >= 1)) { setError("Hãy nhập phụ phí mỗi stop (lớn hơn 0) khi bật hỗ trợ push/pull."); return; }
+		if (form.scanOptions.some((option) => (option.resolutionLabel.trim() === "") !== (option.priceVnd === ""))) { setError("Mỗi mức scan cần nhập đủ độ phân giải và giá, hoặc xóa mức đó."); return; }
+		setSaving(true);
 		try {
 			const body = {
 				packageName: form.packageName.trim(), serviceTypeId: Number(form.serviceTypeId), filmProcessId: Number(form.filmProcessId), filmFormatId: Number(form.filmFormatId),
@@ -173,7 +185,7 @@ export function ServicesPage() {
 		</section>
 		<Dialog open={formOpen} onOpenChange={(open) => { if (!saving) setFormOpen(open); }}>
 			<DialogContent showCloseButton={false} className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
-				<form className="grid gap-4" onSubmit={save}>
+				<form className="grid gap-4" noValidate onSubmit={save}>
 					<DialogHeader>
 						<DialogTitle className="text-lg">{editing ? "Cập nhật gói dịch vụ" : "Thêm gói dịch vụ"}</DialogTitle>
 						<DialogDescription>Gói đang bán được hiển thị cho khách khi đặt dịch vụ.</DialogDescription>
@@ -186,7 +198,7 @@ export function ServicesPage() {
 						<label className={styles.fieldLabel}>Giá gói (VND)<input className={styles.field} type="number" required min="1" max="50000000" value={form.priceVnd} onChange={(event) => setForm({ ...form, priceVnd: event.target.value })} /></label>
 						<label className={styles.fieldLabel}>Thời gian xử lý (ngày)<input className={styles.field} type="number" required min="1" max="60" value={form.turnaroundDays} onChange={(event) => setForm({ ...form, turnaroundDays: event.target.value })} /></label>
 					</div>
-					<label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" className="size-4" checked={form.pushPullAvailable} onChange={(event) => setForm({ ...form, pushPullAvailable: event.target.checked })} /> Hỗ trợ push/pull</label>
+					<label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" className="size-4" checked={form.pushPullAvailable} onChange={(event) => setForm({ ...form, pushPullAvailable: event.target.checked })} /> Hỗ trợ push/pull (tráng tăng hoặc giảm sáng, tính thêm phí theo số stop)</label>
 					{form.pushPullAvailable && <label className={styles.fieldLabel}>Phụ phí mỗi stop (VND)<input className={styles.field} type="number" required min="1" value={form.pushPullSurchargePerStopVnd} onChange={(event) => setForm({ ...form, pushPullSurchargePerStopVnd: event.target.value })} /></label>}
 					<div className="flex items-start justify-between gap-3">
 						<div><h3 className="text-base font-semibold">Mức scan</h3><p className="text-sm text-muted-foreground">Có thể thêm nhiều độ phân giải; giá từng mức phải lớn hơn 0.</p></div>

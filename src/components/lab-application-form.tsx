@@ -30,7 +30,52 @@ const EMPTY_CATALOGS: Catalogs = { types: [], processes: [], formats: [] }
 const STATUS_HINTS: Record<string, string> = {
 	PENDING_REVIEW: "Hồ sơ đang chờ quản trị viên xem xét. Bạn có thể quay lại tra cứu bằng mã này bất cứ lúc nào.",
 	AWAITING_INFORMATION: "FilmLink cần bạn bổ sung thông tin. Hãy kiểm tra email liên hệ đã đăng ký.",
-	APPROVED: "Hồ sơ đã được duyệt. Hãy đăng nhập để bắt đầu quản lý Film Lab của bạn.",
+	APPROVED: "Hồ sơ đã được duyệt. Hãy kiểm tra email liên hệ để xác thực tài khoản bằng mã OTP, sau đó đăng nhập để quản lý Film Lab của bạn.",
+}
+
+// This only reduces accidental repeat submissions; the API must enforce rate limits and duplicates.
+const SUBMIT_COOLDOWN_MS = 60_000
+const LAST_SUBMIT_KEY = "filmlink.labApplication.lastSubmit"
+
+type LastSubmit = { at: number }
+
+function readLastSubmit(): LastSubmit | null {
+	try {
+		const raw = window.localStorage.getItem(LAST_SUBMIT_KEY)
+		if (!raw) return null
+
+		const stored: unknown = JSON.parse(raw)
+		if (
+			typeof stored !== "object" ||
+			stored === null ||
+			!("at" in stored) ||
+			typeof stored.at !== "number" ||
+			!Number.isFinite(stored.at)
+		) {
+			return null
+		}
+
+		const lastSubmit = { at: stored.at }
+		if (Object.keys(stored).some((key) => key !== "at")) {
+			window.localStorage.setItem(LAST_SUBMIT_KEY, JSON.stringify(lastSubmit))
+		}
+		return lastSubmit
+	} catch {
+		return null
+	}
+}
+
+function saveLastSubmit(at: number) {
+	try {
+		window.localStorage.setItem(LAST_SUBMIT_KEY, JSON.stringify({ at }))
+	} catch {
+		// Storage can be unavailable (private mode); the server still enforces its own limits.
+	}
+}
+
+function getCooldownRemaining(lastSubmitAt: number): number {
+	const elapsed = Date.now() - lastSubmitAt
+	return elapsed >= 0 && elapsed < SUBMIT_COOLDOWN_MS ? SUBMIT_COOLDOWN_MS - elapsed : 0
 }
 
 async function json<T>(response: Response): Promise<T> {
@@ -212,8 +257,20 @@ export function LabApplicationForm() {
 			filmProcessIds: form.getAll("filmProcessIds").map(Number),
 			filmFormatIds: form.getAll("filmFormatIds").map(Number),
 		}
-		if (!data.serviceTypeIds.length || !data.filmProcessIds.length || !data.filmFormatIds.length) {
-			setError("Hãy chọn ít nhất một dịch vụ, quy trình và khổ phim.")
+		const missingGroups = [
+			!data.serviceTypeIds.length && "loại dịch vụ",
+			!data.filmProcessIds.length && "quy trình",
+			!data.filmFormatIds.length && "khổ phim",
+		].filter(Boolean)
+		if (missingGroups.length) {
+			setError(`Hãy chọn ít nhất một ${missingGroups.join(", một ")}.`)
+			setPending(false)
+			return
+		}
+		const lastSubmit = readLastSubmit()
+		const cooldownRemaining = lastSubmit ? getCooldownRemaining(lastSubmit.at) : 0
+		if (cooldownRemaining > 0) {
+			setError(`Bạn vừa gửi hồ sơ. Vui lòng chờ ${Math.ceil(cooldownRemaining / 1000)} giây trước khi gửi lại.`)
 			setPending(false)
 			return
 		}
@@ -221,7 +278,9 @@ export function LabApplicationForm() {
 		body.append("data", JSON.stringify(data))
 		documents.forEach((file) => body.append("documents", file, file.name))
 		try {
-			showResult(await json<Application>(await fetch("/api/public/lab-applications", { method: "POST", body })))
+			const created = await json<Application>(await fetch("/api/public/lab-applications", { method: "POST", body }))
+			saveLastSubmit(Date.now())
+			showResult(created)
 			formElement.reset()
 			setSelectedFiles([])
 		} catch (reason) {

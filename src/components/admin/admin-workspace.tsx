@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { adminApi } from "@/lib/admin-api";
 import {
@@ -93,6 +93,12 @@ const adminNotifications: WorkspaceNotification[] = [
 	{ id: "report-review", title: "Báo cáo nội dung mới", description: "Một nội dung đang chờ kiểm duyệt.", time: "Hôm nay" },
 ];
 
+const LabReviewRefreshContext = createContext<(() => void) | null>(null);
+
+export function useLabReviewRefresh() {
+	return useContext(LabReviewRefreshContext);
+}
+
 export function AdminWorkspace({ children }: { children: ReactNode }) {
 	const pathname = usePathname();
 	const router = useRouter();
@@ -101,6 +107,7 @@ export function AdminWorkspace({ children }: { children: ReactNode }) {
 	const [error, setError] = useState<string | null>(null);
 	const active = useMemo(() => sectionByPath[pathname] ?? "overview", [pathname]);
 	const [pendingLabs, setPendingLabs] = useState<number | null>(null);
+	const [reviewRevision, setReviewRevision] = useState(0);
 	const initials = (account?.fullName || account?.email || "AD").split(/\s+/).slice(0, 2).map((word) => word[0]).join("").toUpperCase();
 
 	useEffect(() => {
@@ -138,7 +145,7 @@ export function AdminWorkspace({ children }: { children: ReactNode }) {
 			.then((result) => { if (!cancelled) setPendingLabs(result.totalElements); })
 			.catch(() => { if (!cancelled) setPendingLabs(null); });
 		return () => { cancelled = true; };
-	}, [account, pathname]);
+	}, [account, pathname, reviewRevision]);
 
 	const items = useMemo(
 		() => navigationItems.map((item) => item.id === "labs" && pendingLabs ? { ...item, label: `${item.label} (${pendingLabs})` } : item),
@@ -171,7 +178,9 @@ export function AdminWorkspace({ children }: { children: ReactNode }) {
 			onLogout={logout}
 			onNavigate={(section) => router.push(pathBySection[section as AdminSection] ?? "/admin")}
 		>
-			{children}
+			<LabReviewRefreshContext.Provider value={() => setReviewRevision((value) => value + 1)}>
+				{children}
+			</LabReviewRefreshContext.Provider>
 		</WorkspaceShell>
 	);
 }

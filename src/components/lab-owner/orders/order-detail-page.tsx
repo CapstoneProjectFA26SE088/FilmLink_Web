@@ -8,13 +8,14 @@ import { InlineMessage, type InlineMessageTone } from "@/components/shared/feedb
 import { StatePanel } from "@/components/shared/feedback/state-panel";
 import { handoverMethodLabel, handoverPointLabel, serviceTierLabel, stageLabel } from "@/components/shared/status/labels";
 import { OrderStatusBadge, RollStatusBadge } from "@/components/shared/status/status-badge";
-import { formatDate, formatMoney, labOwnerApi, LabOwnerApiError, safeHttpUrl, type OrderDetail, type ProcessingStage, type ScheduleProposal } from "@/lib/lab-owner-api";
+import { formatDate, formatMoney, labOwnerApi, LabOwnerApiError, safeHttpUrl, type OrderDetail, type ProcessingStage, type ScheduleProposal, type Machine } from "@/lib/lab-owner-api";
 import { scheduleConfirmationBody } from "./schedule-confirmation";
 import { RejectOrderDialog } from "./reject-order-dialog";
 import { ScheduleProposalPanel } from "./schedule-proposal-panel";
 import { useCatalogNames } from "./use-catalog-names";
 import styles from "../lab-owner-pages.module.css";
 import { RollDamageForm } from "./roll-damage-form";
+import { stageMachineBlockReason } from "./stage-machine-availability";
 
 const stageOrder: ProcessingStage[] = ["RECEIVED", "DEVELOPING", "WASHING", "DRYING", "SCANNING", "QC"];
 const filmName = (roll: OrderDetail["rolls"][number]) => roll.filmStockNameText || `Dòng phim (mã #${roll.filmStockId ?? "—"})`;
@@ -83,7 +84,17 @@ export function OrderDetailPage({ orderId }: { orderId: string }) {
 		if (lock.current) return false;
 		lock.current = true; setBusy(true); setMessage(null);
 		let ok = false;
-		try { await labOwnerApi(path, init); ok = true; setMessage({ tone: "success", text: success }); await load(); }
+		try {
+			// Re-read at submission time: another session may have reported an incident.
+			if (path === `lab/orders/${orderId}/stages` && typeof init.body === "string" && order) {
+				const { stage } = JSON.parse(init.body) as { stage: ProcessingStage };
+				if (stage === "DEVELOPING" || stage === "SCANNING") {
+					const machines = await labOwnerApi<Machine[]>("film-labs/me/machines");
+					const blocked = stageMachineBlockReason(stage, order.rolls, machines);
+					if (blocked) throw new Error(blocked);
+				}
+			}
+			await labOwnerApi(path, init); ok = true; setMessage({ tone: "success", text: success }); await load(); }
 		catch (cause) { if (!ok) fail(cause instanceof Error ? cause.message : "Không thể cập nhật đơn."); if (cause instanceof LabOwnerApiError && cause.status === 409) await load(); }
 		finally { lock.current = false; setBusy(false); }
 		return ok;

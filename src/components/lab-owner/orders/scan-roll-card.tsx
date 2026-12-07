@@ -33,12 +33,12 @@ export function ScanRollCard({ roll, filmName, disabled, busy, selectedCount, up
 			</div>
 			<div className={styles.detailBody}>
 				<label className={styles.fieldLabel}>Ảnh xem trước JPEG (1–40 ảnh, mỗi ảnh tối đa 5 MB, cạnh dài tối đa 2048 px)
-					<FilePicker accept="image/jpeg" multiple disabled={disabled} onChange={onPick} />
+					<FilePicker key={uploaded?.length ?? 0} accept="image/jpeg" multiple disabled={disabled} onChange={onPick} />
 				</label>
-				<Button disabled={busy || selectedCount === 0} onClick={onUpload}>Tải lên {selectedCount} ảnh xem trước</Button>
+				<Button disabled={busy || disabled || selectedCount === 0} onClick={onUpload}>Tải lên {selectedCount} ảnh xem trước</Button>
 				{uploaded?.length ? (
 					<div className={styles.notice}>
-						<span>Đã tải lên {uploaded.length} ảnh trong phiên này:</span>
+						<span>{uploaded.length} ảnh xem trước hiện có:</span>
 						<div className="grid grid-cols-[repeat(auto-fill,minmax(7rem,1fr))] gap-2">
 							{uploaded.map((item) => {
 								const url = safeHttpUrl(item.url);
@@ -53,6 +53,8 @@ export function ScanRollCard({ roll, filmName, disabled, busy, selectedCount, up
 							})}
 						</div>
 					</div>
+				) : (roll.previewScanCount ?? 0) > 0 ? (
+					<p role="status" className={styles.demoNote}>Đã lưu {roll.previewScanCount} ảnh. Hiện chưa thể tải lại danh sách ảnh trên màn hình này; bạn không cần tải lại các ảnh đã lưu.</p>
 				) : null}
 				<label className={styles.fieldLabel}>Liên kết ảnh gốc (độ phân giải đầy đủ)
 					<input className={styles.field} type="url" maxLength={1000} value={link} onChange={(event) => onLinkChange(event.target.value)} />

@@ -10,8 +10,7 @@ import { InlineMessage } from "@/components/shared/feedback/inline-message";
 import {
 	errorMessage,
 	photographerApi,
-	PhotographerApiError,
-	type ScheduleChangeChoice,
+		type ScheduleChangeChoice,
 } from "@/lib/photographer-api";
 
 const NOTE_MAX = 300;
@@ -48,11 +47,7 @@ export function ScheduleChangeAnswer({ orderId }: { orderId: number }) {
 			setSuccess(`Đã gửi phản hồi “Chờ lab xử lý” cho thay đổi lịch #${id}.`);
 			setNote("");
 		} catch (cause) {
-			setError(
-				cause instanceof PhotographerApiError && cause.status === 422
-					? `${cause.message} (Backend chưa hỗ trợ lựa chọn này.)`
-					: errorMessage(cause),
-			);
+			setError(errorMessage(cause));
 		} finally {
 			setPending(false);
 		}
@@ -67,7 +62,7 @@ export function ScheduleChangeAnswer({ orderId }: { orderId: number }) {
 			<form className="mt-3 grid gap-3" onSubmit={(event) => void submit(event)}>
 				<InlineMessage tone="info">
 					Mã thay đổi lịch được điền sẵn nếu bạn mở đơn từ liên kết lab gửi. Nếu ô bên dưới còn trống, hãy hỏi lab
-					mã thay đổi lịch của đơn này. Danh sách tự động sẽ có khi backend cung cấp API liệt kê.
+					mã thay đổi lịch của đơn này. Bạn chỉ nên gửi phản hồi cho thông báo đổi lịch mà lab đã xác nhận.
 				</InlineMessage>
 				<label className="grid gap-1 text-sm">
 					Mã thay đổi lịch
@@ -95,7 +90,7 @@ export function ScheduleChangeAnswer({ orderId }: { orderId: number }) {
 								onChange={() => setChoice(item.value)}
 							/>
 							<span>{item.label}</span>
-							{item.supported ? null : <span className="text-xs text-muted-foreground">Backend chưa hỗ trợ</span>}
+							{item.supported ? null : <span className="text-xs text-muted-foreground">Chưa khả dụng</span>}
 						</label>
 					))}
 				</fieldset>

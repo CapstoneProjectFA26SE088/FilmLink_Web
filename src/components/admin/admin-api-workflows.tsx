@@ -15,6 +15,7 @@ import { StatePanel } from "@/components/shared/feedback/state-panel";
 import { LAB_APPLICATION_STATUS_MAP, labApplicationStatusLabel } from "@/components/shared/status/labels";
 import { LabApplicationStatusBadge } from "@/components/shared/status/status-badge";
 import { adminApi } from "@/lib/admin-api";
+import { useLabReviewRefresh } from "./admin-workspace";
 import { formatDateOnly } from "@/lib/format";
 import styles from "./admin-pages.module.css";
 
@@ -157,6 +158,7 @@ export function AdminLabApplicationsPage() {
 	const [result, setResult] = useState<Page<LabApplication> | null>(null);
 	const [status, setStatus] = useState("");
 	const [page, setPage] = useState(0);
+	const refreshReviewCount = useLabReviewRefresh();
 	const [selected, setSelected] = useState<LabApplication | null>(null);
 	const [reason, setReason] = useState("");
 	const [accountEmail, setAccountEmail] = useState("");
@@ -245,6 +247,7 @@ export function AdminLabApplicationsPage() {
 				method: "POST",
 				body: JSON.stringify(body),
 			});
+			refreshReviewCount?.();
 			const ownerEmail = accountEmail.trim() || selected.contactEmail;
 			setNotice(action === "approve"
 				? {
