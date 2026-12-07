@@ -910,6 +910,16 @@ export const PayoutResponseSchema = z.object({
 
 export const PayoutPageSchema = createPageResponseSchema(PayoutResponseSchema);
 
+export const ScheduleChangeSchema = z.object({
+  id: PositiveIdSchema,
+  serviceOrderId: PositiveIdSchema,
+  stepApplied: z.string().min(1),
+  oldPromisedAt: z.string().nullable().optional().default(null),
+  newPromisedAt: z.string().nullable().optional().default(null),
+  requiresResponse: z.boolean(),
+  responseDueAt: z.string().nullable().optional().default(null),
+});
+
 export const MachineIncidentSchema = z.object({
   id: PositiveIdSchema,
   machineId: PositiveIdSchema,
@@ -922,6 +932,6 @@ export const MachineIncidentSchema = z.object({
   reportedByAccountId: PositiveIdSchema,
   resolvedAt: z.string().nullable().optional().default(null),
   affectedOrderCount: z.number().int().nonnegative(),
-  scheduleChanges: z.array(z.unknown()).optional().default([]),
+  scheduleChanges: z.array(ScheduleChangeSchema).optional().default([]),
   createdAt: z.string().min(1),
 });

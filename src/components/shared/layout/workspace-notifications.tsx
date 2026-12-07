@@ -47,6 +47,9 @@ export function WorkspaceNotifications({
 	const items = listQuery.data?.content ?? [];
 	const totalPages = listQuery.data?.totalPages ?? 0;
 	const effectivePage = totalPages > 0 ? Math.min(page, totalPages - 1) : 0;
+	if (listQuery.data && effectivePage !== page) {
+		setPage(effectivePage);
+	}
 
 	async function handleSelect(item: NotificationItem) {
 		if (!item.read && !markReadMutation.isPending) {

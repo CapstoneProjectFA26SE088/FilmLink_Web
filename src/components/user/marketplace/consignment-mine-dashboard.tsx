@@ -9,6 +9,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { InlineMessage } from "@/components/shared/feedback/inline-message";
 import { StatePanel } from "@/components/shared/feedback/state-panel";
 import { SignedMediaImage } from "@/components/shared/media/signed-media-image";
+import { TablePagination } from "@/components/shared/pagination/table-pagination";
 import { handoverMethodLabel, paymentMethodLabel, payoutStatusLabel } from "@/components/shared/status/labels";
 import {
 	CONDITION_CHECK_LABELS,
@@ -378,13 +379,12 @@ export function ConsignmentMineDashboard({
 									))}
 								</tbody>
 							</table>
-							{bookingsQuery.data.totalPages > 1 ? (
-								<div className="mt-3 flex items-center justify-between gap-2 text-xs">
-									<Button type="button" size="sm" variant="outline" disabled={bookingPage <= 0} onClick={() => setBookingPage((p) => Math.max(0, p - 1))}>Trang trước</Button>
-									<span>Trang {bookingPage + 1}/{bookingsQuery.data.totalPages}</span>
-									<Button type="button" size="sm" variant="outline" disabled={!bookingsQuery.data.hasNext} onClick={() => setBookingPage((p) => p + 1)}>Trang sau</Button>
-								</div>
-							) : null}
+							<TablePagination
+								page={bookingPage}
+								totalPages={bookingsQuery.data.totalPages}
+								hasNext={bookingsQuery.data.hasNext}
+								onPageChange={setBookingPage}
+							/>
 						</div>
 					) : (
 						<StatePanel variant="empty" title="Chưa có lịch hẹn ký gửi" description="Hãy chọn Film Lab để đặt lịch kiểm định thiết bị đầu tiên." />
@@ -453,13 +453,12 @@ export function ConsignmentMineDashboard({
 									))}
 								</tbody>
 							</table>
-							{itemsQuery.data.totalPages > 1 ? (
-								<div className="mt-3 flex items-center justify-between gap-2 text-xs">
-									<Button type="button" size="sm" variant="outline" disabled={itemPage <= 0} onClick={() => setItemPage((p) => Math.max(0, p - 1))}>Trang trước</Button>
-									<span>Trang {itemPage + 1}/{itemsQuery.data.totalPages}</span>
-									<Button type="button" size="sm" variant="outline" disabled={!itemsQuery.data.hasNext} onClick={() => setItemPage((p) => p + 1)}>Trang sau</Button>
-								</div>
-							) : null}
+							<TablePagination
+								page={itemPage}
+								totalPages={itemsQuery.data.totalPages}
+								hasNext={itemsQuery.data.hasNext}
+								onPageChange={setItemPage}
+							/>
 						</div>
 					) : (
 						<StatePanel variant="empty" title="Chưa có thiết bị ký gửi" description="Thiết bị của bạn sẽ xuất hiện sau khi tạo lịch hẹn." />
@@ -502,13 +501,12 @@ export function ConsignmentMineDashboard({
 								))}
 							</tbody>
 						</table>
-						{salesQuery.data.totalPages > 1 ? (
-							<div className="mt-3 flex items-center justify-between gap-2 text-xs">
-								<Button type="button" size="sm" variant="outline" disabled={salesPage <= 0} onClick={() => setSalesPage((p) => Math.max(0, p - 1))}>Trang trước</Button>
-								<span>Trang {salesPage + 1}/{salesQuery.data.totalPages}</span>
-								<Button type="button" size="sm" variant="outline" disabled={!salesQuery.data.hasNext} onClick={() => setSalesPage((p) => p + 1)}>Trang sau</Button>
-							</div>
-						) : null}
+						<TablePagination
+							page={salesPage}
+							totalPages={salesQuery.data.totalPages}
+							hasNext={salesQuery.data.hasNext}
+							onPageChange={setSalesPage}
+						/>
 					</div>
 				) : (
 					<StatePanel variant="empty" title="Chưa có giao dịch bán thành công" description="Đơn bán thiết bị của bạn sẽ được ghi nhận tại đây." />
@@ -547,13 +545,12 @@ export function ConsignmentMineDashboard({
 								))}
 							</tbody>
 						</table>
-						{buyerSalesQuery.data.totalPages > 1 ? (
-							<div className="mt-3 flex items-center justify-between gap-2 text-xs">
-								<Button type="button" size="sm" variant="outline" disabled={purchasesPage <= 0} onClick={() => setPurchasesPage((p) => Math.max(0, p - 1))}>Trang trước</Button>
-								<span>Trang {purchasesPage + 1}/{buyerSalesQuery.data.totalPages}</span>
-								<Button type="button" size="sm" variant="outline" disabled={!buyerSalesQuery.data.hasNext} onClick={() => setPurchasesPage((p) => p + 1)}>Trang sau</Button>
-							</div>
-						) : null}
+						<TablePagination
+							page={purchasesPage}
+							totalPages={buyerSalesQuery.data.totalPages}
+							hasNext={buyerSalesQuery.data.hasNext}
+							onPageChange={setPurchasesPage}
+						/>
 					</div>
 				) : (
 					<StatePanel variant="empty" title="Chưa có đơn mua thiết bị" description="Các sản phẩm bạn đặt mua trên chợ ký gửi sẽ hiển thị tại đây." />
@@ -590,13 +587,12 @@ export function ConsignmentMineDashboard({
 							</tbody>
 						</table>
 					</div>
-					{payoutsQuery.data.totalPages > 1 ? (
-						<div className="mt-3 flex items-center justify-between gap-2 text-xs">
-							<Button type="button" size="sm" variant="outline" disabled={payoutsPage <= 0} onClick={() => setPayoutsPage((p) => Math.max(0, p - 1))}>Trang trước</Button>
-							<span>Trang {payoutsPage + 1}/{payoutsQuery.data.totalPages}</span>
-							<Button type="button" size="sm" variant="outline" disabled={!payoutsQuery.data.hasNext} onClick={() => setPayoutsPage((p) => p + 1)}>Trang sau</Button>
-						</div>
-					) : null}
+					<TablePagination
+						page={payoutsPage}
+						totalPages={payoutsQuery.data.totalPages}
+						hasNext={payoutsQuery.data.hasNext}
+						onPageChange={setPayoutsPage}
+					/>
 				</div>
 				) : (
 					<StatePanel variant="empty" title="Chưa có đợt chi trả nào" description="Tiền bán thiết bị sau thời hạn kiểm tra 7 ngày sẽ được tổng hợp chi trả vào tài khoản ngân hàng của bạn." />

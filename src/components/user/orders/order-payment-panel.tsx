@@ -71,6 +71,12 @@ export function OrderPaymentPanel({
 	}, [isTopUp, items, order.outstandingVnd]);
 
 	useEffect(() => {
+		if (isTopUp && pollingActive && paymentsQuery.dataUpdatedAt > 0) {
+			void queryClient.invalidateQueries({ queryKey: ["photographer", "order", order.id] });
+		}
+	}, [isTopUp, order.id, paymentsQuery.dataUpdatedAt, pollingActive, queryClient]);
+
+	useEffect(() => {
 		if (settled && !settledNotifiedRef.current) {
 			settledNotifiedRef.current = true;
 			onPaymentSettled?.();
@@ -199,7 +205,12 @@ export function OrderPaymentPanel({
 						type="button"
 						variant="outline"
 						disabled={paymentsQuery.isFetching}
-						onClick={() => void paymentsQuery.refetch()}
+						onClick={() => {
+							void paymentsQuery.refetch();
+							if (isTopUp) {
+								void queryClient.invalidateQueries({ queryKey: ["photographer", "order", order.id] });
+							}
+						}}
 					>
 						<RefreshCw
 							data-icon="inline-start"
