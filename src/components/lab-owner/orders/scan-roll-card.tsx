@@ -38,13 +38,20 @@ export function ScanRollCard({ roll, filmName, disabled, busy, selectedCount, up
 				<Button disabled={busy || selectedCount === 0} onClick={onUpload}>Tải lên {selectedCount} ảnh xem trước</Button>
 				{uploaded?.length ? (
 					<div className={styles.notice}>
-						<span>Đã tải lên:</span>
-						{uploaded.map((item) => {
-							const url = safeHttpUrl(item.url);
-							return url
-								? <a className={styles.inlineLink} key={item.id} href={url} target="_blank" rel="noreferrer">Khung {item.frameNumber} ({item.widthPx}×{item.heightPx})</a>
-								: <span key={item.id}>Khung {item.frameNumber}</span>;
-						})}
+						<span>Đã tải lên {uploaded.length} ảnh trong phiên này:</span>
+						<div className="grid grid-cols-[repeat(auto-fill,minmax(7rem,1fr))] gap-2">
+							{uploaded.map((item) => {
+								const url = safeHttpUrl(item.url);
+								const caption = `Khung ${item.frameNumber} (${item.widthPx}×${item.heightPx})`;
+								return url
+									? <a className={styles.inlineLink} key={item.id} href={url} target="_blank" rel="noreferrer" title={caption}>
+										{/* eslint-disable-next-line @next/next/no-img-element */}
+										<img src={url} alt={`Ảnh xem trước ${caption}`} loading="lazy" className="aspect-[3/2] w-full rounded-md border object-cover" />
+										<small>{caption}</small>
+									</a>
+									: <span key={item.id}>{caption}</span>;
+							})}
+						</div>
 					</div>
 				) : null}
 				<label className={styles.fieldLabel}>Liên kết ảnh gốc (độ phân giải đầy đủ)
