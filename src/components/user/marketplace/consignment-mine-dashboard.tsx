@@ -6,6 +6,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, CheckCircle2, Eye, Handshake, ShoppingBag, Wallet } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { StitchDropdown } from "@/components/shared/stitch-dropdown";
 import { InlineMessage } from "@/components/shared/feedback/inline-message";
 import { StatePanel } from "@/components/shared/feedback/state-panel";
 import { SignedMediaImage } from "@/components/shared/media/signed-media-image";
@@ -338,20 +339,21 @@ export function ConsignmentMineDashboard({
 			{tab === "bookings" ? (
 				<div className="grid gap-3">
 					<div className="flex items-center justify-end">
-						<select
-							className="marketplace-select max-w-xs"
-							aria-label="Lọc trạng thái lịch hẹn"
+						<StitchDropdown
+							ariaLabel="Lọc trạng thái lịch hẹn"
+							className="w-full max-w-xs"
 							value={bookingStatus}
-							onChange={(event) => {
-								setBookingStatus(event.target.value);
+							onValueChange={(value) => {
+								setBookingStatus(value);
 								setBookingPage(0);
 							}}
-						>
-							<option value="">Tất cả trạng thái</option>
-							{Object.entries(CONSIGNMENT_BOOKING_STATUS_LABELS).map(([value, label]) => (
-								<option key={value} value={value}>{label}</option>
-							))}
-						</select>
+							options={[
+								{ value: "", label: "Tất cả trạng thái" },
+								...Object.entries(CONSIGNMENT_BOOKING_STATUS_LABELS).map(
+									([value, label]) => ({ value, label }),
+								),
+							]}
+						/>
 					</div>
 					{bookingsQuery.isLoading ? (
 						<StatePanel variant="loading" rows={3} label="Đang tải lịch hẹn ký gửi…" />
@@ -395,20 +397,21 @@ export function ConsignmentMineDashboard({
 			{tab === "items" ? (
 				<div className="grid gap-3">
 					<div className="flex items-center justify-end">
-						<select
-							className="marketplace-select max-w-xs"
-							aria-label="Lọc trạng thái thiết bị"
+						<StitchDropdown
+							ariaLabel="Lọc trạng thái thiết bị"
+							className="w-full max-w-xs"
 							value={itemStatus}
-							onChange={(event) => {
-								setItemStatus(event.target.value);
+							onValueChange={(value) => {
+								setItemStatus(value);
 								setItemPage(0);
 							}}
-						>
-							<option value="">Tất cả trạng thái</option>
-							{Object.entries(CONSIGNMENT_ITEM_STATUS_LABELS).map(([value, label]) => (
-								<option key={value} value={value}>{label}</option>
-							))}
-						</select>
+							options={[
+								{ value: "", label: "Tất cả trạng thái" },
+								...Object.entries(CONSIGNMENT_ITEM_STATUS_LABELS).map(
+									([value, label]) => ({ value, label }),
+								),
+							]}
+						/>
 					</div>
 					{itemsQuery.isLoading ? (
 						<StatePanel variant="loading" rows={3} label="Đang tải thiết bị ký gửi…" />
@@ -599,9 +602,9 @@ export function ConsignmentMineDashboard({
 				)
 			) : null}
 
-			<SellerItemDetailModal key={selectedItemId ?? "none"} itemId={selectedItemId} onClose={() => setSelectedItemId(null)} />
+			<SellerItemDetailModal key={`seller-${selectedItemId ?? "none"}`} itemId={selectedItemId} onClose={() => setSelectedItemId(null)} />
 			<BuyerSaleDetailModal
-				key={selectedBuyerSale?.id ?? "none"}
+				key={`buyer-${selectedBuyerSale?.id ?? "none"}`}
 				saleId={selectedBuyerSale?.id ?? null}
 				fallbackSale={selectedBuyerSale}
 				onClose={() => setSelectedBuyerSale(null)}

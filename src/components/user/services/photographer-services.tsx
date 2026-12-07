@@ -4,10 +4,10 @@ import dynamic from "next/dynamic";
 import { useCallback, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeft, ArrowRight, Check, GitCompareArrows, MapPin, Search, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, GitCompareArrows, MapPin, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
+import { LabFilterBar } from "@/components/shared/services/lab-filter-bar";
 import { InlineMessage } from "@/components/shared/feedback/inline-message";
 import { StatePanel } from "@/components/shared/feedback/state-panel";
 import { SignedMediaImage } from "@/components/shared/media/signed-media-image";
@@ -275,62 +275,25 @@ export function PhotographerServices({ initialCatalogs }: { initialCatalogs?: Ca
 				<span className="service-total">{visibleLabs.length} lab hiển thị</span>
 			</div>
 
-			<div className="mb-3 flex items-center gap-2">
-				<div className="relative flex-1">
-					<Search
-						aria-hidden="true"
-						className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
-					/>
-					<Input
-						value={queryText}
-						onChange={(event) => updateFilterParam("q", event.target.value)}
-						placeholder="Tìm tên Film Lab, địa chỉ, quận hoặc tỉnh/thành…"
-						aria-label="Tìm kiếm Film Lab"
-						className="pl-9"
-					/>
-				</div>
-				{queryText ? (
-					<Button
-						type="button"
-						variant="ghost"
-						size="sm"
-						onClick={() => updateFilterParam("q", "")}
-					>
-						Xoá từ khoá
-					</Button>
-				) : null}
-			</div>
-
-			<div className="lab-discovery-toolbar photographer-filter-grid">
-				<Filter
-					label="Quy trình"
-					value={filmProcessId}
-					items={catalogs?.processes || []}
-					onChange={(value) => updateFilterParam("process", value)}
-				/>
-				<Filter
-					label="Khổ phim"
-					value={filmFormatId}
-					items={catalogs?.formats || []}
-					onChange={(value) => updateFilterParam("format", value)}
-				/>
-				<Filter
-					label="Loại dịch vụ"
-					value={serviceTypeId}
-					items={catalogs?.serviceTypes || []}
-					onChange={(value) => updateFilterParam("type", value)}
-				/>
-				<label className="photographer-field">
-					<span>Sắp xếp</span>
-					<select value={sort} onChange={(event) => updateFilterParam("sort", event.target.value)}>
-						<option value="price">Giá thấp trước</option>
-						{coordinates ? <option value="distance">Gần nhất</option> : null}
-					</select>
-				</label>
-				<Button type="button" variant="outline" onClick={requestLocation}>
-					<MapPin data-icon="inline-start" /> Dùng vị trí
-				</Button>
-			</div>
+			<LabFilterBar
+				ariaLabel="Bộ lọc tìm Film Lab"
+				processes={catalogs?.processes || []}
+				formats={catalogs?.formats || []}
+				serviceTypes={catalogs?.serviceTypes || []}
+				processValue={filmProcessId}
+				formatValue={filmFormatId}
+				serviceTypeValue={serviceTypeId}
+				sortValue={sort}
+				canSortByDistance={Boolean(coordinates)}
+				onProcessChange={(value) => updateFilterParam("process", value)}
+				onFormatChange={(value) => updateFilterParam("format", value)}
+				onServiceTypeChange={(value) => updateFilterParam("type", value)}
+				onSortChange={(value) => updateFilterParam("sort", value)}
+				onUseLocation={requestLocation}
+				locationLabel="Dùng vị trí"
+				searchValue={queryText}
+				onSearchChange={(value) => updateFilterParam("q", value)}
+			/>
 
 			{notice ? (
 				<InlineMessage tone="warning" className="photographer-message">
@@ -539,32 +502,6 @@ function LabCard({
 				</div>
 			</div>
 		</article>
-	);
-}
-
-function Filter({
-	label,
-	value,
-	items,
-	onChange,
-}: {
-	label: string;
-	value: string;
-	items: CatalogItem[];
-	onChange: (value: string) => void;
-}) {
-	return (
-		<label className="photographer-field">
-			<span>{label}</span>
-			<select value={value} onChange={(event) => onChange(event.target.value)}>
-				<option value="">Tất cả</option>
-				{items.map((item) => (
-					<option key={item.id} value={item.id}>
-						{item.displayName}
-					</option>
-				))}
-			</select>
-		</label>
 	);
 }
 

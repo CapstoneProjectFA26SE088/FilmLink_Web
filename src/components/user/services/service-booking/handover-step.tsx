@@ -2,6 +2,7 @@ import { type FormEvent } from "react";
 import { ArrowLeft, MapPin, Truck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { StitchDropdown } from "@/components/shared/stitch-dropdown";
 import { deliveryMethods, type HandoverMethod } from "./data";
 
 export function HandoverStep({
@@ -74,11 +75,20 @@ export function HandoverStep({
 					<label className="service-order-field">Ngày lấy phim
 						<Input required type="date" value={date} onChange={(event) => onChange("date", event.target.value)} />
 					</label>
-					<label className="service-order-field">Khung giờ
-						<select value={slot} onChange={(event) => onChange("slot", event.target.value)}>
-							<option>09:00 – 11:00</option><option>11:00 – 13:00</option><option>14:00 – 16:00</option><option>16:00 – 18:00</option>
-						</select>
-					</label>
+					<div className="service-order-field">
+						<span>Khung giờ</span>
+						<StitchDropdown
+							ariaLabel="Khung giờ"
+							value={slot}
+							onValueChange={(value) => onChange("slot", value)}
+							options={[
+								{ value: "09:00 – 11:00", label: "09:00 – 11:00" },
+								{ value: "11:00 – 13:00", label: "11:00 – 13:00" },
+								{ value: "14:00 – 16:00", label: "14:00 – 16:00" },
+								{ value: "16:00 – 18:00", label: "16:00 – 18:00" },
+							]}
+						/>
+					</div>
 				</div>
 			)}
 

@@ -9,6 +9,7 @@ import { FilePicker } from "@/components/shared/feedback/file-picker";
 import { SignedMediaImage } from "@/components/shared/media/signed-media-image";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { StitchDropdown } from "@/components/shared/stitch-dropdown";
 import {
 	formatPushPullLabel,
 	formatSimulationFormatLabel,
@@ -366,61 +367,58 @@ export function FilmSimulationStudio() {
 							<label htmlFor="sim-stock" className="text-sm font-medium">
 								2. Dòng phim giả lập
 							</label>
-							<select
+							<StitchDropdown
 								id="sim-stock"
-								className="h-10 rounded-lg border border-border bg-background px-3 text-sm"
+								ariaLabel="2. Dòng phim giả lập"
 								disabled={stocksQuery.isLoading || stocks.length === 0}
-								value={activeStockId}
-								onChange={(event) => setSelectedStockId(Number(event.target.value))}
-							>
-								{stocks.length === 0 ? (
-									<option value="">
-										{stocksQuery.isLoading ? "Đang tải dòng phim..." : "Chưa có dòng phim hỗ trợ giả lập"}
-									</option>
-								) : (
-									stocks.map((stock) => (
-										<option key={stock.filmStockId} value={stock.filmStockId}>
-											{formatStockOptionLabel(stock)}
-										</option>
-									))
-								)}
-							</select>
+								value={activeStockId ? String(activeStockId) : ""}
+								onValueChange={(value) => {
+									if (value) setSelectedStockId(Number(value));
+								}}
+								placeholder={
+									stocksQuery.isLoading
+										? "Đang tải dòng phim..."
+										: "Chưa có dòng phim hỗ trợ giả lập"
+								}
+								options={stocks.map((stock) => ({
+									value: String(stock.filmStockId),
+									label: formatStockOptionLabel(stock),
+								}))}
+							/>
 						</div>
 
 						<div className="flex flex-col gap-1.5">
 							<label htmlFor="sim-format" className="text-sm font-medium">
 								3. Khung hình (Crop trung tâm)
 							</label>
-							<select
+							<StitchDropdown
 								id="sim-format"
-								className="h-10 rounded-lg border border-border bg-background px-3 text-sm"
+								ariaLabel="3. Khung hình (Crop trung tâm)"
 								value={formatPreset}
-								onChange={(event) => setFormatPreset(event.target.value as SimulationFormatPreset)}
-							>
-								{SIMULATION_FORMAT_OPTIONS.map((item) => (
-									<option key={item.value} value={item.value}>
-										{item.label} ({item.aspectLabel})
-									</option>
-								))}
-							</select>
+								onValueChange={(value) =>
+									setFormatPreset(value as SimulationFormatPreset)
+								}
+								options={SIMULATION_FORMAT_OPTIONS.map((item) => ({
+									value: item.value,
+									label: `${item.label} (${item.aspectLabel})`,
+								}))}
+							/>
 						</div>
 
 						<div className="flex flex-col gap-1.5">
 							<label htmlFor="sim-push-pull" className="text-sm font-medium">
 								4. Đẩy / kéo (Push / Pull ISO)
 							</label>
-							<select
+							<StitchDropdown
 								id="sim-push-pull"
-								className="h-10 rounded-lg border border-border bg-background px-3 text-sm"
-								value={pushPullStops}
-								onChange={(event) => setPushPullStops(Number(event.target.value))}
-							>
-								{SIMULATION_PUSH_PULL_OPTIONS.map((item) => (
-									<option key={item.value} value={item.value}>
-										{item.label}
-									</option>
-								))}
-							</select>
+								ariaLabel="4. Đẩy / kéo (Push / Pull ISO)"
+								value={String(pushPullStops)}
+								onValueChange={(value) => setPushPullStops(Number(value))}
+								options={SIMULATION_PUSH_PULL_OPTIONS.map((item) => ({
+									value: String(item.value),
+									label: item.label,
+								}))}
+							/>
 						</div>
 					</div>
 
