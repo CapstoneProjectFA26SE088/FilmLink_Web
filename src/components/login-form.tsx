@@ -34,6 +34,7 @@ export function LoginForm({
   const router = useRouter()
   const [pending, setPending] = useState(false)
   const [error, setError] = useState("")
+  const [unverifiedEmail, setUnverifiedEmail] = useState("")
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -53,7 +54,9 @@ export function LoginForm({
       const result = (await response.json().catch(() => ({}))) as ApiError
 
       if (!response.ok) {
-        setError(result.message || "Không thể đăng nhập. Vui lòng thử lại.")
+        const message = result.message || "Không thể đăng nhập. Vui lòng thử lại."
+        setError(message)
+        setUnverifiedEmail(/chưa.*(xác thực|xác minh)|not verified|unverified/i.test(message) ? String(form.get("email") || "") : "")
         return
       }
 
@@ -121,6 +124,13 @@ export function LoginForm({
                   {error}
                 </p>
               ) : null}
+              {unverifiedEmail ? (
+                <p className="text-sm">
+                  <Link href={`/register?verify=${encodeURIComponent(unverifiedEmail)}`} className="underline underline-offset-4">
+                    Xác thực email và gửi lại mã OTP
+                  </Link>
+                </p>
+              ) : null}
               <Field>
                 <Button type="submit" disabled={!hydrated || pending}>
                   {pending ? "Đang đăng nhập…" : "Đăng nhập"}
@@ -128,6 +138,10 @@ export function LoginForm({
                 <FieldDescription className="text-center">
                   Chưa có tài khoản?{" "}
                   <Link href="/register">Đăng ký</Link>
+                </FieldDescription>
+                <FieldDescription className="text-center">
+                  Bạn là chủ phòng lab?{" "}
+                  <Link href="/open-lab">Đăng ký Film Lab</Link>
                 </FieldDescription>
               </Field>
             </FieldGroup>

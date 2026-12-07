@@ -1,7 +1,7 @@
 "use client"
 
 import { useHydrated } from "@/hooks/use-hydrated"
-import { useState, type FormEvent } from "react"
+import { useEffect, useState, type FormEvent } from "react"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
 import { cn } from "cn"
@@ -33,6 +33,15 @@ export function RegisterForm({
   const [resending, setResending] = useState(false)
   const [error, setError] = useState("")
   const [notice, setNotice] = useState("")
+
+  // Arriving from the login page for an account that has not verified its email yet.
+  useEffect(() => {
+    const pending = new URLSearchParams(window.location.search).get("verify")?.trim()
+    if (!pending) return
+    setEmail(pending)
+    setAwaitingOtp(true)
+    setNotice("Tài khoản chưa xác thực email. Nhập mã OTP đã gửi tới email, hoặc bấm gửi lại mã.")
+  }, [])
 
   async function handleRegister(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()

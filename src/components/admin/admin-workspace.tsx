@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
+import { adminApi } from "@/lib/admin-api";
 import {
 	Building2,
 	ChartNoAxesCombined,
@@ -99,6 +100,7 @@ export function AdminWorkspace({ children }: { children: ReactNode }) {
 	const [loading, setLoading] = useState(true);
 	const [error, setError] = useState<string | null>(null);
 	const active = useMemo(() => sectionByPath[pathname] ?? "overview", [pathname]);
+	const [pendingLabs, setPendingLabs] = useState<number | null>(null);
 	const initials = (account?.fullName || account?.email || "AD").split(/\s+/).slice(0, 2).map((word) => word[0]).join("").toUpperCase();
 
 	useEffect(() => {
@@ -129,6 +131,20 @@ export function AdminWorkspace({ children }: { children: ReactNode }) {
 		return () => controller.abort();
 	}, [router]);
 
+	useEffect(() => {
+		if (!account) return;
+		let cancelled = false;
+		adminApi<{ totalElements: number }>("admin/lab-applications?status=PENDING_REVIEW&page=0&size=1")
+			.then((result) => { if (!cancelled) setPendingLabs(result.totalElements); })
+			.catch(() => { if (!cancelled) setPendingLabs(null); });
+		return () => { cancelled = true; };
+	}, [account, pathname]);
+
+	const items = useMemo(
+		() => navigationItems.map((item) => item.id === "labs" && pendingLabs ? { ...item, label: `${item.label} (${pendingLabs})` } : item),
+		[pendingLabs],
+	);
+
 	async function logout() {
 		const response = await fetch("/api/auth/logout", { method: "POST", cache: "no-store" });
 		if (!response.ok) throw new Error("Chưa thể đăng xuất. Vui lòng thử lại.");
@@ -148,7 +164,7 @@ export function AdminWorkspace({ children }: { children: ReactNode }) {
 			homeHref="/admin"
 			accountRoleLabel="Quản trị viên"
 			accountInitials={initials}
-			navigationItems={navigationItems}
+			navigationItems={items}
 			communityNote={false}
 			notifications={adminNotifications}
 			notificationsPrototype
