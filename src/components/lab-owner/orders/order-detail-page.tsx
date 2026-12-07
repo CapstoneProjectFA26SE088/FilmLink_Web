@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { InlineMessage, type InlineMessageTone } from "@/components/shared/feedback/inline-message";
 import { StatePanel } from "@/components/shared/feedback/state-panel";
-import { handoverPointLabel, serviceTierLabel, stageLabel } from "@/components/shared/status/labels";
+import { handoverMethodLabel, handoverPointLabel, serviceTierLabel, stageLabel } from "@/components/shared/status/labels";
 import { OrderStatusBadge, RollStatusBadge } from "@/components/shared/status/status-badge";
 import { formatDate, formatMoney, labOwnerApi, LabOwnerApiError, safeHttpUrl, type OrderDetail, type ProcessingStage, type ScheduleProposal } from "@/lib/lab-owner-api";
 import { scheduleConfirmationBody } from "./schedule-confirmation";
@@ -143,6 +143,7 @@ export function OrderDetailPage({ orderId }: { orderId: string }) {
 		<section className={styles.stats} aria-label="Tóm tắt đơn"><div className={styles.stat}><span>Tổng tiền</span><strong>{formatMoney(order.finalTotalVnd ?? order.estimatedTotalVnd)}</strong></div><div className={styles.stat}><span>Ngày hẹn trả</span><strong>{formatDate(order.promisedReturnAt ?? order.expectedReturnAt)}</strong></div><div className={styles.stat}><span>Gói dịch vụ</span><strong>{serviceTierLabel(order.serviceTier)}</strong></div><div className={styles.stat}><span>Số cuộn</span><strong>{order.rolls.length}</strong></div></section>
 		<section className={styles.details}><div className={styles.stack}>
 			<article className={styles.panel}><div className={styles.panelHeader}><div><h2>Thao tác hiện tại</h2><p>Chỉ hiển thị thao tác phù hợp với trạng thái đơn.</p></div></div><div className={styles.detailBody}>
+				<div className={styles.detailLine}><span>Phương thức nhận phim</span><strong>{handoverMethodLabel(order.filmHandoverMethod)}</strong></div>
 				{order.status === "AWAITING_LAB_CONFIRMATION" && <div className={styles.tableActions}>
 					<Button disabled={busy} onClick={() => mutate(`lab/orders/${order.id}/accept`, { method: "POST", body: "{}" }, "Đã nhận đơn.")}>Nhận đơn</Button>
 					<Button type="button" variant="outline" disabled={busy} onClick={() => { setMessage(null); setRejectOpen(true); }}>Từ chối nhận đơn</Button>
