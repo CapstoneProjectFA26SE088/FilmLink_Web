@@ -428,8 +428,8 @@ export function PhotographerOrderDetail({ orderId }: { orderId: number }) {
 
 					{order.status === "AWAITING_PAYMENT" ? <OrderPaymentPanel order={order} /> : null}
 
-					{order.status === "AWAITING_MACHINE_ASSIGNMENT" || order.status === "IN_PROCESSING" ? (
-						<ScheduleChangeAnswer orderId={order.id} />
+					{order.scheduleChanges?.length || order.status === "AWAITING_MACHINE_ASSIGNMENT" || order.status === "IN_PROCESSING" ? (
+						<ScheduleChangeAnswer orderId={order.id} changes={order.scheduleChanges ?? []} />
 					) : null}
 
 					{order.status === "DELIVERED" ? (

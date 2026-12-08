@@ -1,3 +1,5 @@
+import type { ScheduleChange } from "@/lib/schedule-change";
+
 export type PageResponse<T> = {
 	content: T[];
 	page: number;
@@ -31,9 +33,9 @@ export type OrderPayment = {
 };
 
 export type OrderStatus = "AWAITING_PAYMENT" | "AWAITING_LAB_CONFIRMATION" | "AWAITING_FILM" | "AWAITING_MACHINE_ASSIGNMENT" | "IN_PROCESSING" | "AWAITING_TOP_UP" | "READY_FOR_HANDOVER" | "DELIVERED" | "CLOSED" | "CANCELLED" | "SUSPENDED";
-export type OrderSummary = { id: number; orderCode: string; status: OrderStatus; filmLabId: number; labName: string; rollCount: number; estimatedTotalVnd: number | null; finalTotalVnd: number | null; expectedReturnAt: string | null; promisedReturnAt: string | null; createdAt: string };
+export type OrderSummary = { id: number; orderCode: string; status: OrderStatus; filmLabId: number; labName: string; rollCount: number; estimatedTotalVnd: number | null; finalTotalVnd: number | null; expectedReturnAt: string | null; promisedReturnAt: string | null; createdAt: string; scheduleChanges?: ScheduleChange[] };
 export type FilmRoll = { id: number; rollSequence: number; filmStockId: number | null; filmStockNameText: string | null; filmFormatId: number; filmProcessId: number; servicePackageId: number; servicePackageScanOptionId: number | null; exposureCount: number; shootingIso: number | null; pushPullStops: number; unitPriceVnd: number; scanOptionPriceVnd: number; pushPullSurchargeVnd: number; expressSurchargeVnd: number; status: string; archiveRollId: number | null };
-export type OrderDetail = { id: number; orderCode: string; status: OrderStatus; lab: { id: number; labName: string; addressLine: string; district: string; province: string } | null; serviceTier: string; filmHandoverMethod: string; paymentMethod: string; specialRequest: string | null; customerAddressLine: string | null; customerDistrict: string | null; customerProvince: string | null; customerPhone: string | null; pickupWindowStartAt: string | null; pickupWindowEndAt: string | null; estimatedTotalVnd: number | null; finalTotalVnd: number | null; priceLockedAt: string | null; expectedReturnAt: string | null; promisedReturnAt: string | null; acceptedAt: string | null; deliveredAt: string | null; closedAt: string | null; cancelledAt: string | null; cancellationReason: string | null; cancellationFeeVnd: number | null; keepNegativesAtLab: boolean; rolls: FilmRoll[]; stages: { stage: string; recordedAt: string; note: string | null }[]; handovers: { id: number; handoverPoint: string; rollCount: number; note: string | null; occurredAt: string; photos: { id: number; url: string }[] }[]; payment: unknown | null; createdAt: string };
+export type OrderDetail = { id: number; orderCode: string; status: OrderStatus; lab: { id: number; labName: string; addressLine: string; district: string; province: string } | null; serviceTier: string; filmHandoverMethod: string; paymentMethod: string; specialRequest: string | null; customerAddressLine: string | null; customerDistrict: string | null; customerProvince: string | null; customerPhone: string | null; pickupWindowStartAt: string | null; pickupWindowEndAt: string | null; estimatedTotalVnd: number | null; finalTotalVnd: number | null; priceLockedAt: string | null; expectedReturnAt: string | null; promisedReturnAt: string | null; acceptedAt: string | null; deliveredAt: string | null; closedAt: string | null; cancelledAt: string | null; cancellationReason: string | null; cancellationFeeVnd: number | null; keepNegativesAtLab: boolean; rolls: FilmRoll[]; stages: { stage: string; recordedAt: string; note: string | null }[]; handovers: { id: number; handoverPoint: string; rollCount: number; note: string | null; occurredAt: string; photos: { id: number; url: string }[] }[]; payment: unknown | null; createdAt: string; scheduleChanges?: ScheduleChange[] };
 
 export type RollDraft = { filmStockId: number | null; filmStockNameText: string | null; filmFormatId: number; exposureCount: number; shootingIso: number | null; servicePackageId: number; servicePackageScanOptionId: number | null; pushPullStops: number };
 export type OrderPaymentMethod = "PAY_AT_LAB" | "ONLINE";
@@ -88,7 +90,7 @@ export const photographerApi = {
 	filmStocks: (q: string) => request<FilmStock[]>(`film-stocks${query({ q })}`),
 	quote: (payload: OrderPayload) => request<OrderQuote>("orders/quote", json(payload)),
 	createOrder: (payload: OrderPayload) => request<{ id: number; orderCode: string }>("orders", json(payload)),
-	orders: (params: Record<string, string | number | null | undefined>) => request<PageResponse<OrderSummary>>(`orders${query(params)}`),
+	orders: (params: Record<string, string | number | null | undefined>, signal?: AbortSignal) => request<PageResponse<OrderSummary>>(`orders${query(params)}`, { signal }),
 	orderPayments: (id: number, signal?: AbortSignal) => request<OrderPayment[]>(`payments/by-order/${id}`, { signal }),
 	order: (id: number) => request<OrderDetail>(`orders/${id}`),
 	/** SPIKE on backend: standalone VNPay sandbox link, not tied to any order (no DB record). */

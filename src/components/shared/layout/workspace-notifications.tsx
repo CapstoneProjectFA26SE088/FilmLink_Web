@@ -1,6 +1,7 @@
 "use client";
 
 import { Bell } from "lucide-react";
+import Link from "next/link";
 import {
 	DropdownMenu,
 	DropdownMenuContent,
@@ -16,14 +17,18 @@ export type WorkspaceNotification = {
 	description: string;
 	time: string;
 	read?: boolean;
+	href?: string;
+	linkLabel?: string;
 };
 
 export function WorkspaceNotifications({
 	items = [],
 	prototype = false,
+	error,
 }: {
 	items?: readonly WorkspaceNotification[];
 	prototype?: boolean;
+	error?: string | null;
 }) {
 	const unreadCount = items.filter((item) => !item.read).length;
 	const countLabel = unreadCount > 99 ? "99+" : unreadCount;
@@ -42,6 +47,7 @@ export function WorkspaceNotifications({
 					<DropdownMenuLabel>Thông báo</DropdownMenuLabel>
 				</DropdownMenuGroup>
 				<DropdownMenuSeparator />
+				{error ? <p className="workspace-notifications-error" role="alert">{error}</p> : null}
 				{items.length > 0 ? (
 					<div className="workspace-notifications-list">
 						{items.map((item) => (
@@ -51,6 +57,11 @@ export function WorkspaceNotifications({
 									<strong>{item.title}</strong>
 									<p>{item.description}</p>
 									<small>{item.time}</small>
+									{item.href?.startsWith("/") && !item.href.startsWith("//") ? (
+										<Link className="workspace-notification__link" href={item.href}>
+											{item.linkLabel ?? "Xem chi tiết"}
+										</Link>
+									) : null}
 								</div>
 							</article>
 						))}

@@ -8,7 +8,7 @@ import { InlineMessage, type InlineMessageTone } from "@/components/shared/feedb
 import { StatePanel } from "@/components/shared/feedback/state-panel";
 import { handoverMethodLabel, handoverPointLabel, serviceTierLabel, stageLabel } from "@/components/shared/status/labels";
 import { OrderStatusBadge, RollStatusBadge } from "@/components/shared/status/status-badge";
-import { formatDate, formatMoney, labOwnerApi, LabOwnerApiError, safeHttpUrl, type OrderDetail, type ProcessingStage, type ScheduleProposal, type Machine } from "@/lib/lab-owner-api";
+import { formatDate, formatMoney, labOwnerApi, LabOwnerApiError, safeHttpUrl, type OrderDetail, type ProcessingStage, type ScheduleChange, type ScheduleProposal, type Machine } from "@/lib/lab-owner-api";
 import { scheduleConfirmationBody } from "./schedule-confirmation";
 import { RejectOrderDialog } from "./reject-order-dialog";
 import { ScheduleProposalPanel } from "./schedule-proposal-panel";
@@ -16,6 +16,7 @@ import { useCatalogNames } from "./use-catalog-names";
 import styles from "../lab-owner-pages.module.css";
 import { RollDamageForm } from "./roll-damage-form";
 import { stageMachineBlockReason } from "./stage-machine-availability";
+import { scheduleChangesForOrder } from "./order-schedule-changes";
 
 const stageOrder: ProcessingStage[] = ["RECEIVED", "DEVELOPING", "WASHING", "DRYING", "SCANNING", "QC"];
 const filmName = (roll: OrderDetail["rolls"][number]) => roll.filmStockNameText || `Dòng phim (mã #${roll.filmStockId ?? "—"})`;
@@ -32,6 +33,9 @@ export function OrderDetailPage({ orderId }: { orderId: string }) {
 	const [loadingProposal, setLoadingProposal] = useState(false);
 	const proposalRequest = useRef(0);
 	const [proposal, setProposal] = useState<ScheduleProposal | null>(null);
+	const [incidentScheduleChanges, setIncidentScheduleChanges] = useState<ScheduleChange[]>([]);
+	const [scheduleChangesError, setScheduleChangesError] = useState("");
+	const [scheduleChangesLoading, setScheduleChangesLoading] = useState(true);
 	const [message, setMessage] = useState<Message | null>(null);
 	const [busy, setBusy] = useState(false);
 	const [receipt, setReceipt] = useState<Record<number, boolean>>({});
@@ -42,6 +46,19 @@ export function OrderDetailPage({ orderId }: { orderId: string }) {
 	const [rejectOpen, setRejectOpen] = useState(false);
 
 	const fail = (text: string) => setMessage({ tone: "error", text });
+
+	const loadScheduleChanges = useCallback(async () => {
+		setScheduleChangesLoading(true);
+		setScheduleChangesError("");
+		try {
+			const machines = await labOwnerApi<Machine[]>("film-labs/me/machines");
+			setIncidentScheduleChanges(scheduleChangesForOrder(machines, orderId));
+		} catch (cause) {
+			setScheduleChangesError(cause instanceof Error ? cause.message : "Không tải được lịch đổi do sự cố.");
+		} finally {
+			setScheduleChangesLoading(false);
+		}
+	}, [orderId]);
 
 	const loadProposal = useCallback(async () => {
 		const request = ++proposalRequest.current;
@@ -59,6 +76,7 @@ export function OrderDetailPage({ orderId }: { orderId: string }) {
 	}, [orderId]);
 
 	const load = useCallback(async () => {
+		void loadScheduleChanges();
 		try {
 			const next = await labOwnerApi<OrderDetail>(`lab/orders/${orderId}`);
 			setOrder(next);
@@ -72,7 +90,7 @@ export function OrderDetailPage({ orderId }: { orderId: string }) {
 			if (hasOrder.current) setMessage({ tone: "error", text });
 			else setLoadFailure({ text, notFound: cause instanceof LabOwnerApiError && cause.status === 404 });
 		}
-	}, [orderId, loadProposal]);
+	}, [orderId, loadProposal, loadScheduleChanges]);
 	useEffect(() => { void load(); }, [load]);
 
 	function retryLoad() {
@@ -141,6 +159,16 @@ export function OrderDetailPage({ orderId }: { orderId: string }) {
 	const stageIndex = latestStage ? stageOrder.indexOf(latestStage) : -1;
 	const nextStage = stageIndex >= 0 && stageIndex < stageOrder.length - 1 ? stageOrder[stageIndex + 1] : undefined;
 	const rejectError = rejectOpen && message?.tone === "error" ? message.text : undefined;
+	const scheduleChangesById = new Map<number, ScheduleChange>();
+	for (const change of order.scheduleChanges ?? []) scheduleChangesById.set(change.id, change);
+	for (const change of incidentScheduleChanges) scheduleChangesById.set(change.id, change);
+	const scheduleChanges = [...scheduleChangesById.values()].sort((left, right) => right.id - left.id);
+	const responseLabel = (change: ScheduleChange) => {
+		if (change.customerResponseStatus === "WAIT") return "Khách đã đồng ý chờ";
+		if (change.customerResponseStatus === "CANCEL") return "Khách yêu cầu hủy đơn";
+		if (change.customerResponseStatus === "TRANSFER") return "Khách yêu cầu chuyển lab";
+		return change.requiresResponse ? "Đang chờ phản hồi" : "Không cần phản hồi";
+	};
 	return <div className={styles.page}>
 		<header className={styles.heading}>
 			<div>
@@ -183,6 +211,13 @@ export function OrderDetailPage({ orderId }: { orderId: string }) {
 			/>}
 		</div><aside className={styles.stack}>
 			<article className={styles.panel}><div className={styles.panelHeader}><h2>Khách hàng</h2></div><div className={styles.detailBody}><div className={styles.detailLine}><span>Họ tên</span><strong>{order.photographer?.fullName ?? "—"}</strong></div><div className={styles.detailLine}><span>Điện thoại</span><strong>{order.customerPhone ?? order.photographer?.phoneNumber ?? "—"}</strong></div><div className={styles.detailLine}><span>Yêu cầu đặc biệt</span><strong>{order.specialRequest ?? "—"}</strong></div></div></article>
+			<article className={styles.panel}>
+				<div className={styles.panelHeader}><div><h2>Lịch đổi do sự cố máy</h2><p>Các phiếu liên quan đến đơn này, gồm cả những phiếu đang mở của máy.</p></div></div>
+				{scheduleChangesLoading && <div className={styles.detailBody}><StatePanel variant="loading" rows={2} label="Đang tải lịch đổi…" /></div>}
+				{scheduleChangesError && <div className={styles.detailBody}><StatePanel variant="error" title="Không tải được lịch đổi" description={scheduleChangesError} onRetry={() => void loadScheduleChanges()} /></div>}
+				{!scheduleChangesLoading && scheduleChanges.length > 0 && <div className={styles.tableWrap}><table className={styles.table}><caption className="sr-only">Lịch thay đổi ngày hẹn trả của đơn</caption><thead><tr><th scope="col">Phiếu</th><th scope="col">Ngày hẹn cũ → mới</th><th scope="col">Hạn phản hồi</th><th scope="col">Trạng thái</th></tr></thead><tbody>{scheduleChanges.map((change) => <tr key={change.id}><td>#{change.id}</td><td>{formatDate(change.oldPromisedAt)} → {formatDate(change.newPromisedAt)}</td><td>{change.requiresResponse ? formatDate(change.responseDueAt) : "—"}</td><td>{responseLabel(change)}</td></tr>)}</tbody></table></div>}
+				{!scheduleChangesLoading && !scheduleChangesError && scheduleChanges.length === 0 && <p className={styles.empty}>Chưa có phiếu đổi lịch liên quan.</p>}
+			</article>
 			<article className={styles.panel}><div className={styles.panelHeader}><h2>Tiến trình xử lý</h2></div><ol className={styles.timeline}>{order.stages.length ? order.stages.map((item, index) => <li className={`${styles.timelineStep} ${styles.timelineStepActive}`} key={item.id ?? index}><span className={styles.timelineDot} aria-hidden="true" />{stageLabel(item.stage)}<small>{formatDate(item.recordedAt ?? item.createdAt)}</small></li>) : <li className={styles.empty}>Chưa có công đoạn nào được ghi nhận.</li>}</ol></article>
 			<article className={styles.panel}><div className={styles.panelHeader}><h2>Lịch sử bàn giao</h2></div><div className={styles.detailBody}>{order.handovers.length ? order.handovers.map((handover) => <div className={styles.notice} key={handover.id}><div><strong>{handoverPointLabel(handover.handoverPoint)}</strong><br /><span>{handover.rollCount} cuộn · {formatDate(handover.occurredAt)} · {handover.performedByName}</span>{handover.note && <><br /><span>{handover.note}</span></>}{handover.photos.map((photo) => { const url = safeHttpUrl(photo.url); return url ? <a className={styles.inlineLink} href={url} target="_blank" rel="noreferrer" key={photo.id}>Ảnh bàn giao {photo.displayOrder}</a> : null; })}</div></div>) : <p className={styles.empty}>Chưa có bàn giao.</p>}</div></article>
 		</aside></section>

@@ -4,8 +4,10 @@ import { createContext, useContext, useEffect, useState, type FormEvent, type Re
 import { usePathname, useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { WorkspaceShell } from "@/components/shared/layout/workspace-shell";
+import type { WorkspaceNotification } from "@/components/shared/layout/workspace-notifications";
 import { photographerExpertNavigation, photographerNavigation, type Account, type Section, type ServiceOrder } from "@/components/shared/model";
 import { getExpertAccessState, isExpertRole, nonExpertHome } from "@/lib/expert-access";
+import { errorMessage, formatDate, isPhotographerRole, photographerApi } from "@/lib/photographer-api";
 
 type UserWorkspaceValue = {
 	account: Account | null;
@@ -60,6 +62,8 @@ export function UserWorkspace({ children, mode = "user" }: { children: ReactNode
 	const [accountLoaded, setAccountLoaded] = useState(false);
 	const [accountRequestError, setAccountRequestError] = useState<string | null>(null);
 	const [accountRequestKey, setAccountRequestKey] = useState(0);
+	const [notifications, setNotifications] = useState<WorkspaceNotification[]>([]);
+	const [notificationsError, setNotificationsError] = useState<string | null>(null);
 	const [orders, setOrders] = useState<ServiceOrder[]>([]);
 	const [likedPosts, setLikedPosts] = useState<string[]>([]);
 	const [prompt, setPrompt] = useState("");
@@ -110,6 +114,31 @@ export function UserWorkspace({ children, mode = "user" }: { children: ReactNode
 		if (!accountLoaded || !account) return;
 		if (mode === "expert" && expertAccessState === "wrong-role") router.replace(nonExpertHome(account.role));
 	}, [account, accountLoaded, expertAccessState, mode, router]);
+
+	useEffect(() => {
+		if (!accountLoaded || !isPhotographerRole(account?.role)) return;
+		const controller = new AbortController();
+		photographerApi.orders({ page: 0, size: 20 }, controller.signal)
+			.then((result) => {
+				if (controller.signal.aborted) return;
+				setNotificationsError(null);
+				setNotifications(result.content.flatMap((order) => (order.scheduleChanges ?? []).map((change) => ({
+					id: `schedule-change-${order.id}-${change.id}`,
+					title: `Đơn ${order.orderCode} đổi ngày hẹn trả`,
+					description: `Hẹn trả: ${formatDate(change.oldPromisedAt)} → ${formatDate(change.newPromisedAt)}`,
+					time: change.requiresResponse && change.responseDueAt
+						? `Phản hồi trước ${formatDate(change.responseDueAt)}`
+						: formatDate(change.newPromisedAt),
+					read: Boolean(change.customerResponseStatus),
+					href: `/orders/${order.id}?scheduleChange=${change.id}`,
+					linkLabel: "Mở phiếu đổi lịch",
+				}))));
+			})
+			.catch((cause) => {
+				if (!controller.signal.aborted) setNotificationsError(errorMessage(cause));
+			});
+		return () => controller.abort();
+	}, [account?.role, accountLoaded]);
 
 	function navigateTo(section: Section) {
 		if (section !== "services") {
@@ -213,6 +242,8 @@ export function UserWorkspace({ children, mode = "user" }: { children: ReactNode
 				navigationItems={shellMode === "expert" ? photographerExpertNavigation : photographerNavigation}
 				onLogout={logout}
 				onNavigate={navigateTo}
+				notifications={notifications}
+				notificationsError={notificationsError}
 			>
 				{children}
 			</WorkspaceShell>

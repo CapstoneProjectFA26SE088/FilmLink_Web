@@ -23,6 +23,7 @@ export function WorkspaceShell<T extends string = Section>({
 	communityNote = true,
 	notifications = [],
 	notificationsPrototype = false,
+	notificationsError,
 	onLogout,
 	onNavigate,
 	children,
@@ -38,6 +39,7 @@ export function WorkspaceShell<T extends string = Section>({
 	communityNote?: boolean;
 	notifications?: readonly WorkspaceNotification[];
 	notificationsPrototype?: boolean;
+	notificationsError?: string | null;
 	onLogout?: () => void;
 	onNavigate: (section: T) => void;
 	children: ReactNode;
@@ -123,7 +125,7 @@ export function WorkspaceShell<T extends string = Section>({
 					<div className="topbar-actions">
 						{account ? (
 							<>
-								<WorkspaceNotifications items={notifications} prototype={notificationsPrototype} />
+								<WorkspaceNotifications items={notifications} prototype={notificationsPrototype} error={notificationsError} />
 								<span className="topbar-signin">Xin chào, {account.fullName || account.email}</span>
 							</>
 						) : mode === "guest" ? (

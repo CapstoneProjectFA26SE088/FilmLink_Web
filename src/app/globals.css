@@ -400,6 +400,7 @@
 .workspace-notifications-list { display: flex; flex-direction: column; }
 .workspace-notification { display: grid; grid-template-columns: 0.5rem minmax(0, 1fr); gap: 0.65rem; padding: 0.75rem 0.6rem; border-radius: 0.55rem; }
 .workspace-notification:hover { background: var(--surface-hover); }
+.workspace-notification__link { display: inline-block; margin-top: .35rem; color: var(--brand); font-size: .68rem; font-weight: 600; text-decoration: underline; text-underline-offset: .15em; }
 .workspace-notification__dot { width: 0.45rem; height: 0.45rem; margin-top: 0.3rem; border-radius: 50%; background: var(--brand); }
 .workspace-notification__dot.is-read { background: var(--border-strong); }
 .workspace-notification strong { display: block; color: var(--foreground); font-size: 0.73rem; font-weight: 600; line-height: 1.4; }
@@ -407,6 +408,7 @@
 .workspace-notification small { display: block; margin-top: 0.3rem; color: var(--text-muted); font-size: 0.62rem; }
 .workspace-notifications-empty, .workspace-notifications-note { margin: 0; padding: 0.8rem 0.6rem; color: var(--text-secondary); font-size: 0.7rem; }
 .workspace-notifications-note { padding-top: 0.55rem; border-top: 1px solid var(--border); color: var(--text-muted); font-size: 0.62rem; }
+.workspace-notifications-error { margin: 0; padding: 0.8rem 0.6rem; color: var(--destructive); font-size: 0.7rem; }
 .mobile-menu-trigger { display: none; }
 .workspace-skip { position: fixed; z-index: 90; top: .5rem; left: .5rem; transform: translateY(-200%); padding: .65rem 1rem; border: 2px solid var(--ring); border-radius: .5rem; background: var(--background); color: var(--foreground); }
 .workspace-skip:focus { transform: none; }
