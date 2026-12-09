@@ -2,6 +2,7 @@
 
 import { Bell } from "lucide-react";
 import Link from "next/link";
+import { InlineMessage } from "@/components/shared/feedback/inline-message";
 import {
 	DropdownMenu,
 	DropdownMenuContent,
@@ -47,7 +48,7 @@ export function WorkspaceNotifications({
 					<DropdownMenuLabel>Thông báo</DropdownMenuLabel>
 				</DropdownMenuGroup>
 				<DropdownMenuSeparator />
-				{error ? <p className="workspace-notifications-error" role="alert">{error}</p> : null}
+				{error ? <InlineMessage tone="error" className="mx-2">{error}</InlineMessage> : null}
 				{items.length > 0 ? (
 					<div className="workspace-notifications-list">
 						{items.map((item) => (

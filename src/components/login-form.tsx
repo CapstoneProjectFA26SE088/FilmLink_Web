@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation"
 import Link from "next/link"
 import { cn } from "cn"
 
+import { InlineMessage } from "@/components/shared/feedback/inline-message"
 import { Button } from "@/components/ui/button"
 import {
   Card,
@@ -151,11 +152,7 @@ export function LoginForm({
                   required
                 />
               </Field>
-              {error ? (
-                <p role="alert" className="text-sm text-destructive">
-                  {error}
-                </p>
-              ) : null}
+              {error ? <InlineMessage tone="error">{error}</InlineMessage> : null}
               {unverifiedEmail ? (
                 <div className="flex flex-wrap items-center gap-3 text-sm">
                   <Button type="button" variant="outline" size="sm" disabled={resending} onClick={handleResendOtp}>

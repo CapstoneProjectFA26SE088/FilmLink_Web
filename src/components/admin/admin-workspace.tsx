@@ -20,6 +20,7 @@ import {
 	type LucideIcon,
 } from "lucide-react";
 import { WorkspaceShell } from "@/components/shared/layout/workspace-shell";
+import { InlineMessage } from "@/components/shared/feedback/inline-message";
 import type { Account } from "@/components/shared/model";
 import type { WorkspaceNotification } from "@/components/shared/layout/workspace-notifications";
 import styles from "./admin-pages.module.css";
@@ -160,7 +161,7 @@ export function AdminWorkspace({ children }: { children: ReactNode }) {
 	}
 
 	if (loading) return <main className={styles.loading} role="status">Đang xác thực quyền quản trị…</main>;
-	if (error) return <main className={styles.loading} role="alert">{error}</main>;
+	if (error) return <main className={styles.loading}><InlineMessage tone="error">{error}</InlineMessage></main>;
 	if (!account) return null;
 
 	return (

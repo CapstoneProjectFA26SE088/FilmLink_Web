@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState, type FormEvent } from "react"
 import { ChevronLeft, ChevronRight, FlaskConical, LoaderCircle, LocateFixed, MapPin, Search, Sparkles } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { InlineMessage } from "@/components/shared/feedback/inline-message"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import type { Section } from "@/components/shared/model"
 
@@ -11,9 +12,30 @@ type Catalog = { id: number; code: string; displayName: string }
 type LabSummary = { id: number; labName: string; addressLine: string; district: string; province: string; coverImageUrl: string | null; minPriceVnd: number; distanceKm: number | null }
 type PageResult<T> = { content: T[]; number: number; totalPages: number; totalElements: number }
 type Stock = { id: number; stockName: string; manufacturer: string; iso: number; defaultFilmProcessName: string; status: string }
-type LabDetail = LabSummary & { description?: string | null; openingHours: { dayOfWeek: string; closed: boolean; opensAt: string | null; closesAt: string | null }[]; images: { id: number; displayOrder: number; url: string }[]; packages: { id: number; packageName: string; serviceType: Catalog; filmProcess: Catalog; filmFormat: Catalog; priceVnd: number; turnaroundDays: number; pushPullAvailable: boolean; pushPullSurchargePerStopVnd: number; scanOptions: { id: number; resolutionLabel: string; priceVnd: number }[] }[] }
+type LabDetail = LabSummary & { description?: string | null; openingHours: { dayOfWeek: string | number; closed: boolean; opensAt: string | null; closesAt: string | null }[]; images: { id: number; displayOrder: number; url: string }[]; packages: { id: number; packageName: string; serviceType: Catalog; filmProcess: Catalog; filmFormat: Catalog; priceVnd: number; turnaroundDays: number; pushPullAvailable: boolean; pushPullSurchargePerStopVnd: number; scanOptions: { id: number; resolutionLabel: string; priceVnd: number }[] }[] }
 type ApiError = { message?: string }
 const money = new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND", maximumFractionDigits: 0 })
+const WEEKDAY_LABELS: Record<string, string> = {
+  "1": "Thứ Hai",
+  "2": "Thứ Ba",
+  "3": "Thứ Tư",
+  "4": "Thứ Năm",
+  "5": "Thứ Sáu",
+  "6": "Thứ Bảy",
+  "7": "Chủ nhật",
+  MONDAY: "Thứ Hai",
+  TUESDAY: "Thứ Ba",
+  WEDNESDAY: "Thứ Tư",
+  THURSDAY: "Thứ Năm",
+  FRIDAY: "Thứ Sáu",
+  SATURDAY: "Thứ Bảy",
+  SUNDAY: "Chủ nhật",
+}
+
+function weekdayLabel(day: string | number) {
+  const value = String(day)
+  return WEEKDAY_LABELS[value.trim().toUpperCase()] ?? value
+}
 
 async function getJson<T>(url: string): Promise<T> {
   const response = await fetch(url, { cache: "no-store" })
@@ -89,11 +111,89 @@ export function ServicesSection({ onBook, onSelect }: { onBook: (id: string) => 
       <label>Sắp xếp<select value={filters.sort} onChange={(e) => setFilters({ ...filters, sort: e.target.value })}><option value="price">Giá thấp trước</option><option value="distance" disabled={!filters.lat}>Gần nhất</option></select></label>
       <Button onClick={() => void loadLabs(0)} disabled={loading}><Search /> Lọc lab</Button><Button variant="outline" onClick={useLocation}><LocateFixed /> Gần tôi</Button>
     </div>
-    {locationMessage && <p className="guest-lab-note">{locationMessage}</p>}{error && <div role="alert" className="guest-api-error">{error}</div>}
-    {loading ? <div className="guest-loading"><LoaderCircle className="animate-spin" /> Đang tải Film Lab...</div> : labs.content.length ? <div className="film-lab-grid">{labs.content.map((lab) => <article key={lab.id} className="film-lab-card guest-public-lab-card"><button type="button" className="film-lab-card__art" onClick={() => void openLab(lab.id)} style={lab.coverImageUrl ? { backgroundImage: `linear-gradient(0deg, rgba(0,0,0,.28), rgba(0,0,0,.05)), url(${lab.coverImageUrl})` } : undefined}><FlaskConical /><span>Xem chi tiết</span></button><div className="film-lab-card__content"><h2>{lab.labName}</h2><p><MapPin /> {[lab.addressLine, lab.district, lab.province].filter(Boolean).join(", ")}</p><div><strong>Từ {money.format(lab.minPriceVnd)}</strong>{lab.distanceKm != null && <span>{lab.distanceKm.toFixed(1)} km</span>}</div><Button variant="outline" onClick={() => void openLab(lab.id)}>Xem gói dịch vụ</Button></div></article>)}</div> : <div className="empty-state"><Search /><strong>Chưa tìm thấy Film Lab</strong><span>Thử thay đổi bộ lọc hoặc bỏ giới hạn vị trí.</span></div>}
+    {locationMessage && <p className="guest-lab-note">{locationMessage}</p>}{error && <InlineMessage tone="error">{error}</InlineMessage>}
+    {loading ? (
+      <div className="guest-loading"><LoaderCircle className="animate-spin" /> Đang tải Film Lab...</div>
+    ) : labs.content.length ? (
+      <div className="film-lab-grid">
+        {labs.content.map((lab) => (
+          <article key={lab.id} className="film-lab-card guest-public-lab-card">
+            <button
+              type="button"
+              className="film-lab-card__art"
+              aria-label={`Xem chi tiết ${lab.labName}`}
+              onClick={() => void openLab(lab.id)}
+              style={lab.coverImageUrl ? { backgroundImage: `linear-gradient(0deg, rgba(0,0,0,.28), rgba(0,0,0,.05)), url(${lab.coverImageUrl})` } : undefined}
+            >
+              <FlaskConical aria-hidden="true" />
+              <span>Xem chi tiết</span>
+            </button>
+            <div className="film-lab-card__body">
+              <h2>{lab.labName}</h2>
+              <p><MapPin aria-hidden="true" /> {[lab.addressLine, lab.district, lab.province].filter(Boolean).join(", ")}</p>
+              <div>
+                <strong>Từ {money.format(lab.minPriceVnd)}</strong>
+                {lab.distanceKm != null && <span>{lab.distanceKm.toFixed(1)} km</span>}
+              </div>
+              <Button type="button" variant="outline" onClick={() => void openLab(lab.id)}>Xem gói dịch vụ</Button>
+            </div>
+          </article>
+        ))}
+      </div>
+    ) : (
+      <div className="empty-state"><Search /><strong>Chưa tìm thấy Film Lab</strong><span>Thử thay đổi bộ lọc hoặc bỏ giới hạn vị trí.</span></div>
+    )}
     {labs.totalPages > 1 && <nav className="guest-pagination" aria-label="Phân trang Film Lab"><Button size="sm" variant="outline" disabled={page === 0 || loading} onClick={() => void loadLabs(page - 1)}><ChevronLeft /> Trước</Button><span>Trang {page + 1}/{labs.totalPages}</span><Button size="sm" variant="outline" disabled={page + 1 >= labs.totalPages || loading} onClick={() => void loadLabs(page + 1)}>Sau <ChevronRight /></Button></nav>}
     <div className="guest-stock-lookup"><div><p className="eyebrow">TRA CỨU FILM STOCK</p><h2>Cuộn phim của bạn dùng quy trình nào?</h2><p>Tra cứu nhanh ISO và quy trình tráng mặc định trước khi chọn lab.</p></div><form onSubmit={searchStocks}><div className="service-search"><Search /><Input value={stockQuery} onChange={(e) => setStockQuery(e.target.value)} placeholder="Ví dụ: Portra 400" aria-label="Tên film stock" /><Button disabled={stockLoading}>{stockLoading ? "Đang tìm..." : "Tra cứu"}</Button></div></form>{stocks.length > 0 && <div className="guest-stock-results">{stocks.map((stock) => <div key={stock.id}><strong>{stock.stockName}</strong><span>{stock.manufacturer} · ISO {stock.iso} · {stock.defaultFilmProcessName}</span></div>)}</div>}</div>
     <div className="service-tip"><Sparkles /><p><strong>Chưa biết chọn dịch vụ nào?</strong><br />FilmLink AI có thể gợi ý theo máy ảnh và phong cách bạn thích.</p><button type="button" onClick={() => onSelect("assistant")}>Hỏi trợ lý AI</button></div>
-    <Dialog open={detailLoading || Boolean(selectedLab)} onOpenChange={(open) => { if (!open) setSelectedLab(null) }}><DialogContent className="guest-lab-dialog"><DialogHeader><DialogTitle>{selectedLab?.labName || "Đang tải Film Lab..."}</DialogTitle><DialogDescription>{selectedLab ? [selectedLab.addressLine, selectedLab.district, selectedLab.province].filter(Boolean).join(", ") : "Vui lòng chờ."}</DialogDescription></DialogHeader>{detailLoading && <div className="guest-loading"><LoaderCircle className="animate-spin" /> Đang tải chi tiết...</div>}{selectedLab && <div className="guest-lab-detail">{selectedLab.description && <p>{selectedLab.description}</p>}<section><h3>Giờ hoạt động</h3><div className="guest-hours">{selectedLab.openingHours.map((hour) => <span key={hour.dayOfWeek}><strong>{hour.dayOfWeek}</strong>{hour.closed ? "Đóng cửa" : `${hour.opensAt} – ${hour.closesAt}`}</span>)}</div></section><section><h3>Gói đang mở bán</h3><div className="guest-package-list">{selectedLab.packages.length ? selectedLab.packages.map((item) => <article key={item.id}><div><strong>{item.packageName}</strong><span>{item.serviceType.displayName} · {item.filmProcess.displayName} · {item.filmFormat.displayName}</span><small>{item.turnaroundDays} ngày{item.pushPullAvailable ? " · Có push/pull" : ""}</small></div><div><strong>{money.format(item.priceVnd)}</strong><Button size="sm" onClick={() => onBook(String(item.id))}>Đăng nhập để đặt</Button></div></article>) : <p>Lab chưa có gói đang mở bán.</p>}</div></section></div>}</DialogContent></Dialog>
+    <Dialog open={detailLoading || Boolean(selectedLab)} onOpenChange={(open) => { if (!open) setSelectedLab(null) }}>
+      <DialogContent className="guest-lab-dialog">
+        <DialogHeader>
+          <DialogTitle>{selectedLab?.labName || "Đang tải Film Lab..."}</DialogTitle>
+          <DialogDescription>
+            {selectedLab ? [selectedLab.addressLine, selectedLab.district, selectedLab.province].filter(Boolean).join(", ") : "Vui lòng chờ."}
+          </DialogDescription>
+        </DialogHeader>
+        {detailLoading && <div className="guest-loading"><LoaderCircle className="animate-spin" /> Đang tải chi tiết...</div>}
+        {selectedLab && (
+          <div className="guest-lab-detail">
+            {selectedLab.description && <p>{selectedLab.description}</p>}
+            <section>
+              <h3>Giờ hoạt động</h3>
+              {selectedLab.openingHours.length ? (
+                <div className="guest-hours">
+                  {selectedLab.openingHours.map((hour) => (
+                    <span key={hour.dayOfWeek}>
+                      <strong>{weekdayLabel(hour.dayOfWeek)}</strong>
+                      {hour.closed ? "Đóng cửa" : `${hour.opensAt} – ${hour.closesAt}`}
+                    </span>
+                  ))}
+                </div>
+              ) : (
+                <p className="guest-detail-empty">Lab chưa cập nhật giờ hoạt động.</p>
+              )}
+            </section>
+            <section>
+              <h3>Gói đang mở bán</h3>
+              <div className="guest-package-list">
+                {selectedLab.packages.length ? selectedLab.packages.map((item) => (
+                  <article key={item.id}>
+                    <div>
+                      <strong>{item.packageName}</strong>
+                      <span>{item.serviceType.displayName} · {item.filmProcess.displayName} · {item.filmFormat.displayName}</span>
+                      <small>{item.turnaroundDays} ngày{item.pushPullAvailable ? " · Có push/pull" : ""}</small>
+                    </div>
+                    <div>
+                      <strong>{money.format(item.priceVnd)}</strong>
+                      <Button type="button" size="sm" onClick={() => onBook(String(item.id))}>Đăng nhập để đặt</Button>
+                    </div>
+                  </article>
+                )) : <p className="guest-detail-empty">Lab chưa có gói đang mở bán.</p>}
+              </div>
+            </section>
+          </div>
+        )}
+      </DialogContent>
+    </Dialog>
   </section>
 }

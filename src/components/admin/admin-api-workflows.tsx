@@ -461,8 +461,8 @@ export function AdminSystemParametersPage() {
 				</div>
 				<Button variant="outline" disabled={loading} onClick={reload}>Tải lại</Button>
 			</header>
-			{error ? <p className={styles.errorMessage} role="alert">{error}</p> : null}
-			{notice ? <p className={styles.successMessage} role="status">{notice}</p> : null}
+			{error ? <InlineMessage tone="error">{error}</InlineMessage> : null}
+			{notice ? <InlineMessage tone="success" className="mb-4">{notice}</InlineMessage> : null}
 			<section className={styles.panel}>
 				{loading ? (
 					<p className={styles.empty}>Đang tải tham số…</p>
@@ -560,8 +560,8 @@ export function AdminCreateAccountForm() {
 						<input className={styles.field} maxLength={15} value={form.phoneNumber} onChange={(e) => setForm({ ...form, phoneNumber: e.target.value })} />
 					</label>
 				</div>
-				{error ? <p className={styles.errorMessage} role="alert">{error}</p> : null}
-				{notice ? <p className={styles.successMessage} role="status">{notice}</p> : null}
+				{error ? <InlineMessage tone="error">{error}</InlineMessage> : null}
+				{notice ? <InlineMessage tone="success" className="mb-4">{notice}</InlineMessage> : null}
 				<div className={styles.formActions}>
 					<Button type="submit" disabled={busy}>{busy ? "Đang tạo…" : "Tạo tài khoản"}</Button>
 				</div>

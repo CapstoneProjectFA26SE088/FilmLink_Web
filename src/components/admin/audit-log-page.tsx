@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { InlineMessage } from "@/components/shared/feedback/inline-message";
 import { Button } from "@/components/ui/button";
 import { adminApi } from "@/lib/admin-api";
 import styles from "./admin-pages.module.css";
@@ -83,7 +84,7 @@ export function AuditLogPage() {
 				<Button type="submit" disabled={loading}>Lọc lịch sử</Button>
 				{(activeType || activeId) && <Button type="button" variant="outline" disabled={loading} onClick={() => { setTargetType(""); setTargetId(""); setActiveType(""); setActiveId(""); setPage(0); }}>Xóa bộ lọc</Button>}
 			</form>
-			{error && <p className={styles.errorMessage} role="alert">{error}</p>}
+			{error && <InlineMessage tone="error">{error}</InlineMessage>}
 			{loading ? <p className={styles.empty} role="status">Đang tải lịch sử…</p> : result && <>
 				<div className={styles.tableWrap}><table className={styles.table}><thead><tr><th>Thời điểm</th><th>Actor</th><th>Thao tác</th><th>Đối tượng</th><th>Kết quả</th><th>Chi tiết</th></tr></thead><tbody>
 					{result.content.map((entry) => <tr key={entry.id}>

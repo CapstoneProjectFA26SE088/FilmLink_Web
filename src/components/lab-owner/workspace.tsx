@@ -116,7 +116,7 @@ export function LabOwnerWorkspace({ children }: { children: ReactNode }) {
 	}
 
 	if (loading) return <main className={styles.loading} role="status">Đang mở không gian Film Lab…</main>;
-	if (error) return <main className={styles.workspaceError} role="alert"><div><h1>Không thể mở Film Lab</h1><p>{error}</p></div></main>;
+	if (error) return <main className={styles.workspaceError}><InlineMessage tone="error" title="Không thể mở Film Lab" className="w-full max-w-[30rem]">{error}</InlineMessage></main>;
 
 	return (
 		<LabOwnerWorkspaceContext.Provider value={{ lab, setLab, labName, address, profileNotice }}>

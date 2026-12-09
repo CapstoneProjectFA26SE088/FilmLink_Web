@@ -167,7 +167,18 @@ Không tự đặt kích thước tùy ý ngoài thang này nếu chưa có lý 
 - `src/app/layout.tsx`: font Geist, metadata, ngôn ngữ tiếng Việt và khởi tạo theme đã lưu.
 - `src/components/theme-toggle.tsx`: nút đổi Light/Dark; lựa chọn được lưu dưới khóa `filmlink-theme`.
 - `src/components/ui/button.tsx`, `input.tsx`, `textarea.tsx`: kích thước điều khiển và trạng thái focus.
+- `src/components/shared/feedback/inline-message.tsx` và `state-panel.tsx`: phản hồi hành động, thông báo trường nhập và trạng thái tải/rỗng/lỗi trang.
+- `src/app/error.tsx` và `src/app/global-error.tsx`: dự phòng lỗi runtime cho route và toàn ứng dụng.
 - `src/app/login/page.tsx` và `src/components/login-form.tsx`: block shadcn `login-01`; `src/app/register/page.tsx` và `src/components/register-form.tsx`: block `signup-01`. Hai form dùng màu primary neutral gốc của shadcn; các trang khác tiếp tục dùng màu thương hiệu FilmLink.
 - Các trường nhập trong form xác thực có trạng thái focus viền/vòng xám để khớp hành vi tham chiếu; ô không focus giữ viền mặc định.
 - `components.json`: tiếp tục dùng `baseColor: neutral` cho nền trung tính khi sinh thêm component; màu FilmLink được ánh xạ qua token CSS thay vì đổi nền sinh component sang màu xanh.
+
+## 12. Phản hồi, lỗi và quy ước dùng style
+
+- Dùng `InlineMessage` cho lỗi thao tác/API và thông báo thành công hoặc thông tin cần người dùng chú ý. Dùng tone phù hợp; lỗi/cảnh báo được công bố khẩn cấp, thành công/thông tin dùng trạng thái thông thường.
+- Dùng `FieldError` cho lỗi gắn với một trường nhập; nối trường với thông báo bằng `aria-describedby` khi phù hợp và đặt `aria-invalid` trên trường sai.
+- Dùng `StatePanel` cho trạng thái tải, danh sách rỗng và lỗi tải nội dung cấp trang. Chỉ đưa nút thử lại khi thao tác có thể chạy lại an toàn.
+- Lỗi runtime không được làm lộ stack trace, nội dung phản hồi thô hoặc thông tin kỹ thuật cho người dùng. Route và global error boundary phải có nội dung tiếng Việt, điểm thử lại và thông báo trợ năng phù hợp.
+- Không tạo kiểu màu/viền lỗi riêng cho từng trang khi component dùng chung đã đáp ứng nhu cầu. CSS Module và Tailwind đều được chấp nhận; cả hai phải dùng token của hệ thống và không tạo lại token, typography, radius hay trạng thái feedback cục bộ.
+- Mỗi lỗi cần giữ ngữ cảnh hành động, chỉ rõ cách khắc phục khi biết, không xóa dữ liệu người dùng khi thử lại và không thay lỗi bằng trạng thái thành công/rỗng giả.
 

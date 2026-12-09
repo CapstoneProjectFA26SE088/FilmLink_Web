@@ -54,9 +54,6 @@
 .progressTrack { height: 0.48rem; overflow: hidden; border-radius: 999px; background: var(--surface-hover); }
 .progressTrack span { display: block; height: 100%; border-radius: inherit; background: var(--success); }
 .loading, .workspaceError { display: grid; min-height: 100vh; place-items: center; padding: 1.5rem; color: var(--text-secondary); }
-.workspaceError > div { max-width: 30rem; padding: 1.3rem; border: 1px solid var(--border); border-radius: 0.8rem; background: var(--surface); }
-.workspaceError h1 { margin: 0 0 0.45rem; color: var(--foreground); font-size: 1.15rem; }
-.workspaceError p { margin: 0; font-size: 0.85rem; }
 .dialogScrim { position: fixed; z-index: 60; inset: 0; display: grid; place-items: center; padding: 1rem; background: rgb(0 0 0 / 38%); }
 .orderDialog { position: relative; width: min(100%, 27rem); padding: 1.5rem; border: 1px solid var(--border); border-radius: 0.9rem; color: var(--foreground); background: var(--surface); box-shadow: 0 1.5rem 4rem rgb(0 0 0 / 18%); }
 .orderDialog h2 { margin: 0 0 1.1rem; font-size: 1.3rem; }

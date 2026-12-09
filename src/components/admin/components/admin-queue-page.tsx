@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
+import { FieldError } from "@/components/ui/field";
 import { formatVnd, type AdminDecision, type AdminRecord } from "../data/fixtures";
 import styles from "../admin-pages.module.css";
 import { readExpertApplication, saveExpertApplication } from "@/components/shared/expert-demo/demo-session";
@@ -91,7 +92,7 @@ export function AdminQueuePage({ title, description, initialRecords, decisions, 
 						{selected.channel && <div className={styles.detailLine}><span>Hình thức</span><strong>{selected.channel}</strong></div>}
 						{selected.details?.map((detail) => <div className={styles.detailLine} key={detail.label}><span>{detail.label}</span><strong>{detail.value.startsWith("https://") ? <a href={detail.value} target="_blank" rel="noreferrer">Mở portfolio</a> : detail.value}</strong></div>)}
 					</div>
-					{selected.requiresRejectionReason && <label className={styles.field}>Lý do từ chối (bắt buộc nếu từ chối)<textarea className={styles.field} value={rejectionReason} onChange={(event) => { setRejectionReason(event.target.value); setDecisionError(""); }} placeholder="Nêu nội dung cần bổ sung hoặc chưa đạt…" />{decisionError && <small className={styles.errorMessage}>{decisionError}</small>}</label>}
+					{selected.requiresRejectionReason && <div className={styles.fieldLabel}><label htmlFor="admin-rejection-reason">Lý do từ chối (bắt buộc nếu từ chối)</label><textarea id="admin-rejection-reason" className={styles.field} value={rejectionReason} onChange={(event) => { setRejectionReason(event.target.value); setDecisionError(""); }} placeholder="Nêu nội dung cần bổ sung hoặc chưa đạt…" />{decisionError && <FieldError>{decisionError}</FieldError>}</div>}
 					<div className={styles.formActions}><Button variant="outline" onClick={() => { setSelectedId(null); setDecisionError(""); }}>Đóng</Button>{decisions.map((decision) => <Button key={decision.status} variant={decision.variant ?? "default"} onClick={() => applyDecision(decision)}>{selected.requiresRejectionReason && decision.status.includes("Đã") ? "Duyệt & nâng cấp Expert (demo)" : decision.label}</Button>)}</div>
 				</section>
 			</div>}

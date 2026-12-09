@@ -3,6 +3,7 @@
 import { useHydrated } from "@/hooks/use-hydrated"
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
+import { InlineMessage } from "@/components/shared/feedback/inline-message";
 import { Button } from "@/components/ui/button";
 import { Field, FieldGroup, FieldLabel, FieldSet, FieldLegend } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -130,7 +131,7 @@ export function ChangePasswordForm() {
 					</Field>
 				</FieldGroup>
 			</FieldSet>
-			{error && <p className="account-password-message account-password-message--error" role="alert">{error}</p>}
+			{error && <InlineMessage tone="error">{error}</InlineMessage>}
 			{success && <p className="account-password-message account-password-message--success" role="status">Mật khẩu đã được đổi. Bạn sẽ được chuyển đến trang đăng nhập để đăng nhập lại.</p>}
 			<Button type="submit" disabled={!hydrated || pending}>
 				{pending ? "Đang cập nhật…" : "Cập nhật mật khẩu"}

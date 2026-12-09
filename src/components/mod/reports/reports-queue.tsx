@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { ClipboardList, Info, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { InlineMessage } from "@/components/shared/feedback/inline-message";
 import { reportFixtures, readModerationReports, saveModerationReports, type AuthorSanction, type ModerationDecision, type ModerationReport, type ReportTarget } from "@/components/mod/data/moderation-demo";
 import styles from "../moderator-workspace.module.css";
 
@@ -127,7 +128,7 @@ export function ReportsQueue() {
 									<label className={styles.reviewField}><span className={styles.fieldLabel}>Biện pháp với tác giả (tùy chọn)</span><select className={styles.select} value={sanction} onChange={(event) => setSanction(event.target.value as AuthorSanction)} aria-label="Biện pháp với tác giả">{sanctions.map((item) => <option value={item.value} key={item.value}>{item.label}</option>)}</select></label>
 								</div>
 								<label className={styles.reviewField}><span className={styles.fieldLabel}>Lý do quyết định {decision !== "KEEP" && "(bắt buộc, 10–500 ký tự)"}</span><textarea className={styles.textarea} maxLength={500} value={reason} onChange={(event) => { setReason(event.target.value); setError(""); }} placeholder={decision === "KEEP" ? "Ghi chú xử lý (không bắt buộc)…" : "Nêu căn cứ ẩn hoặc gỡ nội dung…"} /></label>
-								{error && <p className={styles.error} role="alert">{error}</p>}
+								{error && <InlineMessage tone="error">{error}</InlineMessage>}
 								{message && <p className={styles.message} role="status">{message}</p>}
 								<div className={styles.formActions}><Button variant="outline" onClick={() => setSelectedId(null)}>Đóng chi tiết</Button><Button onClick={submitReview}>Ghi nhận quyết định</Button></div>
 							</div> : <div className={styles.detailGrid}><div className={styles.detailField}><span>Quyết định</span><strong>{decisions.find((item) => item.value === report.decision)?.label}</strong></div><div className={styles.detailField}><span>Thời gian xử lý</span><strong>{report.handledAt || "—"}</strong></div><div className={styles.detailField}><span>Lý do</span><strong>{report.reason || "—"}</strong></div><div className={styles.detailField}><span>Biện pháp với tác giả</span><strong>{sanctions.find((item) => item.value === report.sanction)?.label || "Không áp dụng"}</strong></div>{message && <p className={styles.message} role="status">{message}</p>}</div>}
