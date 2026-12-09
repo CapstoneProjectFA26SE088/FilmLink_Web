@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { InlineMessage, type InlineMessageTone } from "@/components/shared/feedback/inline-message";
 import { StatePanel } from "@/components/shared/feedback/state-panel";
@@ -8,6 +8,7 @@ import { useLabOwnerWorkspace } from "../workspace";
 import { IncidentDialog, type IncidentDraft } from "./incident-dialog";
 import { IncidentResultsPanel } from "./incident-results-panel";
 import { MachineIncidentsDialog } from "./machine-incidents-dialog";
+import { mergeIncidentResults } from "./merge-incidents";
 import { blankForm, formFromMachine, validateHours, type MachineForm } from "./machine-form";
 import { MachineFormDialog } from "./machine-form-dialog";
 import { MachinesTable } from "./machines-table";
@@ -34,7 +35,8 @@ export function MachinesPage() {
 	const [incidentMachine, setIncidentMachine] = useState<number | null>(null);
 	const [historyMachine, setHistoryMachine] = useState<Machine | null>(null);
 	const [draft, setDraft] = useState<IncidentDraft>(blankIncident);
-	const [incidents, setIncidents] = useState<Record<number, MachineIncident>>({});
+	const [incidents, setIncidents] = useState<Record<number, MachineIncident[]>>({});
+	const [reported, setReported] = useState<MachineIncident[]>([]);
 
 	const fail = (text: string) => setMessage({ tone: "error", text });
 	const succeed = (text: string) => setMessage({ tone: "success", text });
@@ -45,9 +47,9 @@ export function MachinesPage() {
 			const openRows = await Promise.all(
 				machineRows.map(async (m) => [m.id, await fetchMachineIncidents(m.id, true).catch(() => [])] as const),
 			);
-			const nextOpen: Record<number, MachineIncident> = {};
+			const nextOpen: Record<number, MachineIncident[]> = {};
 			for (const [id, list] of openRows) {
-				if (list[0]) nextOpen[id] = list[0];
+				if (list.length) nextOpen[id] = list;
 			}
 			setMachines(machineRows);
 			setProcesses(processRows);
@@ -132,7 +134,7 @@ export function MachinesPage() {
 		await run(async () => {
 			try {
 				const result = await labOwnerApi<MachineIncident>(`film-labs/me/machines/${incidentMachine}/incidents`, { method: "POST", body: JSON.stringify({ cause: draft.cause, description: draft.description || null, unavailableFrom: from.toISOString(), expectedAvailableAt: expected?.toISOString() ?? null }) });
-				setIncidents((current) => ({ ...current, [incidentMachine]: result }));
+				setReported((current) => [result, ...current.filter((item) => item.id !== result.id)]);
 				setIncidentMachine(null);
 				setDraft(blankIncident());
 				succeed(`Đã ghi nhận sự cố máy ${result.machineCode}; ảnh hưởng ${result.affectedOrderCount} đơn.`);
@@ -148,7 +150,7 @@ export function MachinesPage() {
 		await run(async () => {
 			try {
 				const result = await labOwnerApi<MachineIncident>(`film-labs/me/machines/${machineId}/incidents/${incidentId}/resolve`, { method: "POST", body: "{}" });
-				setIncidents((current) => ({ ...current, [machineId]: result }));
+				setReported((current) => [result, ...current.filter((item) => item.id !== result.id)]);
 				succeed(`Đã giải quyết sự cố máy ${result.machineCode}.`);
 				await load();
 			} catch (error) {
@@ -158,15 +160,12 @@ export function MachinesPage() {
 		});
 	}
 
-	async function resolve(machineId: number) {
-		const incident = incidents[machineId];
-		if (!incident) return;
-		await resolveIncidentById(machineId, incident.id);
-	}
-
 	const activeProcesses = processes.filter((item) => item.status === "ACTIVE");
 	const activeFormats = formats.filter((item) => item.status === "ACTIVE");
-	const incidentList = Object.values(incidents);
+	const incidentList = useMemo(
+		() => mergeIncidentResults(Object.values(incidents).flat(), reported),
+		[incidents, reported],
+	);
 	const reportingMachine = machines.find((machine) => machine.id === incidentMachine);
 	const dialogError = message?.tone === "error" && (showForm || incidentMachine !== null) ? message.text : undefined;
 	const ready = !loading && !loadError;
@@ -191,7 +190,7 @@ export function MachinesPage() {
 			{!loading && loadError && <div className={styles.detailBody}><StatePanel variant="error" title="Không tải được danh sách máy" description={loadError} onRetry={retryLoad} /></div>}
 			{ready && machines.length === 0 && <div className={styles.detailBody}><StatePanel variant="empty" title="Chưa có máy nào" description="Thêm máy tráng và máy scan để hệ thống xếp lịch cho đơn." action={<Button onClick={() => { setForm(blankForm()); setMessage(null); setShowForm(true); }}>Thêm máy</Button>} /></div>}
 			{ready && machines.length > 0 && <>
-				<MachinesTable machines={machines} processes={processes} formats={formats} incidents={incidents} busy={busy} onEdit={(machine) => { setForm(formFromMachine(machine)); setMessage(null); setShowForm(true); }} onReport={(machineId) => { setMessage(null); setIncidentMachine(machineId); }} onResolve={(machineId) => void resolve(machineId)} onViewHistory={(machine) => setHistoryMachine(machine)} />
+				<MachinesTable machines={machines} processes={processes} formats={formats} incidents={incidents} busy={busy} onEdit={(machine) => { setForm(formFromMachine(machine)); setMessage(null); setShowForm(true); }} onReport={(machineId) => { setMessage(null); setIncidentMachine(machineId); }} onResolve={(machineId, incidentId) => void resolveIncidentById(machineId, incidentId)} onViewHistory={(machine) => setHistoryMachine(machine)} />
 				<div className={styles.detailBody}><InlineMessage tone="info">Sự cố đang mở được đồng bộ trực tiếp từ máy chủ; nhấn “Lịch sử sự cố” để xem tất cả sự cố của từng máy.</InlineMessage></div>
 			</>}
 		</section>

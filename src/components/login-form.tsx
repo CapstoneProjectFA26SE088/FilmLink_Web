@@ -14,6 +14,7 @@ import { useRouter } from "next/navigation"
 import Link from "next/link"
 import { cn } from "cn"
 
+import { InlineMessage } from "@/components/shared/feedback/inline-message"
 import { Button } from "@/components/ui/button"
 import {
   Card,
@@ -143,14 +144,12 @@ export function LoginForm({
                 />
               </Field>
               {lockoutSeconds > 0 ? (
-                <div role="alert" className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+                <InlineMessage tone="error">
                   Tài khoản đang tạm khóa — vui lòng thử lại sau{" "}
                   <strong className="tabular-nums">{formatCountdown(lockoutSeconds)}</strong>.
-                </div>
+                </InlineMessage>
               ) : error ? (
-                <p role="alert" className="text-sm text-destructive">
-                  {error}
-                </p>
+                <InlineMessage tone="error">{error}</InlineMessage>
               ) : null}
               {unverifiedEmail ? (
                 <Button
@@ -173,6 +172,12 @@ export function LoginForm({
                   Chưa có tài khoản?{" "}
                   <Link href="/register" className="text-brand underline-offset-4 hover:underline">
                     Đăng ký
+                  </Link>
+                </FieldDescription>
+                <FieldDescription className="text-center">
+                  Bạn là chủ phòng lab?{" "}
+                  <Link href="/open-lab" className="text-brand underline-offset-4 hover:underline">
+                    Đăng ký Film Lab
                   </Link>
                 </FieldDescription>
               </Field>

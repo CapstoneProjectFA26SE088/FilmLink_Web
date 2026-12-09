@@ -19,6 +19,7 @@ import {
 } from "@/hooks/use-notifications";
 import { formatDate } from "@/lib/format";
 import { NOTIFICATION_TYPE_LABELS, type NotificationItem, resolveNotificationHref } from "@/lib/notifications-api";
+import { InlineMessage } from "@/components/shared/feedback/inline-message";
 
 export function WorkspaceNotifications({
 	enabled = true,
@@ -95,11 +96,11 @@ export function WorkspaceNotifications({
 						</button>
 					</div>
 					{markAllMutation.isError ? (
-						<p className="px-2 pb-1 text-xs text-destructive">
+						<InlineMessage tone="error" className="mx-2 mb-1">
 							{markAllMutation.error instanceof Error
 								? markAllMutation.error.message
 								: "Không thể đánh dấu tất cả là đã đọc."}
-						</p>
+						</InlineMessage>
 					) : null}
 					<div className="workspace-notifications-filters" role="tablist" aria-label="Lọc thông báo">
 						<button
@@ -127,7 +128,9 @@ export function WorkspaceNotifications({
 					<p className="workspace-notifications-empty">Đang tải thông báo…</p>
 				) : listQuery.isError ? (
 					<div className="workspace-notifications-error">
-						<p>{listQuery.error instanceof Error ? listQuery.error.message : "Không thể tải thông báo."}</p>
+						<InlineMessage tone="error">
+							{listQuery.error instanceof Error ? listQuery.error.message : "Không thể tải thông báo."}
+						</InlineMessage>
 						<button type="button" onClick={() => void listQuery.refetch()}>
 							Thử lại
 						</button>

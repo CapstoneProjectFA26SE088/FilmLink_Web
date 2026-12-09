@@ -4,6 +4,7 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from "
 import { usePathname, useRouter } from "next/navigation";
 import { BookOpenCheck, ClipboardList, Gauge, UserRound, UsersRound } from "lucide-react";
 import { WorkspaceShell } from "@/components/shared/layout/workspace-shell";
+import { InlineMessage } from "@/components/shared/feedback/inline-message";
 import type { Account } from "@/components/shared/model";
 import { clearAppQueryCache } from "@/lib/query-provider";
 import styles from "./moderator-workspace.module.css";
@@ -75,7 +76,7 @@ export function ModeratorWorkspace({ children }: { children: ReactNode }) {
 	}
 
 	if (loading) return <main className={styles.authState} role="status">Đang xác thực quyền Moderator…</main>;
-	if (error) return <main className={styles.authState} role="alert">{error}</main>;
+	if (error) return <main className={styles.authState}><InlineMessage tone="error">{error}</InlineMessage></main>;
 	if (!account) return null;
 
 	return (

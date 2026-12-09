@@ -522,9 +522,10 @@ export function PhotographerOrderDetail({ orderId }: { orderId: number }) {
 						<OrderPaymentPanel order={order} onPaymentSettled={() => void orderQuery.refetch()} />
 					) : null}
 
-					{order.status === "AWAITING_MACHINE_ASSIGNMENT" || order.status === "IN_PROCESSING" ? (
+					{order.scheduleChanges.length > 0 || order.status === "AWAITING_MACHINE_ASSIGNMENT" || order.status === "IN_PROCESSING" ? (
 						<ScheduleChangeAnswer
 							orderId={order.id}
+							changes={order.scheduleChanges}
 							onAnswered={() => {
 								void orderQuery.refetch();
 								void queryClient.invalidateQueries({ queryKey: ["photographer", "orders"] });

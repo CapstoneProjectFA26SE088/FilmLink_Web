@@ -15,6 +15,7 @@ import { useRouter, useSearchParams } from "next/navigation"
 import Link from "next/link"
 import { cn } from "cn"
 
+import { InlineMessage } from "@/components/shared/feedback/inline-message"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import {
@@ -220,7 +221,7 @@ export function RegisterForm({
                     · còn <strong className="tabular-nums">{attemptsRemaining}/{OTP_MAX_ATTEMPTS}</strong> lần thử.
                   </FieldDescription>
                 </Field>
-                {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
+                {error ? <InlineMessage tone="error">{error}</InlineMessage> : null}
                 {notice ? <p role="status" className="text-sm text-muted-foreground">{notice}</p> : null}
                 <Field>
                   <Button type="submit" disabled={!hydrated || pending || attemptsRemaining <= 0}>
@@ -326,7 +327,7 @@ export function RegisterForm({
                     </FieldLabel>
                   </FieldContent>
                 </Field>
-                {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
+                {error ? <InlineMessage tone="error">{error}</InlineMessage> : null}
                 {notice ? <p role="status" className="text-sm text-muted-foreground">{notice}</p> : null}
                 <Field>
                   <Button type="submit" disabled={!hydrated || pending}>

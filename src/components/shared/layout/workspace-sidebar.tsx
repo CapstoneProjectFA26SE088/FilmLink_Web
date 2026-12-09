@@ -18,6 +18,7 @@ import {
 	DropdownMenuSeparator,
 	DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { InlineMessage } from "@/components/shared/feedback/inline-message";
 import type { Account } from "../model";
 import { navigation } from "../model";
 
@@ -158,7 +159,7 @@ export function WorkspaceSidebar({
 										{logoutPending ? "Đang đăng xuất…" : "Đăng xuất"}
 									</DropdownMenuItem>
 								</DropdownMenuGroup>
-								{logoutError && <p className="px-2 py-1 text-xs text-destructive" role="alert">{logoutError}</p>}
+								{logoutError && <InlineMessage tone="error" className="mx-2">{logoutError}</InlineMessage>}
 							</DropdownMenuContent>
 						</DropdownMenu>
 				</div>

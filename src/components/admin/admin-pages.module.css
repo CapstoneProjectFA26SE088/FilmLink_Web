@@ -28,7 +28,6 @@
 .reindexResult > div + div { border-left: 1px solid var(--border); }
 .reindexResult span { color: var(--text-muted); font-size: .68rem; }
 .reindexResult strong { overflow-wrap: anywhere; font-size: .82rem; font-weight: 600; }
-.reindexError { display: grid; gap: .28rem; margin: 0; padding: .75rem 1rem; border-top: 1px solid var(--border); color: var(--destructive); background: color-mix(in srgb,var(--destructive) 9%,var(--surface)); font-size: .73rem; line-height: 1.45; }
 .tools { display: flex; flex-wrap: wrap; gap: .55rem; padding: .8rem 1rem; }
 .search { width: min(calc(100% - 1.35rem - 2px), calc(23rem - 1.35rem - 2px)); min-height: 2.25rem; padding: 0 .65rem; border: 1px solid var(--border); border-radius: .5rem; color: var(--foreground); background: var(--surface); font: inherit; font-size: .76rem; }
 .select { min-height: 2.25rem; padding: 0 .65rem; border: 1px solid var(--border); border-radius: .5rem; color: var(--foreground); background: var(--surface); font: inherit; font-size: .76rem; }
@@ -66,6 +65,7 @@
 .dialog p { margin: -.45rem 0 0; color: var(--text-secondary); font-size: .76rem; line-height: 1.45; }
 .details { display: grid; gap: .7rem; padding: .85rem; border: 1px solid var(--border); border-radius: .6rem; background: var(--surface-muted); }
 .detailLine { display: flex; justify-content: space-between; gap: .8rem; color: var(--text-secondary); font-size: .75rem; }
+.detailLine span { min-width: 0; overflow-wrap: anywhere; }
 .detailLine strong { max-width: 70%; color: var(--foreground); font-weight: 550; text-align: right; overflow-wrap: anywhere; }
 .tabs { display: flex; flex-wrap: wrap; gap: .4rem; padding: .75rem 1rem; border-bottom: 1px solid var(--border); }
 .tab { min-height: 2.1rem; padding: 0 .7rem; border: 1px solid transparent; border-radius: .5rem; color: var(--text-secondary); background: transparent; font: inherit; font-size: .74rem; cursor: pointer; }
@@ -78,9 +78,6 @@
 .quickLink small { color: var(--text-muted); font-size: .68rem; }
 .inlineLink,.tableLink { display: inline-flex; align-items: center; gap: .3rem; color: var(--primary); font-size: .72rem; font-weight: 550; text-decoration: none; white-space: nowrap; }
 .inlineLink:hover,.tableLink:hover { text-decoration: underline; }
-.errorMessage,.successMessage { margin: .7rem 1rem; padding: .65rem .8rem; border-radius: .5rem; font-size: .75rem; line-height: 1.4; }
-.errorMessage { color: var(--destructive); background: color-mix(in srgb,var(--destructive) 9%,var(--surface)); }
-.successMessage { color: var(--success-foreground); background: var(--success-soft); }
 .dialog textarea.field { width: calc(100% - 1.3rem - 2px); min-height: 5rem; padding-top: .55rem; resize: vertical; }
 
 @media(max-width:900px) { .columns { grid-template-columns: 1fr; } }
@@ -94,7 +91,7 @@
 	.table { min-width: 38rem; }
 	.formGrid { grid-template-columns: 1fr; }
 	.reindexBody { grid-template-columns: auto minmax(0,1fr); }
-	.reindexBody > button { grid-column: 1 / -1; width: 100%; }
+	.reindexBody > button { box-sizing: border-box; grid-column: 1 / -1; width: 100%; }
 	.reindexResult { grid-template-columns: 1fr; }
 	.reindexResult > div + div { border-top: 1px solid var(--border); border-left: 0; }
 }

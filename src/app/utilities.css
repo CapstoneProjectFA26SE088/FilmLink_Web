@@ -7,6 +7,7 @@
 .user-app *::after {
   box-sizing: content-box;
 }
+.user-app [data-slot="state-panel"] { box-sizing: border-box; }
 
 .user-app {
   --user-sidebar-expanded-width: 14rem;
@@ -413,9 +414,9 @@
 .subpage-section h1 { font-size: clamp(1.55rem, 2.4vw, 1.9rem); }
 .subpage-title-row p, .account-description { margin: 0.5rem 0 0; color: var(--text-secondary); font-size: 0.86rem; }
 .service-total { padding: 0.35rem 0.6rem; border-radius: 999px; color: var(--text-secondary); background: var(--surface-muted); font-size: 0.7rem; white-space: nowrap; }
-.service-search { position: relative; display: block; max-width: 30rem; margin-bottom: 1.25rem; }
+.service-search { position: relative; display: flex; max-width: 30rem; align-items: center; gap: .5rem; margin-bottom: 1.25rem; }
 .service-search > svg { position: absolute; z-index: 1; top: 50%; left: 0.8rem; width: 1rem; height: 1rem; color: var(--text-muted); transform: translateY(-50%); }
-.service-search [data-slot="input"] { width: calc(100% - 3.5rem); padding-left: 2.5rem; }
+.service-search [data-slot="input"] { min-width: 0; width: auto; flex: 1; padding-left: 2.5rem; }
 .subpage-section > .service-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .empty-state { display: flex; align-items: center; flex-direction: column; gap: 0.45rem; padding: 3rem 1rem; border: 1px dashed var(--border-strong); border-radius: 0.9rem; color: var(--text-secondary); }
 .empty-state svg { width: 1.4rem; height: 1.4rem; margin-bottom: 0.3rem; color: var(--text-muted); }
@@ -1122,7 +1123,7 @@ button.community-feed-action:hover, button.community-feed-action:focus-visible {
 .archive-preview span { display: block; padding: .5rem; font-size: .65rem; }
 .assistant-fallback { display: block; margin-top: .4rem; color: var(--text-muted); }
 .assistant-citations { margin: .45rem 0 0; padding-left: 1rem; color: var(--text-secondary); font-size: .65rem; }
-.assistant-error { display: flex; width: min(42rem, 100%); align-items: center; justify-content: space-between; gap: .6rem; margin: .5rem auto; color: var(--destructive); font-size: .7rem; }
+.assistant-error { width: min(42rem, 100%); margin: .5rem auto; }
 @media (max-width: 760px) {
   .archive-grid, .archive-preview-grid { grid-template-columns: 1fr; }
   .archive-metadata { grid-template-columns: repeat(2, minmax(0, 1fr)); }

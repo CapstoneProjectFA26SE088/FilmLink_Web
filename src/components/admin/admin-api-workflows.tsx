@@ -15,6 +15,7 @@ import { StatePanel } from "@/components/shared/feedback/state-panel";
 import { LAB_APPLICATION_STATUS_MAP, labApplicationStatusLabel } from "@/components/shared/status/labels";
 import { LabApplicationStatusBadge } from "@/components/shared/status/status-badge";
 import { adminApi } from "@/lib/admin-api";
+import { useLabReviewRefresh } from "./admin-workspace";
 import { formatDateOnly } from "@/lib/format";
 import styles from "./admin-pages.module.css";
 
@@ -69,10 +70,10 @@ function LabApplicationDialog({
 	const reasonTooShort = reason.trim().length < REJECT_REASON_MIN;
 	return (
 		<Dialog open onOpenChange={(open) => { if (!open && !saving) onClose(); }}>
-			<DialogContent showCloseButton={false} className="max-h-[88vh] overflow-y-auto sm:max-w-xl">
+			<DialogContent showCloseButton={false} className="max-h-[88vh] overflow-x-hidden overflow-y-auto [overflow-wrap:anywhere] sm:max-w-xl">
 				<DialogHeader>
 					<p className={styles.eyebrow}>{application.applicationCode}</p>
-					<DialogTitle className="text-lg">{application.labName}</DialogTitle>
+					<DialogTitle className="text-lg break-words">{application.labName}</DialogTitle>
 					<DialogDescription>
 						{[application.addressLine, application.district, application.province].filter(Boolean).join(", ")}
 					</DialogDescription>
@@ -157,6 +158,7 @@ export function AdminLabApplicationsPage() {
 	const [result, setResult] = useState<Page<LabApplication> | null>(null);
 	const [status, setStatus] = useState("");
 	const [page, setPage] = useState(0);
+	const refreshReviewCount = useLabReviewRefresh();
 	const [selected, setSelected] = useState<LabApplication | null>(null);
 	const [reason, setReason] = useState("");
 	const [accountEmail, setAccountEmail] = useState("");
@@ -245,6 +247,7 @@ export function AdminLabApplicationsPage() {
 				method: "POST",
 				body: JSON.stringify(body),
 			});
+			refreshReviewCount?.();
 			const ownerEmail = accountEmail.trim() || selected.contactEmail;
 			setNotice(action === "approve"
 				? {
@@ -458,8 +461,8 @@ export function AdminSystemParametersPage() {
 				</div>
 				<Button variant="outline" disabled={loading} onClick={reload}>Tải lại</Button>
 			</header>
-			{error ? <p className={styles.errorMessage} role="alert">{error}</p> : null}
-			{notice ? <p className={styles.successMessage} role="status">{notice}</p> : null}
+			{error ? <InlineMessage tone="error">{error}</InlineMessage> : null}
+			{notice ? <InlineMessage tone="success" className="mb-4">{notice}</InlineMessage> : null}
 			<section className={styles.panel}>
 				{loading ? (
 					<p className={styles.empty}>Đang tải tham số…</p>
@@ -557,8 +560,8 @@ export function AdminCreateAccountForm() {
 						<input className={styles.field} maxLength={15} value={form.phoneNumber} onChange={(e) => setForm({ ...form, phoneNumber: e.target.value })} />
 					</label>
 				</div>
-				{error ? <p className={styles.errorMessage} role="alert">{error}</p> : null}
-				{notice ? <p className={styles.successMessage} role="status">{notice}</p> : null}
+				{error ? <InlineMessage tone="error">{error}</InlineMessage> : null}
+				{notice ? <InlineMessage tone="success" className="mb-4">{notice}</InlineMessage> : null}
 				<div className={styles.formActions}>
 					<Button type="submit" disabled={busy}>{busy ? "Đang tạo…" : "Tạo tài khoản"}</Button>
 				</div>

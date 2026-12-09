@@ -229,6 +229,17 @@ export const OrderStatusSchema = z.enum([
   "SUSPENDED",
 ]);
 
+export const ScheduleChangeSchema = z.object({
+  id: PositiveIdSchema,
+  serviceOrderId: PositiveIdSchema,
+  stepApplied: z.string().min(1),
+  oldPromisedAt: z.string().nullable().optional().default(null),
+  newPromisedAt: z.string().nullable().optional().default(null),
+  requiresResponse: z.boolean(),
+  responseDueAt: z.string().nullable().optional().default(null),
+  customerResponseStatus: z.enum(["WAIT", "CANCEL", "TRANSFER"]).nullable().optional(),
+});
+
 export const OrderSummarySchema = z
   .object({
     id: PositiveIdSchema,
@@ -241,6 +252,7 @@ export const OrderSummarySchema = z
     finalTotalVnd: z.number().int().nonnegative().nullable().optional().default(null),
     expectedReturnAt: z.string().nullable().optional().default(null),
     promisedReturnAt: z.string().nullable().optional().default(null),
+    scheduleChanges: z.array(ScheduleChangeSchema).optional().default([]),
     createdAt: z.string().min(1),
   });
 
@@ -359,6 +371,7 @@ export const OrderDetailSchema = z
         }),
     ),
     payment: ServiceOrderPaymentSchema.nullable().optional().default(null),
+    scheduleChanges: z.array(ScheduleChangeSchema).optional().default([]),
     createdAt: z.string().min(1),
   });
 
@@ -909,16 +922,6 @@ export const PayoutResponseSchema = z.object({
 });
 
 export const PayoutPageSchema = createPageResponseSchema(PayoutResponseSchema);
-
-export const ScheduleChangeSchema = z.object({
-  id: PositiveIdSchema,
-  serviceOrderId: PositiveIdSchema,
-  stepApplied: z.string().min(1),
-  oldPromisedAt: z.string().nullable().optional().default(null),
-  newPromisedAt: z.string().nullable().optional().default(null),
-  requiresResponse: z.boolean(),
-  responseDueAt: z.string().nullable().optional().default(null),
-});
 
 export const MachineIncidentSchema = z.object({
   id: PositiveIdSchema,

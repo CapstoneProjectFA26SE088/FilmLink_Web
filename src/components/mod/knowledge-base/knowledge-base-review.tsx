@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { BookOpenCheck, CircleCheck, Info, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { InlineMessage } from "@/components/shared/feedback/inline-message";
 import { articleFixtures, readDemoArticles, saveDemoArticles, type ExpertArticle } from "@/components/shared/expert-demo/demo-session";
 import styles from "../moderator-workspace.module.css";
 
@@ -46,7 +47,7 @@ export function KnowledgeBaseReview() {
 					<p className={styles.contentQuote}>{article.content}</p>
 					<div className={styles.reviewForm}>
 						<label className={styles.reviewField}><span className={styles.fieldLabel}>Lý do từ chối (bắt buộc nếu từ chối)</span><textarea className={styles.textarea} maxLength={500} value={reasons[article.id] ?? ""} onChange={(event) => { setReasons((current) => ({ ...current, [article.id]: event.target.value })); setError((current) => ({ ...current, [article.id]: "" })); }} placeholder="Nêu nội dung cần bổ sung hoặc chưa phù hợp…" /></label>
-						{error[article.id] && <p className={styles.error} role="alert">{error[article.id]}</p>}
+						{error[article.id] && <InlineMessage tone="error">{error[article.id]}</InlineMessage>}
 						<div className={styles.formActions}><Button size="sm" variant="outline" onClick={() => review(article.id, "Từ chối")}><X data-icon="inline-start" />Từ chối</Button><Button size="sm" onClick={() => review(article.id, "Đã duyệt")}><CircleCheck data-icon="inline-start" />Duyệt vào Knowledge Base</Button></div>
 					</div>
 				</article>)}</div> : <p className={styles.empty}>Không có đề xuất nào đang chờ.</p>}

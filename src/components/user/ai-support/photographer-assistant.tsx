@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import { useRouter, useSearchParams } from "next/navigation";
 import { Film, History, LoaderCircle, MessageSquarePlus, Send, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { InlineMessage } from "@/components/shared/feedback/inline-message";
 import { Input } from "@/components/ui/input";
 import {
 	Sidebar,
@@ -322,14 +323,14 @@ export function PhotographerAssistant() {
 							</div>
 
 							{error ? (
-								<div className="assistant-error mt-4" role="alert">
+								<InlineMessage tone="error" className="assistant-error mt-4">
 									{error}
 									{sessionId ? (
 										<Button variant="outline" size="sm" onClick={() => void loadHistory(sessionId)}>
 											Tải lại
 										</Button>
 									) : null}
-								</div>
+								</InlineMessage>
 							) : null}
 						</div>
 

@@ -3,6 +3,7 @@
 import { createContext, useContext, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
+import { InlineMessage } from "@/components/shared/feedback/inline-message";
 import { WorkspaceShell } from "@/components/shared/layout/workspace-shell";
 import { photographerExpertNavigation, photographerNavigation, type Account, type Section, type ServiceOrder } from "@/components/shared/model";
 import { getExpertAccessState, isExpertRole, nonExpertHome } from "@/lib/expert-access";
@@ -196,7 +197,7 @@ export function UserWorkspace({ children, mode = "user" }: { children: ReactNode
 				{expertAccessState === "request-error" && (
 					<>
 						<h1 className="text-lg font-semibold">Chưa thể mở không gian chuyên gia</h1>
-						<p className="mt-2 text-sm text-destructive" role="alert">{accountRequestError}</p>
+						<InlineMessage tone="error" className="mt-2">{accountRequestError}</InlineMessage>
 						<Button className="mt-4" type="button" onClick={() => setAccountRequestKey((key) => key + 1)}>Thử lại</Button>
 					</>
 				)}

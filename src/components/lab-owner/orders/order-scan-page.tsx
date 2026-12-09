@@ -96,7 +96,7 @@ export function OrderScanPage({ orderId }: { orderId: string }) {
 				const result = await labOwnerApi<ScanFile[]>(`lab/orders/${orderId}/rolls/${roll.id}/scans`, { method: "POST", body });
 				setUploaded((current) => ({ ...current, [roll.id]: result }));
 				setFiles((current) => ({ ...current, [roll.id]: [] }));
-				succeed(`Đã tải ${result.length} ảnh xem trước.`);
+				succeed(`Đã tải ${selected.length} ảnh. Cuộn hiện có ${result.length} ảnh xem trước.`);
 				await load();
 			} catch (cause) {
 				fail(cause instanceof Error ? cause.message : "Không tải được ảnh xem trước.");

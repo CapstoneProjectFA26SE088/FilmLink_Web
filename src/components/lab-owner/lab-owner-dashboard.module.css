@@ -23,7 +23,8 @@
 .searchBox svg { width: 0.95rem; height: 0.95rem; flex: 0 0 auto; }
 .searchBox input { height: 2rem; border: 0; background: transparent; font-size: 0.72rem; box-shadow: none; }
 .searchBox input:focus-visible { outline: none; box-shadow: none; }
-.statusFilter select { width: 100%; height: 2.35rem; padding: 0 0.65rem; border: 1px solid var(--border); border-radius: 0.45rem; color: var(--foreground); background: var(--surface); font: inherit; font-size: 0.72rem; }
+.statusFilter { min-width: 0; }
+.statusFilter select { box-sizing: border-box; min-width: 0; max-width: 100%; width: 100%; height: 2.35rem; padding: 0 0.65rem; border: 1px solid var(--border); border-radius: 0.45rem; color: var(--foreground); background: var(--surface); font: inherit; font-size: 0.72rem; }
 .statusFilter select:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 .tableViewport { width: 100%; overflow-x: auto; }
 .ordersTable { width: 100%; border-collapse: collapse; text-align: left; font-size: 0.72rem; }
@@ -45,7 +46,7 @@
 .rail { display: flex; min-width: 0; flex-direction: column; gap: 1.3rem; padding: 1.35rem 0 0 1.35rem; border-left: 1px solid var(--border); }
 .actionsSection { padding-bottom: 0.1rem; }
 .actionList { display: flex; flex-direction: column; gap: 0.5rem; }
-.actionList button { width: 100%; min-height: 2.55rem; justify-content: center; font-size: 0.7rem; }
+.actionList button { box-sizing: border-box; width: 100%; min-height: 2.55rem; justify-content: center; font-size: 0.7rem; }
 .revenueSection { padding-top: 0.1rem; }
 .revenueItem + .revenueItem { margin-top: 0.85rem; }
 .revenueItem > div:first-child { display: flex; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.4rem; font-size: 0.68rem; }
@@ -53,9 +54,6 @@
 .progressTrack { height: 0.48rem; overflow: hidden; border-radius: 999px; background: var(--surface-hover); }
 .progressTrack span { display: block; height: 100%; border-radius: inherit; background: var(--success); }
 .loading, .workspaceError { display: grid; min-height: 100vh; place-items: center; padding: 1.5rem; color: var(--text-secondary); }
-.workspaceError > div { max-width: 30rem; padding: 1.3rem; border: 1px solid var(--border); border-radius: 0.8rem; background: var(--surface); }
-.workspaceError h1 { margin: 0 0 0.45rem; color: var(--foreground); font-size: 1.15rem; }
-.workspaceError p { margin: 0; font-size: 0.85rem; }
 .dialogScrim { position: fixed; z-index: 60; inset: 0; display: grid; place-items: center; padding: 1rem; background: rgb(0 0 0 / 38%); }
 .orderDialog { position: relative; width: min(100%, 27rem); padding: 1.5rem; border: 1px solid var(--border); border-radius: 0.9rem; color: var(--foreground); background: var(--surface); box-shadow: 0 1.5rem 4rem rgb(0 0 0 / 18%); }
 .orderDialog h2 { margin: 0 0 1.1rem; font-size: 1.3rem; }

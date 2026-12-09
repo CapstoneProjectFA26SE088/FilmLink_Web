@@ -1,5 +1,6 @@
 "use client";
 
+import { TriangleAlert } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { FilePicker } from "@/components/shared/feedback/file-picker";
 import { Button } from "@/components/ui/button";
@@ -37,7 +38,7 @@ export function RollDamageForm({ rolls, busy, onSubmit }: Props) {
 	}
 
 	return <details className={styles.panel}>
-		<summary className={styles.panelHeader}>Báo cuộn phim hỏng</summary>
+		<summary className={`${styles.panelHeader} cursor-pointer`}><span className="inline-flex items-center gap-2 font-semibold text-destructive"><TriangleAlert aria-hidden="true" className="size-4" />Báo cuộn phim hỏng</span></summary>
 		<form className={styles.detailBody} onSubmit={report}>
 			<p>Hệ thống sẽ miễn phí cuộn hỏng, tính lại tổng đơn và hoàn phần thanh toán trực tuyến dư nếu có.</p>
 			<label className={styles.fieldLabel}>Cuộn phim

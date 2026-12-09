@@ -2,7 +2,6 @@
 
 import { useQuery } from "@tanstack/react-query";
 import {
-	AlertCircle,
 	ArrowRight,
 	ChevronLeft,
 	ChevronRight,
@@ -18,6 +17,7 @@ import {
 import { type FormEvent, useState } from "react";
 import { LabFilterBar } from "@/components/shared/services/lab-filter-bar";
 import { SignedMediaImage } from "@/components/shared/media/signed-media-image";
+import { InlineMessage } from "@/components/shared/feedback/inline-message";
 import type { Section } from "@/components/shared/model";
 import { Button } from "@/components/ui/button";
 import {
@@ -48,7 +48,7 @@ type PageResult<T> = {
 type LabDetail = LabSummary & {
 	description?: string | null;
 	openingHours: {
-		dayOfWeek: string;
+		dayOfWeek: string | number;
 		closed: boolean;
 		opensAt: string | null;
 		closesAt: string | null;
@@ -91,6 +91,28 @@ const money = new Intl.NumberFormat("vi-VN", {
 	currency: "VND",
 	maximumFractionDigits: 0,
 });
+
+const WEEKDAY_LABELS: Record<string, string> = {
+	"1": "Thứ Hai",
+	"2": "Thứ Ba",
+	"3": "Thứ Tư",
+	"4": "Thứ Năm",
+	"5": "Thứ Sáu",
+	"6": "Thứ Bảy",
+	"7": "Chủ nhật",
+	MONDAY: "Thứ Hai",
+	TUESDAY: "Thứ Ba",
+	WEDNESDAY: "Thứ Tư",
+	THURSDAY: "Thứ Năm",
+	FRIDAY: "Thứ Sáu",
+	SATURDAY: "Thứ Bảy",
+	SUNDAY: "Chủ nhật",
+};
+
+function weekdayLabel(day: string | number) {
+	const value = String(day);
+	return WEEKDAY_LABELS[value.trim().toUpperCase()] ?? value;
+}
 
 async function getJson<T>(url: string): Promise<T> {
 	const response = await fetch(url, { cache: "no-store" });
@@ -272,9 +294,7 @@ export function ServicesSection({
 			/>
 
 			{detailError && (
-				<div role="alert" className="guest-api-error">
-					{detailError}
-				</div>
+				<InlineMessage tone="error">{detailError}</InlineMessage>
 			)}
 
 			{loading ? (
@@ -291,14 +311,10 @@ export function ServicesSection({
 					))}
 				</div>
 			) : error ? (
-				<div className="guest-featured-error" role="alert">
-					<div>
-						<AlertCircle aria-hidden="true" />
-						<div>
-							<strong>Không tải được danh sách Film Lab</strong>
-							<p>{error}</p>
-						</div>
-					</div>
+				<div className="guest-featured-error">
+					<InlineMessage tone="error" title="Không tải được danh sách Film Lab" className="min-w-0 flex-1">
+						{error}
+					</InlineMessage>
 					<Button
 						type="button"
 						variant="outline"
@@ -466,16 +482,16 @@ export function ServicesSection({
 							{selectedLab.description && <p>{selectedLab.description}</p>}
 							<section>
 								<h3>Giờ hoạt động</h3>
-								<div className="guest-hours">
+								{selectedLab.openingHours.length ? <div className="guest-hours">
 									{selectedLab.openingHours.map((hour) => (
 										<span key={hour.dayOfWeek}>
-											<strong>{hour.dayOfWeek}</strong>
+											<strong>{weekdayLabel(hour.dayOfWeek)}</strong>
 											{hour.closed
 												? "Đóng cửa"
 												: `${hour.opensAt} – ${hour.closesAt}`}
 										</span>
 									))}
-								</div>
+								</div> : <InlineMessage tone="info">Lab chưa cập nhật giờ hoạt động.</InlineMessage>}
 							</section>
 							<section>
 								<h3>Gói đang mở bán</h3>
@@ -509,7 +525,7 @@ export function ServicesSection({
 											</article>
 										))
 									) : (
-										<p>Lab chưa có gói đang mở bán.</p>
+										<InlineMessage tone="info">Lab chưa có gói đang mở bán.</InlineMessage>
 									)}
 								</div>
 							</section>

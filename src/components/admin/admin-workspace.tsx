@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { clearAppQueryCache } from "@/lib/query-provider";
+import { adminApi } from "@/lib/admin-api";
 import {
 	Building2,
 	ChartNoAxesCombined,
@@ -20,6 +21,7 @@ import {
 	type LucideIcon,
 } from "lucide-react";
 import { WorkspaceShell } from "@/components/shared/layout/workspace-shell";
+import { InlineMessage } from "@/components/shared/feedback/inline-message";
 import type { Account } from "@/components/shared/model";
 import styles from "./admin-pages.module.css";
 
@@ -86,6 +88,12 @@ const pathBySection: Record<AdminSection, string> = {
 	"knowledge-base": "/admin/knowledge-base",
 };
 
+const LabReviewRefreshContext = createContext<(() => void) | null>(null);
+
+export function useLabReviewRefresh() {
+	return useContext(LabReviewRefreshContext);
+}
+
 export function AdminWorkspace({ children }: { children: ReactNode }) {
 	const pathname = usePathname();
 	const router = useRouter();
@@ -93,6 +101,8 @@ export function AdminWorkspace({ children }: { children: ReactNode }) {
 	const [loading, setLoading] = useState(true);
 	const [error, setError] = useState<string | null>(null);
 	const active = useMemo(() => sectionByPath[pathname] ?? "overview", [pathname]);
+	const [pendingLabs, setPendingLabs] = useState<number | null>(null);
+	const [reviewRevision, setReviewRevision] = useState(0);
 	const initials = (account?.fullName || account?.email || "AD").split(/\s+/).slice(0, 2).map((word) => word[0]).join("").toUpperCase();
 
 	useEffect(() => {
@@ -124,6 +134,20 @@ export function AdminWorkspace({ children }: { children: ReactNode }) {
 		return () => controller.abort();
 	}, [router]);
 
+	useEffect(() => {
+		if (!account) return;
+		let cancelled = false;
+		adminApi<{ totalElements: number }>("admin/lab-applications?status=PENDING_REVIEW&page=0&size=1")
+			.then((result) => { if (!cancelled) setPendingLabs(result.totalElements); })
+			.catch(() => { if (!cancelled) setPendingLabs(null); });
+		return () => { cancelled = true; };
+	}, [account, pathname, reviewRevision]);
+
+	const items = useMemo(
+		() => navigationItems.map((item) => item.id === "labs" && pendingLabs ? { ...item, label: `${item.label} (${pendingLabs})` } : item),
+		[pendingLabs],
+	);
+
 	async function logout() {
 		const response = await fetch("/api/auth/logout", { method: "POST", cache: "no-store" });
 		if (!response.ok) throw new Error("Chưa thể đăng xuất. Vui lòng thử lại.");
@@ -133,7 +157,7 @@ export function AdminWorkspace({ children }: { children: ReactNode }) {
 	}
 
 	if (loading) return <main className={styles.loading} role="status">Đang xác thực quyền quản trị…</main>;
-	if (error) return <main className={styles.loading} role="alert">{error}</main>;
+	if (error) return <main className={styles.loading}><InlineMessage tone="error">{error}</InlineMessage></main>;
 	if (!account) return null;
 
 	return (
@@ -144,12 +168,14 @@ export function AdminWorkspace({ children }: { children: ReactNode }) {
 			homeHref="/admin"
 			accountRoleLabel="Quản trị viên"
 			accountInitials={initials}
-			navigationItems={navigationItems}
+			navigationItems={items}
 			communityNote={false}
 			onLogout={logout}
 			onNavigate={(section) => router.push(pathBySection[section as AdminSection] ?? "/admin")}
 		>
-			{children}
+			<LabReviewRefreshContext.Provider value={() => setReviewRevision((value) => value + 1)}>
+				{children}
+			</LabReviewRefreshContext.Provider>
 		</WorkspaceShell>
 	);
 }

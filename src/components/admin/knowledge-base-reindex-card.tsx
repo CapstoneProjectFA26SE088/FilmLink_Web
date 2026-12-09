@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { DatabaseZap } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { InlineMessage } from "@/components/shared/feedback/inline-message";
 import {
 	Dialog,
 	DialogClose,
@@ -87,11 +88,13 @@ export function KnowledgeBaseReindexCard() {
 				</div>
 			)}
 			{failure && (
-				<div className={styles.reindexError} role="alert">
-					<strong>{failure.uncertain ? "Chưa thể xác nhận kết quả." : "Không thể bắt đầu tác vụ."}</strong>
-					<span>{failure.message}</span>
-					{failure.uncertain && <span>Kết nối chỉ chờ tối đa 20 giây; dịch vụ có thể đã nhận yêu cầu và vẫn đang chạy hoặc đã hoàn thành một phần. Không chạy lại ngay—hãy kiểm tra trạng thái backend trước.</span>}
-				</div>
+				<InlineMessage
+					tone="error"
+					title={failure.uncertain ? "Chưa thể xác nhận kết quả." : "Không thể bắt đầu tác vụ."}
+				>
+					{failure.message}
+					{failure.uncertain && <p>Kết nối chỉ chờ tối đa 20 giây; dịch vụ có thể đã nhận yêu cầu và vẫn đang chạy hoặc đã hoàn thành một phần. Không chạy lại ngay—hãy kiểm tra trạng thái backend trước.</p>}
+				</InlineMessage>
 			)}
 
 			<Dialog open={confirmationOpen} onOpenChange={setConfirmationOpen}>
