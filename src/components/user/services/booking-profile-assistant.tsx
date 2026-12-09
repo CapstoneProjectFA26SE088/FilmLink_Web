@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Sparkles, SlidersHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { StitchDropdown } from "@/components/shared/stitch-dropdown";
 import { InlineMessage } from "@/components/shared/feedback/inline-message";
 import { StatusBadge } from "@/components/shared/status/status-badge";
 import {
@@ -291,24 +292,24 @@ export function BookingProfileAssistant({
 									</label>
 								);
 							})}
-							<label className="grid gap-1 text-xs">
+							<div className="grid gap-1 text-xs">
 								<span className="font-medium">{PROFILE_FIELD_LABELS.paperSurface}</span>
-								<select
+								<StitchDropdown
+									ariaLabel={PROFILE_FIELD_LABELS.paperSurface}
 									disabled={disabled}
 									value={activeProfile.print.paperSurface ?? ranges.defaultPaperSurface}
-									onChange={(event) => updatePaperSurface(event.target.value as PaperSurface)}
-									className="rounded-md border border-border bg-surface px-2 py-1.5 text-sm"
-								>
-									{ranges.paperSurfaces.map((surface) => (
-										<option key={surface} value={surface}>
-											{PAPER_SURFACE_LABELS[surface] ?? surface}
-										</option>
-									))}
-								</select>
+									onValueChange={(value) => {
+										if (value) updatePaperSurface(value as PaperSurface);
+									}}
+									options={ranges.paperSurfaces.map((surface) => ({
+										value: surface,
+										label: PAPER_SURFACE_LABELS[surface] ?? surface,
+									}))}
+								/>
 								{suggestionMeta?.explanations?.paperSurface ? (
 									<small className="text-muted-foreground">{suggestionMeta.explanations.paperSurface}</small>
 								) : null}
-							</label>
+							</div>
 						</div>
 					</div>
 				</div>

@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, CalendarDays, CheckCircle2, Clock3 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { StitchDropdown } from "@/components/shared/stitch-dropdown";
 import { InlineMessage } from "@/components/shared/feedback/inline-message";
 import {
 	consignmentApi,
@@ -198,35 +199,35 @@ export function ConsignmentBookingForm({
 								placeholder="Ví dụ: Canon AE-1 Program + 50mm f/1.8"
 							/>
 						</label>
-						<label className="marketplace-field">
-							Loại sản phẩm
-							<select
-								className="marketplace-select"
+						<div className="marketplace-field">
+							<span>Loại sản phẩm</span>
+							<StitchDropdown
+								ariaLabel="Loại sản phẩm"
 								value={itemType}
-								onChange={(event) => setItemType(event.target.value as ConsignmentItemType)}
-							>
-								<option value="CAMERA_BODY">Thân máy ảnh</option>
-								<option value="LENS">Ống kính</option>
-								<option value="FILM">Cuộn phim</option>
-							</select>
-						</label>
-						<label className="marketplace-field">
-							Film Lab nhận ký gửi
-							<select
-								className="marketplace-select"
-								value={activeLabId ?? ""}
-								onChange={(event) => {
-									setSelectedLabId(Number(event.target.value) || null);
+								onValueChange={(value) => setItemType(value as ConsignmentItemType)}
+								options={[
+									{ value: "CAMERA_BODY", label: "Thân máy ảnh" },
+									{ value: "LENS", label: "Ống kính" },
+									{ value: "FILM", label: "Cuộn phim" },
+								]}
+							/>
+						</div>
+						<div className="marketplace-field">
+							<span>Film Lab nhận ký gửi</span>
+							<StitchDropdown
+								ariaLabel="Film Lab nhận ký gửi"
+								placeholder="Chọn Film Lab"
+								value={activeLabId ? String(activeLabId) : ""}
+								onValueChange={(value) => {
+									setSelectedLabId(!value ? null : Number(value));
 									setSlotStartAt("");
 								}}
-							>
-								{labs.map((lab) => (
-									<option key={lab.id} value={lab.id}>
-										{lab.labName} ({lab.province})
-									</option>
-								))}
-							</select>
-						</label>
+								options={labs.map((lab) => ({
+									value: String(lab.id),
+									label: `${lab.labName} (${lab.province})`,
+								}))}
+							/>
+						</div>
 						<label className="marketplace-field">
 							Ngày hẹn
 							<Input
@@ -240,28 +241,29 @@ export function ConsignmentBookingForm({
 								}}
 							/>
 						</label>
-						<label className="marketplace-field">
-							Khung giờ trống
-							<select
-								className="marketplace-select"
-								value={activeSlot}
+						<div className="marketplace-field">
+							<span>Khung giờ trống</span>
+							<StitchDropdown
+								ariaLabel="Khung giờ trống"
 								disabled={slotsQuery.isLoading || slots.every((slot) => !slot.available)}
-								onChange={(event) => setSlotStartAt(event.target.value)}
-							>
-								{slotsQuery.isLoading ? (
-									<option value="">Đang tải khung giờ…</option>
-								) : slots.length ? (
-									slots.map((slot) => (
-										<option key={slot.slotStartAt} value={slot.slotStartAt} disabled={!slot.available}>
-											{formatSlotTimeRange(slot.slotStartAt, slot.slotEndAt)} (
-											{slot.available ? `còn ${slot.capacity - slot.bookedCount}/${slot.capacity}` : "đã đầy"})
-										</option>
-									))
-								) : (
-									<option value="">Không có khung giờ khả dụng</option>
-								)}
-							</select>
-						</label>
+								value={activeSlot}
+								onValueChange={(value) => setSlotStartAt(value)}
+								placeholder={
+									slotsQuery.isLoading
+										? "Đang tải khung giờ…"
+										: "Không có khung giờ khả dụng"
+								}
+								options={slots.map((slot) => ({
+									value: slot.slotStartAt,
+									disabled: !slot.available,
+									label: `${formatSlotTimeRange(slot.slotStartAt, slot.slotEndAt)} (${
+										slot.available
+											? `còn ${slot.capacity - slot.bookedCount}/${slot.capacity}`
+											: "đã đầy"
+									})`,
+								}))}
+							/>
+						</div>
 						<label className="marketplace-field">
 							Giá mong muốn (VNĐ, không bắt buộc)
 							<Input

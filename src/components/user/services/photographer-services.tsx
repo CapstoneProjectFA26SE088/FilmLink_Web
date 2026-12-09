@@ -4,10 +4,10 @@ import dynamic from "next/dynamic";
 import { useCallback, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeft, ArrowRight, Check, GitCompareArrows, MapPin, Search, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Camera, Check, GitCompareArrows, MapPin, RotateCcw, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
+import { LabFilterBar } from "@/components/shared/services/lab-filter-bar";
 import { InlineMessage } from "@/components/shared/feedback/inline-message";
 import { StatePanel } from "@/components/shared/feedback/state-panel";
 import { SignedMediaImage } from "@/components/shared/media/signed-media-image";
@@ -236,9 +236,24 @@ export function PhotographerServices({ initialCatalogs }: { initialCatalogs?: Ca
 			setNotice(`Chỉ có thể so sánh tối đa ${MAX_COMPARE_LABS} Film Lab cùng lúc.`);
 			return;
 		}
+		if (result.ids.length < MIN_COMPARE_LABS) {
+			setCompareOpen(false);
+		}
 		updateSearchParams((next) => {
 			if (result.ids.length) next.set("compare", serializeCompareIdsParam(result.ids));
 			else next.delete("compare");
+		});
+	}
+
+	function resetAllFilters() {
+		setNotice(null);
+		updateSearchParams((next) => {
+			next.delete("q");
+			next.delete("process");
+			next.delete("format");
+			next.delete("type");
+			next.delete("sort");
+			next.delete("page");
 		});
 	}
 
@@ -265,72 +280,40 @@ export function PhotographerServices({ initialCatalogs }: { initialCatalogs?: Ca
 	const error = labsQuery.error ? errorMessage(labsQuery.error) : null;
 
 	return (
-		<section className="subpage-section film-lab-discovery pb-20">
+		<section className="subpage-section film-lab-discovery pb-28">
 			<p className="eyebrow photographer-eyebrow">Đặt dịch vụ · Khám phá Film Lab</p>
 			<div className="subpage-title-row">
 				<div>
 					<h1>Tìm Film Lab phù hợp</h1>
 					<p>Tìm kiếm, lọc gói dịch vụ và so sánh song song 2–3 lab trước khi đặt đơn.</p>
 				</div>
-				<span className="service-total">{visibleLabs.length} lab hiển thị</span>
+				<span
+					role="status"
+					className="!box-border inline-flex items-center rounded-full bg-accent px-3.5 py-1.5 font-mono text-xs font-medium text-accent-foreground tabular-nums"
+				>
+					{visibleLabs.length} lab hiển thị
+				</span>
 			</div>
 
-			<div className="mb-3 flex items-center gap-2">
-				<div className="relative flex-1">
-					<Search
-						aria-hidden="true"
-						className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
-					/>
-					<Input
-						value={queryText}
-						onChange={(event) => updateFilterParam("q", event.target.value)}
-						placeholder="Tìm tên Film Lab, địa chỉ, quận hoặc tỉnh/thành…"
-						aria-label="Tìm kiếm Film Lab"
-						className="pl-9"
-					/>
-				</div>
-				{queryText ? (
-					<Button
-						type="button"
-						variant="ghost"
-						size="sm"
-						onClick={() => updateFilterParam("q", "")}
-					>
-						Xoá từ khoá
-					</Button>
-				) : null}
-			</div>
-
-			<div className="lab-discovery-toolbar photographer-filter-grid">
-				<Filter
-					label="Quy trình"
-					value={filmProcessId}
-					items={catalogs?.processes || []}
-					onChange={(value) => updateFilterParam("process", value)}
-				/>
-				<Filter
-					label="Khổ phim"
-					value={filmFormatId}
-					items={catalogs?.formats || []}
-					onChange={(value) => updateFilterParam("format", value)}
-				/>
-				<Filter
-					label="Loại dịch vụ"
-					value={serviceTypeId}
-					items={catalogs?.serviceTypes || []}
-					onChange={(value) => updateFilterParam("type", value)}
-				/>
-				<label className="photographer-field">
-					<span>Sắp xếp</span>
-					<select value={sort} onChange={(event) => updateFilterParam("sort", event.target.value)}>
-						<option value="price">Giá thấp trước</option>
-						{coordinates ? <option value="distance">Gần nhất</option> : null}
-					</select>
-				</label>
-				<Button type="button" variant="outline" onClick={requestLocation}>
-					<MapPin data-icon="inline-start" /> Dùng vị trí
-				</Button>
-			</div>
+			<LabFilterBar
+				ariaLabel="Bộ lọc tìm Film Lab"
+				processes={catalogs?.processes || []}
+				formats={catalogs?.formats || []}
+				serviceTypes={catalogs?.serviceTypes || []}
+				processValue={filmProcessId}
+				formatValue={filmFormatId}
+				serviceTypeValue={serviceTypeId}
+				sortValue={sort}
+				canSortByDistance={Boolean(coordinates)}
+				onProcessChange={(value) => updateFilterParam("process", value)}
+				onFormatChange={(value) => updateFilterParam("format", value)}
+				onServiceTypeChange={(value) => updateFilterParam("type", value)}
+				onSortChange={(value) => updateFilterParam("sort", value)}
+				onUseLocation={requestLocation}
+				locationLabel="Dùng vị trí"
+				searchValue={queryText}
+				onSearchChange={(value) => updateFilterParam("q", value)}
+			/>
 
 			{notice ? (
 				<InlineMessage tone="warning" className="photographer-message">
@@ -347,9 +330,32 @@ export function PhotographerServices({ initialCatalogs }: { initialCatalogs?: Ca
 						onRetry={() => void labsQuery.refetch()}
 					/>
 				) : loading ? (
-					<StatePanel variant="loading" rows={4} label="Đang tải danh sách Film Lab…" />
+					<div
+						className="grid grid-cols-1 gap-6 md:grid-cols-2"
+						aria-label="Đang tải danh sách Film Lab"
+					>
+						{[0, 1, 2, 3].map((index) => (
+							<div
+								key={index}
+								className="!box-border overflow-hidden rounded-2xl border border-border bg-surface"
+							>
+								<Skeleton className="h-44 w-full rounded-none" />
+								<div className="flex flex-col gap-3 p-5">
+									<Skeleton className="h-6 w-2/3" />
+									<Skeleton className="h-4 w-full" />
+									<div className="mt-2 flex items-center justify-between border-t border-border pt-3.5">
+										<Skeleton className="h-5 w-28" />
+										<div className="flex items-center gap-2">
+											<Skeleton className="h-8 w-24 rounded-full" />
+											<Skeleton className="h-8 w-24 rounded-full" />
+										</div>
+									</div>
+								</div>
+							</div>
+						))}
+					</div>
 				) : visibleLabs.length ? (
-					<div className="film-lab-grid">
+					<div className="grid grid-cols-1 items-stretch gap-6 md:grid-cols-2">
 						{visibleLabs.map((lab) => (
 							<LabCard
 								key={lab.id}
@@ -372,6 +378,20 @@ export function PhotographerServices({ initialCatalogs }: { initialCatalogs?: Ca
 								? "Không có Film Lab phù hợp với từ khoá hoặc bộ lọc hiện tại. Hãy thử điều chỉnh lại."
 								: "Hiện chưa có Film Lab nào đang mở bán dịch vụ."
 						}
+						action={
+							hasFilters ? (
+								<Button
+									type="button"
+									variant="outline"
+									size="sm"
+									className="!h-9 !rounded-full !px-4"
+									onClick={resetAllFilters}
+								>
+									<RotateCcw className="size-3.5" aria-hidden="true" />
+									Xoá bộ lọc
+								</Button>
+							) : undefined
+						}
 					/>
 				)}
 			</div>
@@ -390,7 +410,7 @@ export function PhotographerServices({ initialCatalogs }: { initialCatalogs?: Ca
 				>
 					Trang trước
 				</Button>
-				<span>Trang {page + 1}</span>
+				<span className="tabular-nums">Trang {page + 1}</span>
 				<Button
 					variant="outline"
 					disabled={!hasNext || loading}
@@ -403,42 +423,50 @@ export function PhotographerServices({ initialCatalogs }: { initialCatalogs?: Ca
 			{compareIds.length > 0 ? (
 				<aside
 					aria-label="Thanh so sánh Film Lab"
-					className="fixed right-4 bottom-4 left-4 z-40 mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface p-3 shadow-lg"
+					className="!box-border fixed bottom-5 left-1/2 z-40 flex w-[calc(100%-2rem)] max-w-[920px] -translate-x-1/2 flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-surface/95 px-5 py-3 shadow-xl backdrop-blur-md sm:rounded-full"
 				>
-					<div className="flex flex-wrap items-center gap-2">
-						<span className="inline-flex items-center gap-1.5 text-sm font-semibold">
-							<GitCompareArrows className="size-4 text-brand" aria-hidden="true" />
+					<div className="flex min-w-0 flex-wrap items-center gap-2">
+						<span className="inline-flex items-center gap-1.5 text-sm font-medium text-foreground tabular-nums">
+							<GitCompareArrows className="size-4 text-primary" aria-hidden="true" />
 							So sánh ({compareIds.length}/{MAX_COMPARE_LABS})
 						</span>
-						{compareIds.map((id) => (
-							<span
-								key={id}
-								className="inline-flex items-center gap-1 rounded-full border border-border bg-surface-muted px-2.5 py-1 text-xs"
-							>
-								<span>{summariesById.get(id)?.labName ?? `Lab #${id}`}</span>
-								<button
-									type="button"
-									aria-label={`Bỏ ${summariesById.get(id)?.labName ?? `Lab #${id}`} khỏi so sánh`}
-									onClick={() => handleToggleCompare(id)}
-									className="text-muted-foreground hover:text-foreground"
+						{compareIds.map((id) => {
+							const labLabel = summariesById.get(id)?.labName ?? `Lab #${id}`;
+							return (
+								<span
+									key={id}
+									className="!box-border inline-flex items-center gap-1.5 rounded-full border border-border bg-surface-muted px-3 py-1 text-xs font-medium text-foreground"
 								>
-									<X className="size-3.5" />
-								</button>
-							</span>
-						))}
+									<span className="max-w-44 truncate">{labLabel}</span>
+									<button
+										type="button"
+										aria-label={`Bỏ ${labLabel} khỏi so sánh`}
+										onClick={() => handleToggleCompare(id)}
+										className="inline-flex size-4 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-surface-hover hover:text-foreground"
+									>
+										<X className="size-3" aria-hidden="true" />
+									</button>
+								</span>
+							);
+						})}
 					</div>
 					<div className="flex items-center gap-2">
 						<Button
 							type="button"
 							variant="ghost"
 							size="sm"
-							onClick={() => updateSearchParams((next) => next.delete("compare"))}
+							className="!h-9 !rounded-full !px-3.5 text-muted-foreground hover:text-foreground"
+							onClick={() => {
+								setCompareOpen(false);
+								updateSearchParams((next) => next.delete("compare"));
+							}}
 						>
 							Xoá chọn
 						</Button>
 						<Button
 							type="button"
 							size="sm"
+							className="!box-border !h-9 !rounded-full !px-5 font-medium"
 							disabled={compareIds.length < MIN_COMPARE_LABS}
 							onClick={() => setCompareOpen(true)}
 						>
@@ -461,6 +489,11 @@ export function PhotographerServices({ initialCatalogs }: { initialCatalogs?: Ca
 					formatId: parseOptionalPositiveId(filmFormatId),
 				}}
 				onRemoveLab={handleToggleCompare}
+				onOpenLab={(labId) => {
+					setCompareOpen(false);
+					setBookingPackage(null);
+					updateSearchParams((next) => next.set("lab", String(labId)));
+				}}
 				onBookLab={(lab, preferredPackage) => {
 					setCompareOpen(false);
 					setBookingPackage(preferredPackage);
@@ -468,6 +501,19 @@ export function PhotographerServices({ initialCatalogs }: { initialCatalogs?: Ca
 				}}
 			/>
 		</section>
+	);
+}
+
+function LabCoverFallback() {
+	return (
+		<div
+			aria-hidden="true"
+			className="flex size-full items-center justify-center bg-gradient-to-br from-surface-muted via-surface-hover to-accent/50 text-muted-foreground/60"
+		>
+			<div className="flex size-14 items-center justify-center rounded-2xl border border-border/70 bg-surface/75 backdrop-blur-xs">
+				<Camera className="size-6" />
+			</div>
+		</div>
 	);
 }
 
@@ -483,38 +529,51 @@ function LabCard({
 	onOpen: () => void;
 }) {
 	const address = [lab.addressLine, lab.district, lab.province].filter(Boolean).join(", ");
+	const monogram = lab.labName.trim().slice(0, 2).toUpperCase() || "FL";
+
 	return (
-		<article className="film-lab-card">
-			<div className="film-lab-card__art">
-				{lab.coverImageUrl ? (
-					<SignedMediaImage
-						src={lab.coverImageUrl}
-						alt=""
-						decorative
-						className="absolute inset-0 z-0"
-						sizes="(max-width: 760px) 100vw, 33vw"
-					/>
-				) : null}
-				<span className="film-lab-card__monogram" aria-hidden="true">
-					{lab.labName.slice(0, 2).toUpperCase()}
+		<article
+			className={
+				compared
+					? "!box-border flex h-full flex-col overflow-hidden rounded-2xl border-2 border-primary bg-surface shadow-sm transition-colors"
+					: "!box-border flex h-full flex-col overflow-hidden rounded-2xl border border-border bg-surface transition-colors hover:border-border-strong"
+			}
+		>
+			<div className="relative h-44 overflow-hidden bg-surface-muted">
+				<SignedMediaImage
+					src={lab.coverImageUrl}
+					alt={lab.labName}
+					className="absolute inset-0 z-0"
+					sizes="(max-width: 760px) 100vw, 50vw"
+					fallback={<LabCoverFallback />}
+				/>
+				<span
+					aria-hidden="true"
+					className="!box-border absolute top-3 left-3 z-10 flex size-9 items-center justify-center rounded-lg bg-foreground/80 font-mono text-xs font-semibold text-background backdrop-blur-xs"
+				>
+					{monogram}
 				</span>
+				{lab.distanceKm != null ? (
+					<span className="!box-border absolute top-3 right-3 z-10 inline-flex items-center rounded-full border border-border/70 bg-surface/90 px-2.5 py-1 font-mono text-xs font-medium text-foreground tabular-nums backdrop-blur-xs">
+						{lab.distanceKm.toLocaleString("vi-VN", { maximumFractionDigits: 1 })} km
+					</span>
+				) : null}
 			</div>
-			<div className="film-lab-card__body">
-				<div className="film-lab-card__title">
-					<div>
-						<h2>{lab.labName}</h2>
-						<span>
-							<MapPin aria-hidden="true" /> {address}
-						</span>
+
+			<div className="!box-border flex flex-1 flex-col justify-between gap-4 p-5">
+				<div className="flex flex-col gap-1.5">
+					<h2 className="m-0 text-lg font-semibold tracking-tight text-foreground">{lab.labName}</h2>
+					<div className="flex items-start gap-1.5 text-sm text-muted-foreground">
+						<MapPin className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+						<p className="m-0 leading-snug">{address || "Đang cập nhật địa chỉ"}</p>
 					</div>
 				</div>
-				<div className="film-lab-facts">
-					{lab.distanceKm != null ? <span>{lab.distanceKm.toLocaleString("vi-VN")} km</span> : null}
-				</div>
-				<div className="film-lab-card__footer flex-wrap gap-2">
-					<strong>
-						Từ {formatMoney(lab.minPriceVnd)} <small>/ cuộn</small>
-					</strong>
+
+				<div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3.5">
+					<span className="whitespace-nowrap font-mono text-sm font-semibold text-primary tabular-nums">
+						Từ {formatMoney(lab.minPriceVnd)}{" "}
+						<span className="font-sans text-xs font-normal text-muted-foreground">/ cuộn</span>
+					</span>
 					<div className="flex items-center gap-2">
 						<Button
 							type="button"
@@ -523,8 +582,17 @@ function LabCard({
 							aria-pressed={compared}
 							aria-label={`So sánh ${lab.labName}`}
 							onClick={onToggleCompare}
+							className={
+								compared
+									? "!box-border !h-8 !rounded-full !border-transparent !bg-accent !px-3.5 !text-accent-foreground hover:!bg-accent/80"
+									: "!box-border !h-8 !rounded-full !px-3.5 hover:!border-primary"
+							}
 						>
-							{compared ? <Check className="size-3.5" /> : <GitCompareArrows className="size-3.5" />}
+							{compared ? (
+								<Check className="size-3.5" aria-hidden="true" />
+							) : (
+								<GitCompareArrows className="size-3.5" aria-hidden="true" />
+							)}
 							{compared ? "Đã chọn" : "So sánh"}
 						</Button>
 						<Button
@@ -532,39 +600,14 @@ function LabCard({
 							size="sm"
 							aria-label={`Xem lab ${lab.labName}`}
 							onClick={onOpen}
+							className="!box-border !h-8 !rounded-full !px-3.5"
 						>
-							Xem lab <ArrowRight data-icon="inline-end" />
+							Xem lab <ArrowRight data-icon="inline-end" aria-hidden="true" />
 						</Button>
 					</div>
 				</div>
 			</div>
 		</article>
-	);
-}
-
-function Filter({
-	label,
-	value,
-	items,
-	onChange,
-}: {
-	label: string;
-	value: string;
-	items: CatalogItem[];
-	onChange: (value: string) => void;
-}) {
-	return (
-		<label className="photographer-field">
-			<span>{label}</span>
-			<select value={value} onChange={(event) => onChange(event.target.value)}>
-				<option value="">Tất cả</option>
-				{items.map((item) => (
-					<option key={item.id} value={item.id}>
-						{item.displayName}
-					</option>
-				))}
-			</select>
-		</label>
 	);
 }
 

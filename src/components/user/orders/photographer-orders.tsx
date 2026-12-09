@@ -6,6 +6,7 @@ import { Suspense, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Check, CircleDot, Film, Images, MapPin, PackageCheck } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { StitchDropdown } from "@/components/shared/stitch-dropdown";
 import {
 	AlertDialog,
 	AlertDialogAction,
@@ -107,23 +108,24 @@ export function PhotographerOrders() {
 				<span className="service-total">{total} đơn</span>
 			</div>
 
-			<label className="photographer-field photographer-status-filter">
+			<div className="photographer-field photographer-status-filter">
 				<span>Trạng thái</span>
-				<select
+				<StitchDropdown
+					ariaLabel="Trạng thái"
 					value={status}
-					onChange={(event) => {
-						setStatus(event.target.value);
+					onValueChange={(value) => {
+						setStatus(value);
 						setPage(0);
 					}}
-				>
-					<option value="">Tất cả</option>
-					{Object.entries(ORDER_STATUS_MAP).map(([value, entry]) => (
-						<option key={value} value={value}>
-							{entry.label}
-						</option>
-					))}
-				</select>
-			</label>
+					options={[
+						{ value: "", label: "Tất cả" },
+						...Object.entries(ORDER_STATUS_MAP).map(([value, entry]) => ({
+							value,
+							label: entry.label,
+						})),
+					]}
+				/>
+			</div>
 
 			<div className="photographer-list-region" aria-busy={loading}>
 				{error ? (

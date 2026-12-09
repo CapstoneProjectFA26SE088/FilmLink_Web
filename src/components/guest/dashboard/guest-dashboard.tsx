@@ -1,8 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { type FormEvent, useState } from "react";
-import { AssistantSection } from "@/components/shared/ai-support/assistant-section";
+import { useState } from "react";
 import { CommunitySection } from "@/components/shared/community/community-section";
 import { HomeSection } from "./home-section";
 import { LoginRequiredSection } from "../auth/login-required-section";
@@ -14,27 +13,6 @@ export function GuestDashboard() {
 	const router = useRouter();
 	const [active, setActive] = useState<Section>("home");
 	const [likedPosts, setLikedPosts] = useState<string[]>([]);
-	const [prompt, setPrompt] = useState("");
-	const [chat, setChat] = useState<
-		{ id: string; from: "user" | "ai"; text: string }[]
-	>([]);
-
-	function sendPrompt(event: FormEvent<HTMLFormElement>) {
-		event.preventDefault();
-		const trimmed = prompt.trim();
-		if (!trimmed) return;
-		const messageId = Date.now().toString();
-		setChat((current) => [
-			...current,
-			{ id: `${messageId}-user`, from: "user", text: trimmed },
-			{
-				id: `${messageId}-ai`,
-				from: "ai",
-				text: "Mình đang ở chế độ trải nghiệm. Hãy cho mình biết loại phim, máy ảnh và phong cách ảnh bạn muốn để bắt đầu nhé.",
-			},
-		]);
-		setPrompt("");
-	}
 
 	return (
 		<WorkspaceShell
@@ -72,14 +50,7 @@ export function GuestDashboard() {
 					}
 				/>
 			)}
-			{active === "assistant" && (
-				<AssistantSection
-					chat={chat}
-					prompt={prompt}
-					onPrompt={setPrompt}
-					onSubmit={sendPrompt}
-				/>
-			)}
+			{active === "assistant" && <LoginRequiredSection section="assistant" />}
 			{active === "account" && <LoginRequiredSection section="account" />}
 		</WorkspaceShell>
 	);

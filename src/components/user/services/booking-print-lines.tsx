@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Printer, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { StitchDropdown } from "@/components/shared/stitch-dropdown";
 import { InlineMessage } from "@/components/shared/feedback/inline-message";
 import { formatMoney } from "@/lib/format";
 import type { FilmLab, PrintLineDraftInput } from "@/lib/photographer-api";
@@ -101,20 +102,21 @@ export function BookingPrintLines({
 								key={index}
 								className="grid items-end gap-2 rounded-lg border border-border bg-surface-muted p-3 sm:grid-cols-[1.2fr_0.9fr_1fr_auto]"
 							>
-								<label className="service-order-field">
+								<div className="service-order-field">
 									<span>Khổ ảnh #{index + 1}</span>
-									<select
+									<StitchDropdown
+										ariaLabel={`Khổ ảnh #${index + 1}`}
 										disabled={disabled}
-										value={line.printSizeId}
-										onChange={(event) => updateLine(index, { printSizeId: Number(event.target.value) })}
-									>
-										{availableSizes.map((size) => (
-											<option key={size.printSizeId} value={size.printSizeId}>
-												{size.code} · {size.displayName}
-											</option>
-										))}
-									</select>
-								</label>
+										value={String(line.printSizeId)}
+										onValueChange={(value) => {
+											if (value) updateLine(index, { printSizeId: Number(value) });
+										}}
+										options={availableSizes.map((size) => ({
+											value: String(size.printSizeId),
+											label: `${size.code} · ${size.displayName}`,
+										}))}
+									/>
+								</div>
 								<label className="service-order-field">
 									<span>Số tấm (1–500)</span>
 									<Input
@@ -148,25 +150,28 @@ export function BookingPrintLines({
 										}}
 									/>
 								</label>
-								<label className="service-order-field">
+								<div className="service-order-field">
 									<span>Áp dụng cho</span>
-									<select
+									<StitchDropdown
+										ariaLabel="Áp dụng cho"
 										disabled={disabled}
 										value={line.rollSequence == null ? "" : String(line.rollSequence)}
-										onChange={(event) =>
+										onValueChange={(value) =>
 											updateLine(index, {
-												rollSequence: event.target.value ? Number(event.target.value) : null,
+												rollSequence: !value ? null : Number(value),
 											})
 										}
-									>
-										<option value="">In cho cả đơn</option>
-										{Array.from({ length: rollCount }, (_, i) => i + 1).map((seq) => (
-											<option key={seq} value={seq}>
-												Chỉ cuộn {seq}
-											</option>
-										))}
-									</select>
-								</label>
+										options={[
+											{ value: "", label: "In cho cả đơn" },
+											...Array.from({ length: rollCount }, (_, i) => i + 1).map(
+												(seq) => ({
+													value: String(seq),
+													label: `Chỉ cuộn ${seq}`,
+												}),
+											),
+										]}
+									/>
+								</div>
 								<Button
 									type="button"
 									size="sm"

@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { InlineMessage } from "@/components/shared/feedback/inline-message";
 import { StatePanel } from "@/components/shared/feedback/state-panel";
+import { TablePagination } from "@/components/shared/pagination/table-pagination";
 import { handoverMethodLabel, paymentMethodLabel } from "@/components/shared/status/labels";
 import { Button } from "@/components/ui/button";
 import {
@@ -377,17 +378,12 @@ export function ConsignmentsPage() {
 									) : null}
 								</tbody>
 							</table>
-							{(itemsQuery.data?.totalPages ?? 0) > 1 ? (
-								<div className="mt-3 flex items-center justify-between gap-2 text-xs">
-									<Button type="button" size="sm" variant="outline" disabled={itemPage <= 0} onClick={() => setItemPage((p) => Math.max(0, p - 1))}>
-										Trang trước
-									</Button>
-									<span>Trang {itemPage + 1}/{itemsQuery.data?.totalPages ?? 1}</span>
-									<Button type="button" size="sm" variant="outline" disabled={!itemsQuery.data?.hasNext} onClick={() => setItemPage((p) => p + 1)}>
-										Trang sau
-									</Button>
-								</div>
-							) : null}
+							<TablePagination
+								page={itemPage}
+								totalPages={itemsQuery.data?.totalPages ?? 0}
+								hasNext={Boolean(itemsQuery.data?.hasNext)}
+								onPageChange={setItemPage}
+							/>
 						</div>
 					)}
 				</section>
@@ -459,17 +455,12 @@ export function ConsignmentsPage() {
 									) : null}
 								</tbody>
 							</table>
-							{(salesQuery.data?.totalPages ?? 0) > 1 ? (
-								<div className="mt-3 flex items-center justify-between gap-2 text-xs">
-									<Button type="button" size="sm" variant="outline" disabled={salePage <= 0} onClick={() => setSalePage((p) => Math.max(0, p - 1))}>
-										Trang trước
-									</Button>
-									<span>Trang {salePage + 1}/{salesQuery.data?.totalPages ?? 1}</span>
-									<Button type="button" size="sm" variant="outline" disabled={!salesQuery.data?.hasNext} onClick={() => setSalePage((p) => p + 1)}>
-										Trang sau
-									</Button>
-								</div>
-							) : null}
+							<TablePagination
+								page={salePage}
+								totalPages={salesQuery.data?.totalPages ?? 0}
+								hasNext={Boolean(salesQuery.data?.hasNext)}
+								onPageChange={setSalePage}
+							/>
 						</div>
 					)}
 				</section>
@@ -494,9 +485,9 @@ export function ConsignmentsPage() {
 				)}
 			</section>
 
-			<LabConsignmentItemDialog key={selectedItemId ?? "none"} itemId={selectedItemId} onClose={() => setSelectedItemId(null)} />
+			<LabConsignmentItemDialog key={`item-${selectedItemId ?? "none"}`} itemId={selectedItemId} onClose={() => setSelectedItemId(null)} />
 			<LabSaleHandoverDialog
-				key={handoverSale?.id ?? "none"}
+				key={`handover-${handoverSale?.id ?? "none"}`}
 				sale={handoverSale}
 				onClose={() => setHandoverSale(null)}
 			/>

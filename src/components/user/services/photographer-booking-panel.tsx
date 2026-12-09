@@ -5,6 +5,7 @@ import { ArrowLeft, Clock3 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { StitchDropdown } from "@/components/shared/stitch-dropdown";
 import { InlineMessage } from "@/components/shared/feedback/inline-message";
 import {
 	handoverMethodLabel,
@@ -289,19 +290,21 @@ export function PhotographerBookingPanel({
 								<fieldset className="photographer-roll" disabled={createAttempted} key={index}>
 									<legend>Cuộn {index + 1}</legend>
 									<div className="service-order-form-grid">
-										<label className="service-order-field">
+										<div className="service-order-field">
 											<span>Gói dịch vụ</span>
-											<select
-												value={roll.servicePackageId}
-												onChange={(event) => selectPackage(index, Number(event.target.value))}
-											>
-												{packages.map((item) => (
-													<option key={item.id} value={item.id}>
-														{item.packageName}
-													</option>
-												))}
-											</select>
-										</label>
+											<StitchDropdown
+												ariaLabel="Gói dịch vụ"
+												disabled={createAttempted}
+												value={String(roll.servicePackageId)}
+												onValueChange={(value) => {
+													if (value) selectPackage(index, Number(value));
+												}}
+												options={packages.map((item) => ({
+													value: String(item.id),
+													label: item.packageName,
+												}))}
+											/>
+										</div>
 										<label className="service-order-field">
 											<span>Tìm dòng phim</span>
 											<Input
@@ -310,12 +313,14 @@ export function PhotographerBookingPanel({
 												placeholder="Kodak, Portra..."
 											/>
 										</label>
-										<label className="service-order-field">
+										<div className="service-order-field">
 											<span>Dòng phim trong danh mục</span>
-											<select
-												value={roll.filmStockId || ""}
-												onChange={(event) => {
-													const id = Number(event.target.value) || null;
+											<StitchDropdown
+												ariaLabel="Dòng phim trong danh mục"
+												disabled={createAttempted}
+												value={roll.filmStockId ? String(roll.filmStockId) : ""}
+												onValueChange={(value) => {
+													const id = !value ? null : Number(value);
 													const stock = stocks.find((item) => item.id === id);
 													changeRoll(index, {
 														filmStockId: id,
@@ -323,15 +328,15 @@ export function PhotographerBookingPanel({
 														shootingIso: stock?.iso || roll.shootingIso,
 													});
 												}}
-											>
-												<option value="">Không tìm thấy — nhập tự do</option>
-												{stocks.map((stock) => (
-													<option key={stock.id} value={stock.id}>
-														{stock.manufacturer} {stock.stockName}
-													</option>
-												))}
-											</select>
-										</label>
+												options={[
+													{ value: "", label: "Không tìm thấy — nhập tự do" },
+													...stocks.map((stock) => ({
+														value: String(stock.id),
+														label: `${stock.manufacturer} ${stock.stockName}`,
+													})),
+												]}
+											/>
+										</div>
 										{!roll.filmStockId ? (
 											<label className="service-order-field">
 												<span>Tên dòng phim</span>
@@ -362,38 +367,48 @@ export function PhotographerBookingPanel({
 												onChange={(event) => changeRoll(index, { shootingIso: Number(event.target.value) || null })}
 											/>
 										</label>
-										<label className="service-order-field">
+										<div className="service-order-field">
 											<span>Tuỳ chọn scan</span>
-											<select
-												value={roll.servicePackageScanOptionId || ""}
-												onChange={(event) =>
+											<StitchDropdown
+												ariaLabel="Tuỳ chọn scan"
+												disabled={createAttempted}
+												value={
+													roll.servicePackageScanOptionId
+														? String(roll.servicePackageScanOptionId)
+														: ""
+												}
+												onValueChange={(value) =>
 													changeRoll(index, {
-														servicePackageScanOptionId: Number(event.target.value) || null,
+														servicePackageScanOptionId: !value ? null : Number(value),
 													})
 												}
-											>
-												<option value="">Không chọn</option>
-												{pkg.scanOptions.map((option) => (
-													<option key={option.id} value={option.id}>
-														{option.resolutionLabel} (+{formatMoney(option.priceVnd)})
-													</option>
-												))}
-											</select>
-										</label>
-										<label className="service-order-field">
+												options={[
+													{ value: "", label: "Không chọn" },
+													...pkg.scanOptions.map((option) => ({
+														value: String(option.id),
+														label: `${option.resolutionLabel} (+${formatMoney(option.priceVnd)})`,
+													})),
+												]}
+											/>
+										</div>
+										<div className="service-order-field">
 											<span>Push/Pull</span>
-											<select
-												disabled={!pkg.pushPullAvailable}
-												value={roll.pushPullStops}
-												onChange={(event) => changeRoll(index, { pushPullStops: Number(event.target.value) })}
-											>
-												{[-3, -2, -1, 0, 1, 2, 3].map((stop) => (
-													<option key={stop} value={stop}>
-														{stop === 0 ? "Không" : `${stop > 0 ? "+" : ""}${stop} stop`}
-													</option>
-												))}
-											</select>
-										</label>
+											<StitchDropdown
+												ariaLabel="Push/Pull"
+												disabled={createAttempted || !pkg.pushPullAvailable}
+												value={String(roll.pushPullStops)}
+												onValueChange={(value) =>
+													changeRoll(index, { pushPullStops: Number(value) })
+												}
+												options={[-3, -2, -1, 0, 1, 2, 3].map((stop) => ({
+													value: String(stop),
+													label:
+														stop === 0
+															? "Không"
+															: `${stop > 0 ? "+" : ""}${stop} stop`,
+												}))}
+											/>
+										</div>
 									</div>
 									{rolls.length > 1 ? (
 										<Button

@@ -185,6 +185,13 @@ export function computeScanTotalRange(pkg: ServicePackage): ScanTotalRange | nul
   };
 }
 
+export function formatScanTotalRangeLabel(range: ScanTotalRange): string {
+  if (range.minTotalVnd === range.maxTotalVnd) {
+    return formatMoney(range.minTotalVnd);
+  }
+  return `${formatMoney(range.minTotalVnd)} – ${formatMoney(range.maxTotalVnd)}`;
+}
+
 export function formatOpeningHoursSummary(hours: FilmLab["openingHours"]): string {
   if (!hours.length) return "Chưa cập nhật giờ mở cửa";
   const openDays = hours.filter((item) => !item.closed && item.opensAt && item.closesAt);

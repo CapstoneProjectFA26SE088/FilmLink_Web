@@ -10,6 +10,7 @@ import {
 	PrintPriceListSchema,
 	PrintSizeSchema,
 	ScanPrintProfileRangesResponseSchema,
+	ScheduleChangeSchema,
 } from "@/lib/api-schemas";
 import { buildQuery } from "@/lib/format";
 import type { PaperSurface, ProfileSource, ScanPrintProfile, ScanPrintProfileRanges } from "@/lib/scan-print-profile";
@@ -57,7 +58,7 @@ export function fetchMachineIncidents(machineId: number, openOnly = false) {
 	return labOwnerApi<MachineIncident[]>(
 		`film-labs/me/machines/${machineId}/incidents?openOnly=${openOnly}`,
 		{},
-		MachineIncidentListSchema as unknown as z.ZodType<MachineIncident[]>,
+		MachineIncidentListSchema,
 	);
 }
 
@@ -172,8 +173,8 @@ export type ScanFile = { id: number; frameNumber: number; widthPx: number; heigh
 export type MachineHour = { dayOfWeek: number; closed: boolean; opensAt: string | null; closesAt: string | null; dailyCapacityRolls?: number };
 export type Machine = { id: number; filmLabId: number; machineCode: string; modelName: string | null; machineType: "PROCESSOR" | "SCANNER"; capacityPerHour: number; status: "ACTIVE" | "MAINTENANCE" | "DOWN"; dailyCapacityRolls: number; filmProcessIds: number[]; filmFormatIds: number[]; workingHours: MachineHour[]; createdAt: string; updatedAt: string };
 export type CatalogOption = { id: number; code: string; displayName: string; status: string };
-export type ScheduleChange = { id: number; serviceOrderId: number; stepApplied: string; oldPromisedAt: string | null; newPromisedAt: string | null; requiresResponse: boolean; responseDueAt: string | null };
-export type MachineIncident = { id: number; machineId: number; machineCode: string; cause: string; description: string | null; unavailableFrom: string; expectedAvailableAt: string | null; machineStatusAfter: string; reportedByAccountId: number; resolvedAt: string | null; affectedOrderCount: number; scheduleChanges: ScheduleChange[]; createdAt: string };
+export type ScheduleChange = z.infer<typeof ScheduleChangeSchema>;
+export type MachineIncident = z.infer<typeof MachineIncidentSchema>;
 
 export const STATUS_LABELS: Record<string, string> = labelsOf(ORDER_STATUS_MAP);
 export const STAGE_LABELS: Record<ProcessingStage, string> = labelsOf(PROCESSING_STAGE_MAP) as Record<ProcessingStage, string>;

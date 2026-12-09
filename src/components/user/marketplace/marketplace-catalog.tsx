@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ArrowRight, Camera, ChevronLeft, ChevronRight, ClipboardList, MapPin, Search, Tag, Wallet } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { StitchDropdown } from "@/components/shared/stitch-dropdown";
 import { StatePanel } from "@/components/shared/feedback/state-panel";
 import { SignedMediaImage } from "@/components/shared/media/signed-media-image";
 import {
@@ -112,48 +113,50 @@ export function MarketplaceCatalog({
 						aria-label="Tìm sản phẩm ký gửi"
 					/>
 				</label>
-				<label className="marketplace-filter-label">
+				<div className="marketplace-filter-label">
 					<span className="sr-only">Lọc loại sản phẩm</span>
-					<select
-						className="marketplace-select"
+					<StitchDropdown
+						ariaLabel="Lọc loại sản phẩm"
 						value={typeFilter}
-						onChange={(event) => onTypeFilter(event.target.value)}
-					>
-						<option value="ALL">Tất cả loại</option>
-						<option value="CAMERA_BODY">Thân máy ảnh</option>
-						<option value="LENS">Ống kính</option>
-						<option value="FILM">Cuộn phim</option>
-					</select>
-				</label>
-				<label className="marketplace-filter-label">
+						onValueChange={onTypeFilter}
+						options={[
+							{ value: "ALL", label: "Tất cả loại" },
+							{ value: "CAMERA_BODY", label: "Thân máy ảnh" },
+							{ value: "LENS", label: "Ống kính" },
+							{ value: "FILM", label: "Cuộn phim" },
+						]}
+					/>
+				</div>
+				<div className="marketplace-filter-label">
 					<span className="sr-only">Lọc xếp hạng</span>
-					<select
-						className="marketplace-select"
+					<StitchDropdown
+						ariaLabel="Lọc xếp hạng"
 						value={gradeFilter}
-						onChange={(event) => onGradeFilter(event.target.value)}
-					>
-						<option value="ALL">Mọi hạng</option>
-						<option value="A">Hạng A</option>
-						<option value="B">Hạng B</option>
-						<option value="C">Hạng C</option>
-						<option value="D">Hạng D</option>
-					</select>
-				</label>
-				<label className="marketplace-filter-label">
+						onValueChange={onGradeFilter}
+						options={[
+							{ value: "ALL", label: "Mọi hạng" },
+							{ value: "A", label: "Hạng A" },
+							{ value: "B", label: "Hạng B" },
+							{ value: "C", label: "Hạng C" },
+							{ value: "D", label: "Hạng D" },
+						]}
+					/>
+				</div>
+				<div className="marketplace-filter-label">
 					<span className="sr-only">Lọc Film Lab</span>
-					<select
-						className="marketplace-select"
+					<StitchDropdown
+						ariaLabel="Lọc Film Lab"
 						value={labFilter}
-						onChange={(event) => onLabFilter(event.target.value)}
-					>
-						<option value="ALL">Tất cả Film Lab</option>
-						{labs.map((lab) => (
-							<option key={lab.id} value={String(lab.id)}>
-								{lab.name}
-							</option>
-						))}
-					</select>
-				</label>
+						onValueChange={onLabFilter}
+						options={[
+							{ value: "ALL", label: "Tất cả Film Lab" },
+							...labs.map((lab) => ({
+								value: String(lab.id),
+								label: lab.name,
+							})),
+						]}
+					/>
+				</div>
 			</div>
 
 			<div className="mb-4 flex flex-wrap items-center gap-2 text-sm">
@@ -185,17 +188,21 @@ export function MarketplaceCatalog({
 						aria-label="Giá tối đa VND"
 					/>
 				</label>
-				<label className="flex items-center gap-1.5">
+				<div className="flex items-center gap-1.5">
 					<span className="text-xs text-muted-foreground">Sắp xếp</span>
-					<select
-						className="marketplace-select h-9 min-h-0 py-1"
+					<StitchDropdown
+						ariaLabel="Sắp xếp"
+						className="w-44"
 						value={sort}
-						onChange={(event) => onSortChange(event.target.value === "price" ? "price" : "newest")}
-					>
-						<option value="newest">Mới đăng nhất</option>
-						<option value="price">Giá thấp đến cao</option>
-					</select>
-				</label>
+						onValueChange={(value) =>
+							onSortChange(value === "price" ? "price" : "newest")
+						}
+						options={[
+							{ value: "newest", label: "Mới đăng nhất" },
+							{ value: "price", label: "Giá thấp đến cao" },
+						]}
+					/>
+				</div>
 				{hasActiveServerFilters || search ? (
 					<Button type="button" size="sm" variant="ghost" onClick={onResetFilters}>
 						Xóa bộ lọc

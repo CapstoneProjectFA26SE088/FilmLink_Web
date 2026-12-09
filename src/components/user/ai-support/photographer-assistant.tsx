@@ -5,15 +5,24 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Film, History, LoaderCircle, MessageSquarePlus, Send, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { FilmSimulationStudio } from "./film-simulation-studio";
 import {
-	Sheet,
-	SheetContent,
-	SheetDescription,
-	SheetHeader,
-	SheetTitle,
-	SheetTrigger,
-} from "@/components/ui/sheet";
+	Sidebar,
+	SidebarContent,
+	SidebarGroup,
+	SidebarGroupContent,
+	SidebarGroupLabel,
+	SidebarHeader,
+	SidebarInset,
+	SidebarMenu,
+	SidebarMenuButton,
+	SidebarMenuItem,
+	SidebarProvider,
+	SidebarRail,
+	SidebarSeparator,
+	SidebarTrigger,
+	useSidebar,
+} from "@/components/ui/sidebar";
+import { FilmSimulationStudio } from "./film-simulation-studio";
 import {
 	CHAT_SUGGESTED_PROMPTS,
 	loadChatHistory,
@@ -39,7 +48,6 @@ export function PhotographerAssistant() {
 
 	const [sessionId, setSessionId] = useState<number | null>(initialSession);
 	const [sessions, setSessions] = useState<ChatSessionHistoryItem[]>([]);
-	const [mobileHistoryOpen, setMobileHistoryOpen] = useState(false);
 	const [messages, setMessages] = useState<DisplayMessage[]>([]);
 	const [prompt, setPrompt] = useState("");
 	const [loading, setLoading] = useState(Boolean(initialSession));
@@ -122,14 +130,20 @@ export function PhotographerAssistant() {
 		setMessages([]);
 		setError(null);
 		setLoading(false);
-		setMobileHistoryOpen(false);
 		router.replace("/ai-support", { scroll: false });
 	}
 
 	function selectSession(id: number) {
-		setMobileHistoryOpen(false);
-		if (id === sessionId) return;
+		if (id === sessionId && activeTab === "chat") return;
 		router.replace(`/ai-support?session=${id}`, { scroll: false });
+	}
+
+	function switchMode(mode: "chat" | "simulation") {
+		if (mode === "simulation") {
+			router.replace("/ai-support?tab=simulation", { scroll: false });
+			return;
+		}
+		router.replace(sessionId ? `/ai-support?session=${sessionId}` : "/ai-support", { scroll: false });
 	}
 
 	async function askQuestion(questionText: string) {
@@ -204,218 +218,299 @@ export function PhotographerAssistant() {
 		);
 	}
 
-	const switchMode = (mode: "chat" | "simulation") => {
-		if (mode === "simulation") {
-			router.replace("/ai-support?tab=simulation", { scroll: false });
-			return;
-		}
-		router.replace(sessionId ? `/ai-support?session=${sessionId}` : "/ai-support", { scroll: false });
-	};
+	return (
+		<SidebarProvider
+			defaultOpen={false}
+			className="mx-auto min-h-[calc(100svh-8.5rem)] w-full max-w-6xl items-stretch overflow-x-clip rounded-2xl border border-border bg-surface shadow-xs"
+		>
+			<AssistantSidebar
+				activeTab={activeTab}
+				sessionId={sessionId}
+				sessions={sessions}
+				onSwitchMode={switchMode}
+				onStartNewSession={startNewSession}
+				onSelectSession={selectSession}
+			/>
 
-	const modeTabs = (
-		<div className="mb-4 flex flex-wrap gap-2 rounded-xl border border-border bg-surface p-1.5" role="tablist">
-			<button
-				type="button"
-				role="tab"
-				aria-selected={activeTab === "chat"}
-				onClick={() => switchMode("chat")}
-				className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-medium transition-colors ${
-					activeTab === "chat"
-						? "bg-[var(--brand)] text-white"
-						: "text-muted-foreground hover:bg-surface-hover"
-				}`}
-			>
-				<Sparkles className="size-4" aria-hidden="true" /> Trợ lý hỏi đáp AI
-			</button>
-			<button
-				type="button"
-				role="tab"
-				aria-selected={activeTab === "simulation"}
-				onClick={() => switchMode("simulation")}
-				className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-medium transition-colors ${
-					activeTab === "simulation"
-						? "bg-[var(--brand)] text-white"
-						: "text-muted-foreground hover:bg-surface-hover"
-				}`}
-			>
-				<Film className="size-4" aria-hidden="true" /> Giả lập màu Film
-			</button>
-		</div>
-	);
+			<SidebarInset className="min-w-0 bg-surface">
+				<header className="sticky top-0 z-10 flex h-12 shrink-0 items-center justify-between gap-2 border-b border-border bg-surface/95 px-3 backdrop-blur-xs md:px-4">
+					<div className="flex items-center gap-2">
+						<SidebarTrigger
+							title="Mở hoặc thu gọn thanh tính năng & lịch sử AI"
+							aria-label="Mở hoặc thu gọn thanh tính năng & lịch sử AI"
+						/>
+						<span className="text-sm font-medium text-foreground">
+							{activeTab === "simulation" ? "Giả lập màu Film" : "Trợ lý hỏi đáp AI"}
+						</span>
+						<span className="hidden text-xs text-muted-foreground sm:inline">
+							· Chế độ &amp; lịch sử ở thanh bên
+						</span>
+					</div>
+					{activeTab === "chat" ? (
+						<Button type="button" variant="outline" size="sm" onClick={startNewSession}>
+							<MessageSquarePlus className="size-3.5" aria-hidden="true" />
+							<span className="hidden sm:inline">Cuộc trò chuyện mới</span>
+							<span className="sm:hidden">Mới</span>
+						</Button>
+					) : null}
+				</header>
 
-	if (activeTab === "simulation") {
-		return (
-			<section className="mx-auto flex w-full max-w-5xl flex-col gap-4">
-				{modeTabs}
-				<FilmSimulationStudio />
-			</section>
-		);
-	}
+				{activeTab === "simulation" ? (
+					<div className="p-4 md:p-6">
+						<FilmSimulationStudio />
+					</div>
+				) : (
+					<div className="flex min-h-[calc(100svh-12rem)] flex-col px-4 pt-5 md:px-6">
+						<div className="mx-auto flex w-full max-w-[37rem] flex-1 flex-col items-center pb-6 text-center">
+							<div className="assistant-orb">
+								<Sparkles aria-hidden="true" />
+							</div>
+							<p className="eyebrow">TRỢ LÝ PHIM ẢNH</p>
+							<h1 className="m-0 text-[clamp(1.7rem,3.6vw,2.4rem)] font-semibold tracking-[-0.05em] leading-[1.12]">
+								Chuyện phim ảnh,
+								<br />
+								cứ hỏi FilmLink.
+							</h1>
+							<p className="assistant-intro">
+								Câu trả lời dựa trên kho kiến thức chuyên gia đã được duyệt.
+							</p>
 
-	const sessionListContent = (
-		<div className="flex flex-col gap-3">
-			<Button type="button" variant="outline" onClick={startNewSession} className="w-full justify-start">
-				<MessageSquarePlus className="size-4" aria-hidden="true" /> Cuộc trò chuyện mới
-			</Button>
-			{sessions.length ? (
-				<ul className="flex flex-col gap-1.5" aria-label="Danh sách phiên trò chuyện AI">
-					{sessions.map((item) => {
-						const active = item.sessionId === sessionId;
-						return (
-							<li key={item.sessionId}>
-								<button
-									type="button"
-									onClick={() => selectSession(item.sessionId)}
-									className={`flex w-full flex-col gap-0.5 rounded-lg border px-3 py-2 text-left text-xs transition-colors ${
-										active
-											? "border-brand bg-brand-soft text-foreground"
-											: "border-border bg-surface hover:bg-surface-hover"
-									}`}
+							<div className="chat-thread" aria-live="polite">
+								{loading ? (
+									<div className="photographer-loading">
+										<LoaderCircle className="photographer-spin" /> Đang tải cuộc trò chuyện...
+									</div>
+								) : (
+									messages.map((message) => (
+										<div
+											className={`chat-bubble chat-bubble--${message.sender === "ASSISTANT" ? "ai" : "user"}`}
+											key={message.id}
+										>
+											{message.sender === "ASSISTANT" ? <Sparkles /> : null}
+											<div>
+												{message.content}
+												{message.fallback ? (
+													<small className="assistant-fallback">
+														Câu trả lời dự phòng do AI tạm thời không khả dụng.
+													</small>
+												) : null}
+												<Citations citations={message.citations} />
+											</div>
+										</div>
+									))
+								)}
+								{messages.length === 0 && !loading ? (
+									<div className="flex flex-col gap-3">
+										<p className="marketplace-demo-note m-0">
+											Hãy bắt đầu một câu hỏi mới hoặc chọn gợi ý bên dưới. Phiên sẽ được lưu vào lịch sử của bạn.
+										</p>
+										<div className="flex flex-wrap justify-center gap-2">
+											{CHAT_SUGGESTED_PROMPTS.map((chip) => (
+												<button
+													type="button"
+													key={chip}
+													disabled={pending}
+													onClick={() => void askQuestion(chip)}
+													className="rounded-full border border-border bg-surface px-3 py-1.5 text-left text-xs transition-colors hover:border-brand hover:bg-surface-hover"
+												>
+													{chip}
+												</button>
+											))}
+										</div>
+									</div>
+								) : null}
+							</div>
+
+							{error ? (
+								<div className="assistant-error mt-4" role="alert">
+									{error}
+									{sessionId ? (
+										<Button variant="outline" size="sm" onClick={() => void loadHistory(sessionId)}>
+											Tải lại
+										</Button>
+									) : null}
+								</div>
+							) : null}
+						</div>
+
+						<div className="sticky bottom-0 z-20 mx-auto mt-auto w-full max-w-[37rem] bg-gradient-to-t from-surface via-surface/95 to-transparent pt-3 pb-4">
+							<form className="assistant-composer w-full" onSubmit={submit}>
+								<Input
+									minLength={5}
+									maxLength={1000}
+									value={prompt}
+									onChange={(event) => setPrompt(event.target.value)}
+									placeholder="Ví dụ: Làm sao push Portra 400 một stop?"
+									aria-label="Nhập câu hỏi cho FilmLink AI"
+								/>
+								<Button
+									type="submit"
+									size="icon"
+									className="assistant-send px-0"
+									disabled={pending || prompt.trim().length < 5}
+									aria-label="Gửi câu hỏi"
 								>
-									<strong className="line-clamp-1 font-medium">{item.title}</strong>
-									<span className="line-clamp-1 text-muted-foreground">{item.lastMessagePreview}</span>
-									<small className="text-[11px] text-muted-foreground">{formatDate(item.updatedAt)}</small>
-								</button>
-							</li>
-						);
-					})}
-				</ul>
-			) : (
-				<p className="text-xs text-muted-foreground">
-					Chưa có lịch sử phiên trên trình duyệt này. Câu hỏi mới sẽ tự lưu tại đây.
-				</p>
-			)}
-		</div>
+									{pending ? <LoaderCircle className="photographer-spin" /> : <Send />}
+								</Button>
+							</form>
+							<p className="assistant-disclaimer text-center">
+								Thông tin mang tính tham khảo; hãy kiểm tra hướng dẫn của nhà sản xuất trước khi xử lý phim.
+							</p>
+						</div>
+					</div>
+				)}
+			</SidebarInset>
+		</SidebarProvider>
 	);
+}
+
+function AssistantSidebar({
+	activeTab,
+	sessionId,
+	sessions,
+	onSwitchMode,
+	onStartNewSession,
+	onSelectSession,
+}: {
+	activeTab: "chat" | "simulation";
+	sessionId: number | null;
+	sessions: ChatSessionHistoryItem[];
+	onSwitchMode: (mode: "chat" | "simulation") => void;
+	onStartNewSession: () => void;
+	onSelectSession: (id: number) => void;
+}) {
+	const { setOpen, setOpenMobile } = useSidebar();
 
 	return (
-		<section className="mx-auto flex w-full max-w-5xl flex-col gap-4">
-			{modeTabs}
-			<div className="grid w-full gap-6 md:grid-cols-[17rem_minmax(0,1fr)]">
-			<aside
-				aria-label="Lịch sử trợ lý AI"
-				className="hidden h-fit rounded-xl border border-border bg-surface p-4 md:block"
-			>
-				<div className="mb-3 flex items-center gap-2 text-sm font-semibold">
-					<History className="size-4 text-brand" aria-hidden="true" /> Lịch sử phiên
+		<Sidebar
+			collapsible="icon"
+			className="[&_[data-slot=sidebar-container]]:sticky [&_[data-slot=sidebar-container]]:top-0 [&_[data-slot=sidebar-container]]:z-10 [&_[data-slot=sidebar-container]]:h-[calc(100svh-8.5rem)] [&_[data-slot=sidebar-inner]]:bg-surface-muted/40"
+		>
+			<SidebarHeader className="gap-2 border-b border-sidebar-border p-2.5">
+				<div className="flex items-center justify-between gap-2 px-1 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0">
+					<span className="truncate text-xs font-semibold uppercase tracking-wider text-muted-foreground group-data-[collapsible=icon]:hidden">
+						Không gian AI
+					</span>
+					<Sparkles className="hidden size-4 text-brand group-data-[collapsible=icon]:block" aria-hidden="true" />
 				</div>
-				{sessionListContent}
-			</aside>
+				<SidebarMenu>
+					<SidebarMenuItem>
+						<SidebarMenuButton
+							size="sm"
+							variant="outline"
+							tooltip="Cuộc trò chuyện mới"
+							onClick={() => {
+								onStartNewSession();
+								setOpenMobile(false);
+							}}
+							className="justify-start font-medium"
+						>
+							<MessageSquarePlus aria-hidden="true" />
+							<span>Cuộc trò chuyện mới</span>
+						</SidebarMenuButton>
+					</SidebarMenuItem>
+				</SidebarMenu>
+			</SidebarHeader>
 
-			<div className="assistant-page mx-0 max-w-none">
-				<div className="mb-2 flex items-center justify-between gap-2">
-					<div className="assistant-orb m-0">
-						<Sparkles />
-					</div>
-					<div className="flex items-center gap-2 md:hidden">
-						<Sheet open={mobileHistoryOpen} onOpenChange={setMobileHistoryOpen}>
-							<SheetTrigger render={<Button type="button" variant="outline" size="sm" />}>
-								<History className="size-4" aria-hidden="true" /> Lịch sử ({sessions.length})
-							</SheetTrigger>
-							<SheetContent side="left" className="w-80">
-								<SheetHeader>
-									<SheetTitle>Lịch sử trợ lý AI</SheetTitle>
-									<SheetDescription>Chọn cuộc trò chuyện cũ hoặc bắt đầu phiên mới.</SheetDescription>
-								</SheetHeader>
-								<div className="p-4 pt-0">{sessionListContent}</div>
-							</SheetContent>
-						</Sheet>
-						<Button type="button" variant="outline" size="sm" onClick={startNewSession}>
-							<MessageSquarePlus className="size-4" aria-hidden="true" /> Mới
-						</Button>
-					</div>
-				</div>
+			<SidebarContent>
+				<SidebarGroup>
+					<SidebarGroupLabel>Tính năng</SidebarGroupLabel>
+					<SidebarGroupContent>
+						<SidebarMenu role="tablist" aria-label="Chế độ trợ lý AI">
+							<SidebarMenuItem>
+								<SidebarMenuButton
+									role="tab"
+									aria-selected={activeTab === "chat"}
+									isActive={activeTab === "chat"}
+									tooltip="Trợ lý hỏi đáp AI"
+									onClick={() => {
+										onSwitchMode("chat");
+										setOpenMobile(false);
+									}}
+								>
+									<Sparkles aria-hidden="true" />
+									<span>Trợ lý hỏi đáp AI</span>
+								</SidebarMenuButton>
+							</SidebarMenuItem>
+							<SidebarMenuItem>
+								<SidebarMenuButton
+									role="tab"
+									aria-selected={activeTab === "simulation"}
+									isActive={activeTab === "simulation"}
+									tooltip="Giả lập màu Film"
+									onClick={() => {
+										onSwitchMode("simulation");
+										setOpenMobile(false);
+									}}
+								>
+									<Film aria-hidden="true" />
+									<span>Giả lập màu Film</span>
+								</SidebarMenuButton>
+							</SidebarMenuItem>
+						</SidebarMenu>
+					</SidebarGroupContent>
+				</SidebarGroup>
 
-				<p className="eyebrow">TRỢ LÝ PHIM ẢNH</p>
-				<h1>
-					Chuyện phim ảnh,
-					<br />
-					cứ hỏi FilmLink.
-				</h1>
-				<p className="assistant-intro">Câu trả lời dựa trên kho kiến thức chuyên gia đã được duyệt.</p>
+				<SidebarSeparator />
 
-				<div className="chat-thread" aria-live="polite">
-					{loading ? (
-						<div className="photographer-loading">
-							<LoaderCircle className="photographer-spin" /> Đang tải cuộc trò chuyện...
-						</div>
-					) : (
-						messages.map((message) => (
-							<div
-								className={`chat-bubble chat-bubble--${message.sender === "ASSISTANT" ? "ai" : "user"}`}
-								key={message.id}
-							>
-								{message.sender === "ASSISTANT" ? <Sparkles /> : null}
-								<div>
-									{message.content}
-									{message.fallback ? (
-										<small className="assistant-fallback">
-											Câu trả lời dự phòng do AI tạm thời không khả dụng.
-										</small>
-									) : null}
-									<Citations citations={message.citations} />
-								</div>
-							</div>
-						))
-					)}
-					{messages.length === 0 && !loading ? (
-						<div className="flex flex-col gap-3">
-							<p className="marketplace-demo-note m-0">
-								Hãy bắt đầu một câu hỏi mới hoặc chọn gợi ý bên dưới. Phiên sẽ được lưu vào lịch sử của bạn.
+				<SidebarGroup className="hidden group-data-[collapsible=icon]:flex">
+					<SidebarGroupContent>
+						<SidebarMenu>
+							<SidebarMenuItem>
+								<SidebarMenuButton
+									tooltip={`Mở lịch sử phiên (${sessions.length})`}
+									onClick={() => setOpen(true)}
+								>
+									<History aria-hidden="true" />
+									<span>Lịch sử phiên</span>
+								</SidebarMenuButton>
+							</SidebarMenuItem>
+						</SidebarMenu>
+					</SidebarGroupContent>
+				</SidebarGroup>
+
+				<SidebarGroup className="group-data-[collapsible=icon]:hidden">
+					<SidebarGroupLabel className="gap-1.5">
+						<History className="size-3.5 text-brand" aria-hidden="true" />
+						Lịch sử phiên ({sessions.length})
+					</SidebarGroupLabel>
+					<SidebarGroupContent>
+						{sessions.length ? (
+							<SidebarMenu aria-label="Danh sách phiên trò chuyện AI">
+								{sessions.map((item) => {
+									const active = activeTab === "chat" && item.sessionId === sessionId;
+									return (
+										<SidebarMenuItem key={item.sessionId}>
+											<SidebarMenuButton
+												isActive={active}
+												onClick={() => {
+													onSelectSession(item.sessionId);
+													setOpenMobile(false);
+												}}
+												className="h-auto flex-col items-start gap-0.5 py-2"
+											>
+												<span className="line-clamp-1 w-full text-xs font-medium">{item.title}</span>
+												<span className="line-clamp-1 w-full text-[11px] text-muted-foreground">
+													{item.lastMessagePreview}
+												</span>
+												<span className="text-[10px] text-muted-foreground">
+													{formatDate(item.updatedAt)}
+												</span>
+											</SidebarMenuButton>
+										</SidebarMenuItem>
+									);
+								})}
+							</SidebarMenu>
+						) : (
+							<p className="px-2 py-1 text-xs leading-relaxed text-muted-foreground">
+								Chưa có lịch sử phiên trên trình duyệt này. Câu hỏi mới sẽ tự lưu tại đây.
 							</p>
-							<div className="flex flex-wrap gap-2">
-								{CHAT_SUGGESTED_PROMPTS.map((chip) => (
-									<button
-										type="button"
-										key={chip}
-										disabled={pending}
-										onClick={() => void askQuestion(chip)}
-										className="rounded-full border border-border bg-surface px-3 py-1.5 text-left text-xs transition-colors hover:border-brand hover:bg-surface-hover"
-									>
-										{chip}
-									</button>
-								))}
-							</div>
-						</div>
-					) : null}
-				</div>
-
-				{error ? (
-					<div className="assistant-error" role="alert">
-						{error}
-						{sessionId ? (
-							<Button variant="outline" onClick={() => void loadHistory(sessionId)}>
-								Tải lại
-							</Button>
-						) : null}
-					</div>
-				) : null}
-
-				<form className="assistant-composer" onSubmit={submit}>
-					<Input
-						minLength={5}
-						maxLength={1000}
-						value={prompt}
-						onChange={(event) => setPrompt(event.target.value)}
-						placeholder="Ví dụ: Làm sao push Portra 400 một stop?"
-						aria-label="Nhập câu hỏi cho FilmLink AI"
-					/>
-					<Button
-						type="submit"
-						size="icon"
-						className="assistant-send px-0"
-						disabled={pending || prompt.trim().length < 5}
-						aria-label="Gửi câu hỏi"
-					>
-						{pending ? <LoaderCircle className="photographer-spin" /> : <Send />}
-					</Button>
-				</form>
-				<p className="assistant-disclaimer">
-					Thông tin mang tính tham khảo; hãy kiểm tra hướng dẫn của nhà sản xuất trước khi xử lý phim.
-				</p>
-			</div>
-			</div>
-		</section>
+						)}
+					</SidebarGroupContent>
+				</SidebarGroup>
+			</SidebarContent>
+			<SidebarRail />
+		</Sidebar>
 	);
 }
 
