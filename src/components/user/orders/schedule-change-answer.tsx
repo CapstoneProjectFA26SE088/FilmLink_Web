@@ -1,46 +1,85 @@
 "use client";
 
-import { useSearchParams } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { InlineMessage } from "@/components/shared/feedback/inline-message";
 import {
 	errorMessage,
 	formatDate,
 	photographerApi,
+	type ScheduleChangeChoice,
 } from "@/lib/photographer-api";
 import type { ScheduleChange } from "@/lib/schedule-change";
 
 const NOTE_MAX = 300;
 
-/** Collapsible form that lets a photographer answer a schedule change caused by a machine incident. */
-export function ScheduleChangeAnswer({ orderId, changes = [] }: { orderId: number; changes?: readonly ScheduleChange[] }) {
-	// ?scheduleChange=<id> lets a link from the lab prefill the change code.
-	const fromLink = useSearchParams().get("scheduleChange") ?? "";
-	const [changeId, setChangeId] = useState(/^\d+$/.test(fromLink) ? fromLink : "");
+const CHOICES: {
+	value: ScheduleChangeChoice;
+	label: string;
+	hint?: string;
+	supported: boolean;
+}[] = [
+	{
+		value: "WAIT",
+		label: "Đồng ý chờ",
+		hint: "Tiếp tục giữ đơn theo lịch hẹn mới từ lab.",
+		supported: true,
+	},
+	{
+		value: "CANCEL",
+		label: "Hủy đơn (hoàn 100%)",
+		hint: "Hủy đơn không mất phí phạt khi máy gặp sự cố.",
+		supported: true,
+	},
+	{
+		value: "TRANSFER",
+		label: "Chuyển sang lab khác",
+		hint: "Backend chưa hỗ trợ lựa chọn này.",
+		supported: false,
+	},
+];
+
+function responseLabel(change: ScheduleChange, locallyAnswered: boolean) {
+	if (locallyAnswered && change.customerResponseStatus == null) return "Đã gửi phản hồi";
+	if (change.customerResponseStatus === "WAIT") return "Đã đồng ý chờ";
+	if (change.customerResponseStatus === "CANCEL") return "Đã yêu cầu hủy đơn";
+	if (change.customerResponseStatus === "TRANSFER") return "Đã yêu cầu chuyển lab";
+	return change.requiresResponse ? "Đang chờ phản hồi" : "Không cần phản hồi";
+}
+
+export function ScheduleChangeAnswer({
+	orderId,
+	changes = [],
+	onAnswered,
+}: {
+	orderId: number;
+	changes?: readonly ScheduleChange[];
+	onAnswered?: () => void;
+}) {
+	const [choice, setChoice] = useState<ScheduleChangeChoice>("WAIT");
 	const [note, setNote] = useState("");
 	const [pendingId, setPendingId] = useState<number | null>(null);
 	const [error, setError] = useState("");
 	const [success, setSuccess] = useState("");
 	const [answered, setAnswered] = useState<Record<number, boolean>>({});
 
-	const id = Number(changeId);
-	const valid = Number.isInteger(id) && id > 0 && note.length <= NOTE_MAX;
-
-	async function answer(idToAnswer: number, responseNote = "") {
-		if (!Number.isInteger(idToAnswer) || idToAnswer <= 0 || pendingId !== null) return;
-		setPendingId(idToAnswer);
+	async function answer(changeId: number) {
+		if (!Number.isInteger(changeId) || changeId <= 0 || pendingId !== null) return;
+		setPendingId(changeId);
 		setError("");
 		setSuccess("");
 		try {
-			const trimmed = responseNote.trim();
-			await photographerApi.answerScheduleChange(orderId, idToAnswer, { choice: "WAIT", ...(trimmed ? { note: trimmed } : {}) });
-			setAnswered((current) => ({ ...current, [idToAnswer]: true }));
-			setSuccess(`Đã gửi phản hồi “Đồng ý chờ” cho phiếu đổi lịch #${idToAnswer}.`);
+			const trimmed = note.trim();
+			await photographerApi.answerScheduleChange(orderId, changeId, {
+				choice,
+				...(trimmed ? { note: trimmed } : {}),
+			});
+			setAnswered((current) => ({ ...current, [changeId]: true }));
+			setSuccess(`Đã gửi phản hồi cho phiếu đổi lịch #${changeId}.`);
 			setNote("");
+			onAnswered?.();
 		} catch (cause) {
 			setError(errorMessage(cause));
 		} finally {
@@ -49,53 +88,79 @@ export function ScheduleChangeAnswer({ orderId, changes = [] }: { orderId: numbe
 	}
 
 	return (
-		<details className="order-tracking-card group" open={Boolean(changeId) || changes.length > 0 || undefined}>
+		<details className="order-tracking-card group" open={changes.length > 0 || undefined}>
 			<summary className="flex cursor-pointer list-none items-center justify-between gap-2 font-semibold">
 				<span>Phiếu đổi lịch do sự cố máy</span>
 				<ChevronDown aria-hidden="true" className="size-4 transition-transform group-open:rotate-180" />
 			</summary>
 			<div className="mt-3 grid gap-3">
-				{changes.length > 0 ? changes.map((change) => {
-					const response = answered[change.id]
-						? "Đã đồng ý chờ"
-						: change.customerResponseStatus === "WAIT"
-							? "Đã đồng ý chờ"
-							: change.customerResponseStatus === "CANCEL"
-								? "Đã yêu cầu hủy đơn"
-								: change.customerResponseStatus === "TRANSFER"
-									? "Đã yêu cầu chuyển lab"
-									: change.requiresResponse
-										? "Đang chờ phản hồi"
-										: "Không cần phản hồi";
-					return (
-						<article key={change.id} className="rounded-lg border p-3">
-							<strong>Phiếu đổi lịch #{change.id}</strong>
-							<p className="order-card-description">Hẹn trả: {formatDate(change.oldPromisedAt)} → {formatDate(change.newPromisedAt)}</p>
-							<p className="order-card-description">{change.requiresResponse ? `Phản hồi trước ${formatDate(change.responseDueAt)}` : "Không yêu cầu phản hồi"} · {response}</p>
-							{change.requiresResponse && !change.customerResponseStatus && !answered[change.id] ? (
-								<Button className="mt-3" disabled={pendingId !== null} onClick={() => void answer(change.id)}>
-									{pendingId === change.id ? "Đang gửi…" : "Đồng ý chờ"}
-								</Button>
-							) : null}
-						</article>
-					);
-				}) : (
-					<form className="grid gap-3" onSubmit={(event: FormEvent<HTMLFormElement>) => { event.preventDefault(); if (valid) void answer(id, note); }}>
-						<InlineMessage tone="info">
-							Chưa có danh sách phiếu cho đơn này. Mã được điền sẵn khi bạn mở đơn từ liên kết có phiếu; nếu trống, hãy dùng mã lab đã cung cấp.
-						</InlineMessage>
-						<label className="grid gap-1 text-sm">
-							Mã thay đổi lịch
-							<Input type="number" min={1} step={1} inputMode="numeric" required value={changeId} disabled={pendingId !== null} onChange={(event) => setChangeId(event.target.value)} />
-						</label>
+				{changes.length ? (
+					<>
+						<fieldset className="grid gap-2 border-0 p-0">
+							<legend className="mb-1 text-sm">Lựa chọn phản hồi</legend>
+							{CHOICES.map((item) => (
+								<label key={item.value} className="flex items-start gap-2 text-sm">
+									<input
+										type="radio"
+										name={`schedule-choice-${orderId}`}
+										value={item.value}
+										checked={choice === item.value}
+										disabled={!item.supported || pendingId !== null}
+										onChange={() => setChoice(item.value)}
+										className="mt-1"
+									/>
+									<span className="flex flex-col">
+										<span>{item.label}</span>
+										{item.hint ? <span className="text-xs text-muted-foreground">{item.hint}</span> : null}
+									</span>
+								</label>
+							))}
+						</fieldset>
 						<label className="grid gap-1 text-sm">
 							Ghi chú (tùy chọn, tối đa {NOTE_MAX} ký tự)
-							<Textarea maxLength={NOTE_MAX} value={note} disabled={pendingId !== null} onChange={(event) => setNote(event.target.value)} />
+							<Textarea
+								maxLength={NOTE_MAX}
+								value={note}
+								disabled={pendingId !== null}
+								onChange={(event) => setNote(event.target.value)}
+							/>
 						</label>
-						<div className="flex justify-end">
-							<Button type="submit" disabled={!valid || pendingId !== null}>{pendingId === id ? "Đang gửi…" : "Đồng ý chờ"}</Button>
+						<div className="grid gap-2">
+							{changes.map((change) => {
+								const hasAnswered = Boolean(answered[change.id] || change.customerResponseStatus);
+								const canRespond = change.requiresResponse && !hasAnswered;
+								return (
+									<article key={change.id} className="grid gap-2 rounded-lg border border-border bg-surface p-3">
+										<div className="flex flex-wrap items-center justify-between gap-2">
+											<strong className="text-sm">Phiếu đổi lịch #{change.id}</strong>
+											<span className="text-xs text-muted-foreground">{responseLabel(change, Boolean(answered[change.id]))}</span>
+										</div>
+										<p className="m-0 text-sm">
+											Hẹn trả: {formatDate(change.oldPromisedAt)} → {formatDate(change.newPromisedAt)}
+										</p>
+										<p className="m-0 text-xs text-muted-foreground">
+											{change.requiresResponse
+												? `Phản hồi trước ${formatDate(change.responseDueAt)}`
+												: "Phiếu này không yêu cầu phản hồi."}
+										</p>
+										{canRespond ? (
+											<Button
+												type="button"
+												size="sm"
+												className="justify-self-start"
+												disabled={pendingId !== null}
+												onClick={() => void answer(change.id)}
+											>
+												{pendingId === change.id ? "Đang gửi…" : choice === "CANCEL" ? "Gửi yêu cầu hủy đơn" : "Đồng ý chờ"}
+											</Button>
+										) : null}
+									</article>
+								);
+							})}
 						</div>
-					</form>
+					</>
+				) : (
+					<InlineMessage tone="info">Chưa có phiếu đổi lịch cần phản hồi.</InlineMessage>
 				)}
 				{error ? <InlineMessage tone="error">{error}</InlineMessage> : null}
 				{success ? <InlineMessage tone="success">{success}</InlineMessage> : null}

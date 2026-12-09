@@ -3,10 +3,11 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } fro
 import { Button } from "@/components/ui/button";
 import { InlineMessage, type InlineMessageTone } from "@/components/shared/feedback/inline-message";
 import { StatePanel } from "@/components/shared/feedback/state-panel";
-import { labOwnerApi, LabOwnerApiError, type CatalogOption, type Machine, type MachineIncident } from "@/lib/lab-owner-api";
+import { fetchMachineIncidents, labOwnerApi, LabOwnerApiError, type CatalogOption, type Machine, type MachineIncident } from "@/lib/lab-owner-api";
 import { useLabOwnerWorkspace } from "../workspace";
 import { IncidentDialog, type IncidentDraft } from "./incident-dialog";
 import { IncidentResultsPanel } from "./incident-results-panel";
+import { MachineIncidentsDialog } from "./machine-incidents-dialog";
 import { mergeIncidentResults } from "./merge-incidents";
 import { blankForm, formFromMachine, validateHours, type MachineForm } from "./machine-form";
 import { MachineFormDialog } from "./machine-form-dialog";
@@ -32,7 +33,9 @@ export function MachinesPage() {
 	const [message, setMessage] = useState<Message | null>(null);
 	const [settings, setSettings] = useState<SchedulingSettings>({ qc: "2", cap: "", commitment: "unselected" });
 	const [incidentMachine, setIncidentMachine] = useState<number | null>(null);
+	const [historyMachine, setHistoryMachine] = useState<Machine | null>(null);
 	const [draft, setDraft] = useState<IncidentDraft>(blankIncident);
+	const [incidents, setIncidents] = useState<Record<number, MachineIncident[]>>({});
 	const [reported, setReported] = useState<MachineIncident[]>([]);
 
 	const fail = (text: string) => setMessage({ tone: "error", text });
@@ -41,9 +44,17 @@ export function MachinesPage() {
 	const load = useCallback(async () => {
 		try {
 			const [machineRows, processRows, formatRows] = await Promise.all([labOwnerApi<Machine[]>("film-labs/me/machines"), labOwnerApi<CatalogOption[]>("film-processes"), labOwnerApi<CatalogOption[]>("film-formats")]);
+			const openRows = await Promise.all(
+				machineRows.map(async (m) => [m.id, await fetchMachineIncidents(m.id, true).catch(() => [])] as const),
+			);
+			const nextOpen: Record<number, MachineIncident[]> = {};
+			for (const [id, list] of openRows) {
+				if (list.length) nextOpen[id] = list;
+			}
 			setMachines(machineRows);
 			setProcesses(processRows);
 			setFormats(formatRows);
+			setIncidents(nextOpen);
 			setLoadError("");
 			hasLoaded.current = true;
 		} catch (error) {
@@ -135,11 +146,11 @@ export function MachinesPage() {
 		});
 	}
 
-	async function resolve(machineId: number, incidentId: number) {
+	async function resolveIncidentById(machineId: number, incidentId: number) {
 		await run(async () => {
 			try {
 				const result = await labOwnerApi<MachineIncident>(`film-labs/me/machines/${machineId}/incidents/${incidentId}/resolve`, { method: "POST", body: "{}" });
-				setReported((current) => current.map((item) => item.id === result.id ? result : item));
+				setReported((current) => [result, ...current.filter((item) => item.id !== result.id)]);
 				succeed(`Đã giải quyết sự cố máy ${result.machineCode}.`);
 				await load();
 			} catch (error) {
@@ -151,9 +162,9 @@ export function MachinesPage() {
 
 	const activeProcesses = processes.filter((item) => item.status === "ACTIVE");
 	const activeFormats = formats.filter((item) => item.status === "ACTIVE");
-	const incidents = useMemo(
-		() => mergeIncidentResults(machines.flatMap((machine) => machine.openIncidents ?? []), reported),
-		[machines, reported],
+	const incidentList = useMemo(
+		() => mergeIncidentResults(Object.values(incidents).flat(), reported),
+		[incidents, reported],
 	);
 	const reportingMachine = machines.find((machine) => machine.id === incidentMachine);
 	const dialogError = message?.tone === "error" && (showForm || incidentMachine !== null) ? message.text : undefined;
@@ -179,11 +190,20 @@ export function MachinesPage() {
 			{!loading && loadError && <div className={styles.detailBody}><StatePanel variant="error" title="Không tải được danh sách máy" description={loadError} onRetry={retryLoad} /></div>}
 			{ready && machines.length === 0 && <div className={styles.detailBody}><StatePanel variant="empty" title="Chưa có máy nào" description="Thêm máy tráng và máy scan để hệ thống xếp lịch cho đơn." action={<Button onClick={() => { setForm(blankForm()); setMessage(null); setShowForm(true); }}>Thêm máy</Button>} /></div>}
 			{ready && machines.length > 0 && <>
-				<MachinesTable machines={machines} processes={processes} formats={formats} busy={busy} onEdit={(machine) => { setForm(formFromMachine(machine)); setMessage(null); setShowForm(true); }} onReport={(machineId) => { setMessage(null); setIncidentMachine(machineId); }} onResolve={(machineId, incidentId) => void resolve(machineId, incidentId)} />
+				<MachinesTable machines={machines} processes={processes} formats={formats} incidents={incidents} busy={busy} onEdit={(machine) => { setForm(formFromMachine(machine)); setMessage(null); setShowForm(true); }} onReport={(machineId) => { setMessage(null); setIncidentMachine(machineId); }} onResolve={(machineId, incidentId) => void resolveIncidentById(machineId, incidentId)} onViewHistory={(machine) => setHistoryMachine(machine)} />
+				<div className={styles.detailBody}><InlineMessage tone="info">Sự cố đang mở được đồng bộ trực tiếp từ máy chủ; nhấn “Lịch sử sự cố” để xem tất cả sự cố của từng máy.</InlineMessage></div>
 			</>}
 		</section>
-		{incidents.length > 0 && <IncidentResultsPanel incidents={incidents} />}
+		{incidentList.length > 0 && <IncidentResultsPanel incidents={incidentList} />}
 		<MachineFormDialog open={showForm} onOpenChange={setShowForm} form={form} onChange={setForm} processes={activeProcesses} formats={activeFormats} busy={busy} error={showForm ? dialogError : undefined} onSubmit={(event) => void saveMachine(event)} />
 		<IncidentDialog open={incidentMachine !== null} onOpenChange={(open) => { if (!open) setIncidentMachine(null); }} machineCode={reportingMachine?.machineCode ?? ""} draft={draft} onChange={setDraft} busy={busy} error={incidentMachine !== null ? dialogError : undefined} onSubmit={(event) => void report(event)} />
+		<MachineIncidentsDialog
+			key={historyMachine?.id ?? "none"}
+			machine={historyMachine}
+			onClose={() => setHistoryMachine(null)}
+			busy={busy}
+			resolveError={historyMachine ? (message?.tone === "error" ? message.text : undefined) : undefined}
+			onResolveIncident={resolveIncidentById}
+		/>
 	</div>;
 }

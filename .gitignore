@@ -44,3 +44,12 @@ yarn-error.log*
 #AI Skills
 .agents
 skills-lock.json
+
+#test
+/tests
+
+#artifacts
+/artifacts/
+
+#automation test
+.playwright-cli

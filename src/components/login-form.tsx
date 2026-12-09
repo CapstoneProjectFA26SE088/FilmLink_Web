@@ -1,8 +1,15 @@
 "use client"
 
 import { isExpertRole, nonExpertHome } from "@/lib/expert-access"
+import {
+  formatCountdown,
+  isTemporaryLockoutError,
+  isUnverifiedAccountError,
+  LOGIN_LOCKOUT_SECONDS,
+  mapAuthProblemMessage,
+} from "@/lib/auth-feedback"
 import { useHydrated } from "@/hooks/use-hydrated"
-import { useState, type FormEvent } from "react"
+import { useEffect, useState, type FormEvent } from "react"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
 import { cn } from "cn"
@@ -25,9 +32,6 @@ import {
 import { Input } from "@/components/ui/input"
 
 type ApiError = { message?: string; errorCode?: string }
-
-const UNVERIFIED_CODE = /NOT_VERIFIED|UNVERIFIED|EMAIL_VERIFICATION|VERIFICATION_REQUIRED|PENDING_VERIFICATION/i
-const UNVERIFIED_MESSAGE = /chưa.*(xác thực|xác minh|kích hoạt)|not verified|unverified|not activated/i
 type AccountResponse = { role?: string }
 
 export function LoginForm({
@@ -38,58 +42,45 @@ export function LoginForm({
   const router = useRouter()
   const [pending, setPending] = useState(false)
   const [error, setError] = useState("")
-  const [unverifiedEmail, setUnverifiedEmail] = useState("")
-  const [resending, setResending] = useState(false)
-  const [notice, setNotice] = useState("")
+  const [unverifiedEmail, setUnverifiedEmail] = useState<string | null>(null)
+  const [lockoutSeconds, setLockoutSeconds] = useState(0)
 
-  async function handleResendOtp() {
-    setResending(true)
-    setNotice("")
-    try {
-      const response = await fetch("/api/auth/resend-otp", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ email: unverifiedEmail, purpose: "EMAIL_VERIFICATION" }),
-      })
-      const result = (await response.json().catch(() => ({}))) as ApiError
-      setNotice(response.ok
-        ? "Đã gửi lại mã OTP. Hãy kiểm tra email rồi bấm \"Nhập mã OTP\"."
-        : result.message || "Chưa thể gửi lại mã. Vui lòng thử sau.")
-    } catch {
-      setNotice("Không kết nối được máy chủ. Vui lòng thử lại sau.")
-    } finally {
-      setResending(false)
-    }
-  }
+  useEffect(() => {
+    if (lockoutSeconds <= 0) return
+    const timer = window.setInterval(() => {
+      setLockoutSeconds((current) => (current <= 1 ? 0 : current - 1))
+    }, 1000)
+    return () => window.clearInterval(timer)
+  }, [lockoutSeconds])
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (lockoutSeconds > 0) return
     setPending(true)
     setError("")
-    setNotice("")
-    setUnverifiedEmail("")
+    setUnverifiedEmail(null)
 
     const form = new FormData(event.currentTarget)
+    const email = String(form.get("email") || "").trim()
     try {
       const response = await fetch("/api/auth/login", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
-          email: form.get("email"),
+          email,
           password: form.get("password"),
         }),
       })
       const result = (await response.json().catch(() => ({}))) as ApiError
 
       if (!response.ok) {
-        const unverified =
-          UNVERIFIED_CODE.test(result.errorCode ?? "") || UNVERIFIED_MESSAGE.test(result.message ?? "")
-        setError(
-          unverified
-            ? "Tài khoản chưa xác thực email nên chưa thể đăng nhập. Hãy nhập mã OTP đã gửi tới email, hoặc gửi lại mã mới."
-            : result.message || "Không thể đăng nhập. Vui lòng thử lại.",
-        )
-        setUnverifiedEmail(unverified ? String(form.get("email") || "").trim() : "")
+        if (isTemporaryLockoutError(result.errorCode)) {
+          setLockoutSeconds(LOGIN_LOCKOUT_SECONDS)
+        }
+        if (isUnverifiedAccountError(result.errorCode) && email) {
+          setUnverifiedEmail(email)
+        }
+        setError(mapAuthProblemMessage(result.errorCode, result.message || "Không thể đăng nhập. Vui lòng thử lại."))
         return
       }
 
@@ -113,7 +104,7 @@ export function LoginForm({
 
   return (
     <div className={cn("flex flex-col gap-6", className)} {...props}>
-      <Card>
+      <Card className="border-border/80 bg-surface shadow-sm">
         <CardHeader>
           <CardTitle>Đăng nhập FilmLink</CardTitle>
           <CardDescription>
@@ -139,7 +130,7 @@ export function LoginForm({
                   <FieldLabel htmlFor="password">Mật khẩu</FieldLabel>
                   <Link
                     href="/forgot-password"
-                    className="ml-auto inline-block text-sm underline-offset-4 hover:underline"
+                    className="ml-auto inline-block text-sm text-brand underline-offset-4 hover:underline"
                   >
                     Quên mật khẩu?
                   </Link>
@@ -152,33 +143,42 @@ export function LoginForm({
                   required
                 />
               </Field>
-              {error ? <InlineMessage tone="error">{error}</InlineMessage> : null}
-              {unverifiedEmail ? (
-                <div className="flex flex-wrap items-center gap-3 text-sm">
-                  <Button type="button" variant="outline" size="sm" disabled={resending} onClick={handleResendOtp}>
-                    {resending ? "Đang gửi…" : "Gửi lại mã OTP"}
-                  </Button>
-                  <Link href={`/register?verify=${encodeURIComponent(unverifiedEmail)}`} className="underline underline-offset-4">
-                    Nhập mã OTP
-                  </Link>
-                </div>
+              {lockoutSeconds > 0 ? (
+                <InlineMessage tone="error">
+                  Tài khoản đang tạm khóa — vui lòng thử lại sau{" "}
+                  <strong className="tabular-nums">{formatCountdown(lockoutSeconds)}</strong>.
+                </InlineMessage>
+              ) : error ? (
+                <InlineMessage tone="error">{error}</InlineMessage>
               ) : null}
-              {notice ? (
-                <p role="status" className="text-sm text-muted-foreground">
-                  {notice}
-                </p>
+              {unverifiedEmail ? (
+                <Button
+                  variant="outline"
+                  nativeButton={false}
+                  render={<Link href={`/register?verify=1&email=${encodeURIComponent(unverifiedEmail)}`} />}
+                >
+                  Xác thực email bằng mã OTP ngay
+                </Button>
               ) : null}
               <Field>
-                <Button type="submit" disabled={!hydrated || pending}>
-                  {pending ? "Đang đăng nhập…" : "Đăng nhập"}
+                <Button type="submit" disabled={!hydrated || pending || lockoutSeconds > 0}>
+                  {pending
+                    ? "Đang đăng nhập…"
+                    : lockoutSeconds > 0
+                      ? `Tạm khóa (${formatCountdown(lockoutSeconds)})`
+                      : "Đăng nhập"}
                 </Button>
                 <FieldDescription className="text-center">
                   Chưa có tài khoản?{" "}
-                  <Link href="/register">Đăng ký</Link>
+                  <Link href="/register" className="text-brand underline-offset-4 hover:underline">
+                    Đăng ký
+                  </Link>
                 </FieldDescription>
                 <FieldDescription className="text-center">
                   Bạn là chủ phòng lab?{" "}
-                  <Link href="/open-lab">Đăng ký Film Lab</Link>
+                  <Link href="/open-lab" className="text-brand underline-offset-4 hover:underline">
+                    Đăng ký Film Lab
+                  </Link>
                 </FieldDescription>
               </Field>
             </FieldGroup>

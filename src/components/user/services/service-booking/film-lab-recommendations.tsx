@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { ArrowRight, Check, Clock3, MapPin, Search, Sparkles, Star } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { StitchDropdown } from "@/components/shared/stitch-dropdown";
 import { filmLabs } from "./data";
 
 export function FilmLabRecommendations({ onSelectLab }: { onSelectLab: (labId: string) => void }) {
@@ -47,12 +48,19 @@ export function FilmLabRecommendations({ onSelectLab }: { onSelectLab: (labId: s
 					<Search aria-hidden="true" />
 					<Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Tìm tên lab hoặc khu vực..." aria-label="Tìm Film Lab" />
 				</label>
-				<label className="lab-city-filter">
+				<div className="lab-city-filter">
 					<span className="sr-only">Lọc theo thành phố</span>
-					<select value={city} onChange={(event) => setCity(event.target.value)}>
-						<option>Tất cả</option><option>TP. Hồ Chí Minh</option><option>Hà Nội</option>
-					</select>
-				</label>
+					<StitchDropdown
+						ariaLabel="Lọc theo thành phố"
+						value={city}
+						onValueChange={setCity}
+						options={[
+							{ value: "Tất cả", label: "Tất cả" },
+							{ value: "TP. Hồ Chí Minh", label: "TP. Hồ Chí Minh" },
+							{ value: "Hà Nội", label: "Hà Nội" },
+						]}
+					/>
+				</div>
 				<Button type="button" variant={recommendedFirst ? "default" : "outline"} onClick={() => setRecommendedFirst((value) => !value)}>
 					<Sparkles data-icon="inline-start" /> {recommendedFirst ? "Gợi ý phù hợp" : "Xếp theo giá"}
 				</Button>

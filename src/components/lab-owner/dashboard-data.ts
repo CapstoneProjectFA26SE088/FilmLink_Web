@@ -10,7 +10,6 @@ import {
 	WalletCards,
 	type LucideIcon,
 } from "lucide-react";
-import type { WorkspaceNotification } from "@/components/shared/layout/workspace-notifications";
 
 export type LabOwnerSection =
 	| "overview"
@@ -52,28 +51,6 @@ export const labOwnerOrders: LabOwnerOrder[] = [
 export const labOwnerServices = [
 	{ name: "Tráng C41 + Scan", revenue: 320_000, share: 100 },
 	{ name: "Tráng B&W + Scan", revenue: 0, share: 0 },
-];
-
-// Nội dung mẫu cho đến khi backend cung cấp API thông báo theo vai trò.
-export const labOwnerNotifications: WorkspaceNotification[] = [
-	{
-		id: "pending-order",
-		title: "Có đơn phim mới cần tiếp nhận",
-		description: "Đơn FL-1002 · Ilford HP5+",
-		time: "10 phút trước",
-	},
-	{
-		id: "lab-profile",
-		title: "Hồ sơ Film Lab đang chờ liên kết",
-		description: "Hoàn tất hồ sơ để bắt đầu nhận đơn trên FilmLink.",
-		time: "Hôm nay",
-	},
-	{
-		id: "settlement",
-		title: "Có khoản đối soát mới",
-		description: "Xem lại khoản thu dự kiến trong tuần này.",
-		time: "Hôm qua",
-	},
 ];
 
 export const labOwnerSectionById = {

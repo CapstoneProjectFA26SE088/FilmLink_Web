@@ -6,6 +6,7 @@ import { BookOpenCheck, ClipboardList, Gauge, UserRound, UsersRound } from "luci
 import { WorkspaceShell } from "@/components/shared/layout/workspace-shell";
 import { InlineMessage } from "@/components/shared/feedback/inline-message";
 import type { Account } from "@/components/shared/model";
+import { clearAppQueryCache } from "@/lib/query-provider";
 import styles from "./moderator-workspace.module.css";
 
 const navigationItems = [
@@ -69,6 +70,7 @@ export function ModeratorWorkspace({ children }: { children: ReactNode }) {
 	async function logout() {
 		const response = await fetch("/api/auth/logout", { method: "POST", cache: "no-store" });
 		if (!response.ok) throw new Error("Chưa thể đăng xuất.");
+		clearAppQueryCache();
 		router.replace("/login");
 		router.refresh();
 	}

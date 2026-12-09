@@ -17,6 +17,7 @@ import { InlineMessage } from "@/components/shared/feedback/inline-message";
 import { StatePanel } from "@/components/shared/feedback/state-panel";
 import { StatusBadge } from "@/components/shared/status/status-badge";
 import { useLabOwnerWorkspace } from "../workspace";
+import { DefaultProfilePanel } from "./default-profile-panel";
 import styles from "../lab-owner-pages.module.css";
 
 const weekdays = ["Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy", "Chủ nhật"];
@@ -224,5 +225,6 @@ export function ProfilePage() {
 				</figure>)}
 			</div> : <StatePanel variant="empty" className="mt-5" title="Chưa có ảnh mẫu" description="Tải lên ảnh scan hoặc ảnh cơ sở để khách hình dung chất lượng dịch vụ của lab." />}
 		</div></section>
+		<DefaultProfilePanel enabled={Boolean(lab)} />
 	</div>;
 }

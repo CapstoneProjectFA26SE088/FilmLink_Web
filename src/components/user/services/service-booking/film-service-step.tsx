@@ -1,6 +1,7 @@
 import { Camera, MapPin } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { StitchDropdown } from "@/components/shared/stitch-dropdown";
 import type { FilmLab, LabServicePackage } from "./data";
 import { filmStocks } from "./data";
 
@@ -44,14 +45,18 @@ export function FilmServiceStep({
 					<strong>{servicePackage.process} · {servicePackage.format}</strong>
 					<small>{servicePackage.turnaroundDays} ngày xử lý dự kiến</small>
 				</div>
-				<label className="service-order-field">
-					Film stock
-					<select value={stock} onChange={(event) => onChange("stock", event.target.value)}>
-						{processStocks.map((option) => (
-							<option key={option.name} value={option.name}>{option.name}</option>
-						))}
-					</select>
-				</label>
+				<div className="service-order-field">
+					<span>Film stock</span>
+					<StitchDropdown
+						ariaLabel="Film stock"
+						value={stock}
+						onValueChange={(value) => onChange("stock", value)}
+						options={processStocks.map((option) => ({
+							value: option.name,
+							label: option.name,
+						}))}
+					/>
+				</div>
 				<label className="service-order-field service-order-field--wide">
 					Số cuộn
 					<Input type="number" min={1} max={20} value={rollCount} onChange={(event) => onChange("rollCount", Number(event.target.value))} />

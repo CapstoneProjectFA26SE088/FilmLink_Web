@@ -11,7 +11,16 @@ import {
   requestFailed,
   sameOriginRequest,
   storeSessionCookies,
+  type TokenPayload,
 } from "@/lib/server/auth-bff"
+import {
+  createSingleFlightRefresher,
+  hasInvalidFiles,
+  hasValidPathSegments,
+  isAllowedBackendPrefix,
+  isValidUploadedFile,
+  validateSimulationMultipartFields,
+} from "@/lib/server/bff-security"
 
 const METHODS = new Set(["GET", "POST", "PUT", "PATCH", "DELETE"])
 const WRITE_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"])
@@ -19,11 +28,28 @@ const MAX_JSON_BYTES = 1_000_000
 const MAX_LAB_IMAGE_BYTES = 10 * 1024 * 1024
 const MAX_ORDER_MULTIPART_BYTES = 50 * 1024 * 1024
 const HANDOVER_IMAGE_TYPES = new Set(["image/jpeg", "image/png"])
+const LAB_GALLERY_IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/webp"])
 const SCAN_IMAGE_TYPES = new Set(["image/jpeg"])
 const PAYOUT_RECEIPT_TYPES = new Set(["image/jpeg", "image/png", "application/pdf"])
 
+type RefreshResult =
+  | { ok: true; tokens: TokenPayload }
+  | { ok: false; status: number; body: Record<string, unknown> }
+
+const coalesceRefresh = createSingleFlightRefresher<RefreshResult>(5_000)
+
 type RouteContext = { params: Promise<{ path: string[] }> }
 type OrderUpload = "receipt" | "scans" | "film-return" | "damage"
+
+type ConsignmentUpload = "condition-report" | "handover"
+
+const MAX_CONSIGNMENT_PHOTOS = 20
+
+function consignmentUploadFor(path: string): ConsignmentUpload | null {
+  if (/^lab\/consignments\/items\/\d+\/condition-report$/.test(path)) return "condition-report"
+  if (/^lab\/consignments\/sales\/\d+\/handover$/.test(path)) return "handover"
+  return null
+}
 
 function orderUploadFor(path: string): OrderUpload | null {
   if (/^lab\/orders\/\d+\/rolls\/\d+\/damage$/.test(path)) return "damage"
@@ -36,24 +62,40 @@ function uploadError(message: string, status = 400) {
   return NextResponse.json({ message }, { status })
 }
 
-function invalidFiles(files: FormDataEntryValue[], maxBytes: number, types: Set<string>) {
-  return files.some((item) =>
-    !(item instanceof File) || item.size === 0 || item.size > maxBytes || !types.has(item.type)
-  )
+function tokenDisallowsLabRole(accessToken: string): boolean {
+  const parts = accessToken.split(".")
+  if (parts.length !== 3) return false
+  try {
+    const payloadJson = Buffer.from(parts[1], "base64url").toString("utf8")
+    const claims = JSON.parse(payloadJson) as { role?: unknown; roles?: unknown }
+    if (typeof claims.role === "string" && claims.role.trim()) {
+      return claims.role.trim().toUpperCase() !== "FILM_LAB_OWNER"
+    }
+    if (Array.isArray(claims.roles) && claims.roles.length > 0) {
+      return !claims.roles.some((r) => typeof r === "string" && r.toUpperCase().includes("FILM_LAB_OWNER"))
+    }
+    return false
+  } catch {
+    return false
+  }
 }
 
-async function prepareOrderMultipart(request: NextRequest, action: OrderUpload) {
+async function readBoundedFormData(
+  request: NextRequest,
+  maxBytes: number,
+  invalidTypeMsg: string,
+  tooLargeMsg: string,
+  invalidDataMsg: string
+): Promise<FormData | NextResponse> {
   const contentType = request.headers.get("content-type")
   if (contentType?.split(";", 1)[0].trim().toLowerCase() !== "multipart/form-data") {
-    return uploadError("Yêu cầu tải ảnh phải dùng multipart/form-data.", 415)
+    return uploadError(invalidTypeMsg, 415)
   }
-  // Damage reports allow ten 10 MiB photos plus the JSON part and multipart framing.
-  const maxBytes = action === "damage" ? 10 * MAX_LAB_IMAGE_BYTES + 1024 * 1024 : MAX_ORDER_MULTIPART_BYTES
-  const tooLarge = () => uploadError(`Tổng dung lượng tải lên không được vượt quá ${maxBytes / 1024 / 1024} MB.`, 413)
-  if (Number(request.headers.get("content-length")) > maxBytes) return tooLarge()
-  if (!request.body) return uploadError("Dữ liệu tải lên không hợp lệ.")
+  if (Number(request.headers.get("content-length") || 0) > maxBytes) {
+    return uploadError(tooLargeMsg, 413)
+  }
+  if (!request.body) return uploadError(invalidDataMsg)
 
-  let incoming: FormData
   let count = 0
   const limitedBody = request.body.pipeThrough(new TransformStream<Uint8Array, Uint8Array>({
     transform(chunk, controller) {
@@ -63,40 +105,62 @@ async function prepareOrderMultipart(request: NextRequest, action: OrderUpload) 
     },
   }))
   try {
-    incoming = await new Response(limitedBody, { headers: { "content-type": contentType } }).formData()
+    return await new Response(limitedBody, { headers: { "content-type": contentType } }).formData()
   } catch {
-    return count > maxBytes ? tooLarge() : uploadError("Dữ liệu tải lên không hợp lệ.")
+    return count > maxBytes ? uploadError(tooLargeMsg, 413) : uploadError(invalidDataMsg)
   }
+}
+
+async function readJsonDataPart(
+  incoming: FormData
+): Promise<{ ok: true; metadata: Record<string, unknown> } | { ok: false; response: NextResponse }> {
+  const data = incoming.get("data")
+  if (
+    !(data instanceof File) || data.type.split(";", 1)[0] !== "application/json"
+    || data.size === 0 || data.size > 64_000 || incoming.getAll("data").length !== 1
+  ) {
+    return { ok: false, response: uploadError("Phần data JSON không hợp lệ.") }
+  }
+  try {
+    const parsed: unknown = JSON.parse(await data.text())
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return { ok: false, response: uploadError("Phần data JSON không hợp lệ.") }
+    }
+    return { ok: true, metadata: parsed as Record<string, unknown> }
+  } catch {
+    return { ok: false, response: uploadError("Phần data JSON không hợp lệ.") }
+  }
+}
+
+async function prepareOrderMultipart(request: NextRequest, action: OrderUpload) {
+  // Damage reports allow ten 10 MiB photos plus the JSON part and multipart framing.
+  const maxBytes = action === "damage" ? 10 * MAX_LAB_IMAGE_BYTES + 1024 * 1024 : MAX_ORDER_MULTIPART_BYTES
+  const incoming = await readBoundedFormData(
+    request,
+    maxBytes,
+    "Yêu cầu tải ảnh phải dùng multipart/form-data.",
+    `Tổng dung lượng tải lên không được vượt quá ${maxBytes / 1024 / 1024} MB.`,
+    "Dữ liệu tải lên không hợp lệ."
+  )
+  if (incoming instanceof NextResponse) return incoming
 
   if (action === "scans") {
     const files = incoming.getAll("files")
     if ([...incoming.keys()].some((key) => key !== "files")) {
       return uploadError("Trường tải ảnh scan không hợp lệ.")
     }
-    if (files.length < 1 || files.length > 40 || invalidFiles(files, 5 * 1024 * 1024, SCAN_IMAGE_TYPES)) {
+    if (files.length < 1 || files.length > 40 || (await hasInvalidFiles(files, 5 * 1024 * 1024, SCAN_IMAGE_TYPES))) {
       return uploadError("Chọn 1–40 ảnh JPEG, tối đa 5 MB mỗi ảnh.")
     }
     return incoming
   }
 
-  const data = incoming.get("data")
-  if (
-    !(data instanceof File) || data.type.split(";", 1)[0] !== "application/json"
-    || data.size === 0 || data.size > 64_000 || incoming.getAll("data").length !== 1
-    || [...incoming.keys()].some((key) => key !== "data" && key !== "photos")
-  ) {
+  if ([...incoming.keys()].some((key) => key !== "data" && key !== "photos")) {
     return uploadError("Phần data JSON không hợp lệ.")
   }
-  let metadata: Record<string, unknown>
-  try {
-    const parsed: unknown = JSON.parse(await data.text())
-    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-      return uploadError("Phần data JSON không hợp lệ.")
-    }
-    metadata = parsed as Record<string, unknown>
-  } catch {
-    return uploadError("Phần data JSON không hợp lệ.")
-  }
+  const jsonPart = await readJsonDataPart(incoming)
+  if (!jsonPart.ok) return jsonPart.response
+  const metadata = jsonPart.metadata
   if (action === "damage" && !validDamageNote(metadata.damageNote)) {
     return uploadError("Mô tả tình trạng hỏng phải có từ 1 đến 500 ký tự.")
   }
@@ -104,11 +168,102 @@ async function prepareOrderMultipart(request: NextRequest, action: OrderUpload) 
   const needsPhotos = action === "receipt" || action === "damage" || metadata.keepNegativesAtLab === false
   if (
     (needsPhotos && photos.length === 0) || photos.length > 10
-    || invalidFiles(photos, MAX_LAB_IMAGE_BYTES, HANDOVER_IMAGE_TYPES)
+    || (await hasInvalidFiles(photos, MAX_LAB_IMAGE_BYTES, HANDOVER_IMAGE_TYPES))
   ) {
     return uploadError("Chọn từ 1–10 ảnh bằng chứng JPG/PNG, tối đa 10 MB mỗi ảnh.")
   }
   return incoming
+}
+
+async function prepareConsignmentMultipart(request: NextRequest, action: ConsignmentUpload) {
+  const maxBytes = MAX_CONSIGNMENT_PHOTOS * MAX_LAB_IMAGE_BYTES + 1024 * 1024
+  const incoming = await readBoundedFormData(
+    request,
+    maxBytes,
+    "Yêu cầu tải ảnh ký gửi phải dùng multipart/form-data.",
+    `Tổng dung lượng tải lên không được vượt quá ${maxBytes / 1024 / 1024} MB.`,
+    "Dữ liệu tải lên không hợp lệ."
+  )
+  if (incoming instanceof NextResponse) return incoming
+
+  if ([...incoming.keys()].some((key) => key !== "data" && key !== "photos")) {
+    return uploadError("Trường dữ liệu ký gửi không hợp lệ.")
+  }
+
+  const data = incoming.get("data")
+  let metadata: Record<string, unknown> = {}
+  if (action === "condition-report" || data !== null) {
+    const jsonPart = await readJsonDataPart(incoming)
+    if (!jsonPart.ok) return jsonPart.response
+    metadata = jsonPart.metadata
+  }
+
+  const photos = incoming.getAll("photos")
+  if (action === "condition-report") {
+    const isAccepted = metadata.conclusion === "ACCEPTED"
+    if (
+      (isAccepted && photos.length < 4)
+      || photos.length > MAX_CONSIGNMENT_PHOTOS
+      || (await hasInvalidFiles(photos, MAX_LAB_IMAGE_BYTES, HANDOVER_IMAGE_TYPES))
+    ) {
+      return uploadError(
+        isAccepted
+          ? "Biên bản ACCEPTED bắt buộc đính kèm từ 4 đến 20 ảnh JPG/PNG, tối đa 10 MB mỗi ảnh."
+          : "Số lượng ảnh kiểm định tối đa 20 ảnh JPG/PNG, tối đa 10 MB mỗi ảnh.",
+      )
+    }
+    return incoming
+  }
+
+  if (
+    photos.length < 1
+    || photos.length > 10
+    || (await hasInvalidFiles(photos, MAX_LAB_IMAGE_BYTES, HANDOVER_IMAGE_TYPES))
+  ) {
+    return uploadError("Bàn giao thiết bị ký gửi bắt buộc đính kèm 1–10 ảnh JPG/PNG, tối đa 10 MB mỗi ảnh.")
+  }
+  return incoming
+}
+
+async function prepareSimulationMultipart(request: NextRequest) {
+  const maxBytes = MAX_LAB_IMAGE_BYTES + 64 * 1024
+  const incoming = await readBoundedFormData(
+    request,
+    maxBytes,
+    "Yêu cầu giả lập film phải dùng multipart/form-data.",
+    "Ảnh giả lập không được vượt quá 10 MB.",
+    "Dữ liệu tải ảnh giả lập không hợp lệ."
+  )
+  if (incoming instanceof NextResponse) return incoming
+
+  const allowedKeys = new Set(["file", "filmStockId", "formatPreset", "pushPullStops"])
+  if ([...incoming.keys()].some((key) => !allowedKeys.has(key)) || incoming.getAll("file").length !== 1) {
+    return uploadError("Dữ liệu biểu mẫu giả lập film không hợp lệ.")
+  }
+
+  const fieldsCheck = validateSimulationMultipartFields({
+    filmStockId: incoming.get("filmStockId"),
+    formatPreset: incoming.get("formatPreset"),
+    pushPullStops: incoming.get("pushPullStops"),
+  })
+  if (!fieldsCheck.ok) {
+    return uploadError(fieldsCheck.message)
+  }
+
+  const file = incoming.get("file")
+  if (file instanceof File && file.size > MAX_LAB_IMAGE_BYTES) {
+    return uploadError("Ảnh giả lập không được vượt quá 10 MB.", 413)
+  }
+  if (!(file instanceof File) || !(await isValidUploadedFile(file, MAX_LAB_IMAGE_BYTES, HANDOVER_IMAGE_TYPES))) {
+    return uploadError("Vui lòng chọn một ảnh JPG hoặc PNG hợp lệ tối đa 10 MB.")
+  }
+
+  const outgoing = new FormData()
+  outgoing.append("filmStockId", fieldsCheck.filmStockId)
+  outgoing.append("formatPreset", fieldsCheck.formatPreset)
+  outgoing.append("pushPullStops", fieldsCheck.pushPullStops)
+  outgoing.append("file", file, file.name)
+  return outgoing
 }
 
 async function callBackend(
@@ -129,7 +284,7 @@ async function callBackend(
     headers,
     body,
     cache: "no-store",
-    signal: AbortSignal.timeout(20_000),
+    signal: AbortSignal.timeout(body instanceof FormData ? 60_000 : 20_000),
   })
 }
 
@@ -146,12 +301,14 @@ async function proxy(request: NextRequest, context: RouteContext) {
   }
 
   const { path } = await context.params
-  if (
-    !path.length ||
-    path.some((part) => !/^[A-Za-z0-9._~-]+$/.test(part) || part === "." || part === "..") ||
-    path[0]?.toLowerCase() === "auth"
-  ) {
+  if (!hasValidPathSegments(path) || path[0]?.toLowerCase() === "auth") {
     return NextResponse.json({ message: "Đường dẫn API không hợp lệ." }, { status: 404 })
+  }
+  if (!isAllowedBackendPrefix(path)) {
+    return NextResponse.json(
+      { errorCode: "FORBIDDEN_BACKEND_PATH", message: "Đường dẫn API không được phép truy cập." },
+      { status: 403 }
+    )
   }
 
   const { accessToken, refreshToken } = await getSessionTokens(request)
@@ -170,8 +327,19 @@ async function proxy(request: NextRequest, context: RouteContext) {
   ) {
     const backendPath = path.join("/")
     const orderUpload = method === "POST" ? orderUploadFor(backendPath) : null
+    const consignmentUpload = method === "POST" ? consignmentUploadFor(backendPath) : null
     if (orderUpload) {
       const prepared = await prepareOrderMultipart(request, orderUpload)
+      if (prepared instanceof NextResponse) return prepared
+      body = prepared
+    } else if (consignmentUpload) {
+      if (tokenDisallowsLabRole(accessToken)) {
+        return NextResponse.json(
+          { errorCode: "FORBIDDEN", message: "Chỉ tài khoản Film Lab Owner mới có quyền tải ảnh ký gửi." },
+          { status: 403 }
+        )
+      }
+      const prepared = await prepareConsignmentMultipart(request, consignmentUpload)
       if (prepared instanceof NextResponse) return prepared
       body = prepared
     } else if (method === "POST" && /^admin\/payouts\/\d+\/paid$/.test(backendPath)) {
@@ -195,15 +363,19 @@ async function proxy(request: NextRequest, context: RouteContext) {
       if (receipt.size > MAX_LAB_IMAGE_BYTES) {
         return NextResponse.json({ message: "Biên lai không được vượt quá 10 MB." }, { status: 413 })
       }
-      if (!PAYOUT_RECEIPT_TYPES.has(receipt.type)) {
+      if (!(await isValidUploadedFile(receipt, MAX_LAB_IMAGE_BYTES, PAYOUT_RECEIPT_TYPES))) {
         return NextResponse.json(
-          { message: "Biên lai chỉ nhận tệp JPG, PNG hoặc PDF." },
+          { message: "Biên lai chỉ nhận tệp JPG, PNG hoặc PDF hợp lệ tối đa 10 MB." },
           { status: 400 }
         )
       }
       const outgoing = new FormData()
       outgoing.append("receipt", receipt, receipt.name)
       body = outgoing
+    } else if (method === "POST" && backendPath === "ai/simulations") {
+      const prepared = await prepareSimulationMultipart(request)
+      if (prepared instanceof NextResponse) return prepared
+      body = prepared
     } else if (method === "POST" && backendPath === "film-labs/me/images") {
       const length = Number(request.headers.get("content-length") || 0)
       if (length > MAX_LAB_IMAGE_BYTES + 64 * 1024) {
@@ -216,9 +388,12 @@ async function proxy(request: NextRequest, context: RouteContext) {
         return NextResponse.json({ message: "Dữ liệu tải ảnh không hợp lệ." }, { status: 400 })
       }
       const file = incoming.get("file")
-      if (!(file instanceof File) || file.size === 0 || file.size > MAX_LAB_IMAGE_BYTES) {
+      if (file instanceof File && file.size > MAX_LAB_IMAGE_BYTES) {
+        return NextResponse.json({ message: "Ảnh không được vượt quá 10 MB." }, { status: 413 })
+      }
+      if (!(await isValidUploadedFile(file, MAX_LAB_IMAGE_BYTES, LAB_GALLERY_IMAGE_TYPES)) || !(file instanceof File)) {
         return NextResponse.json(
-          { message: "Vui lòng chọn một ảnh JPG hoặc PNG tối đa 10 MB." },
+          { message: "Vui lòng chọn một ảnh JPG, PNG hoặc WebP hợp lệ tối đa 10 MB." },
           { status: 400 }
         )
       }
@@ -251,20 +426,29 @@ async function proxy(request: NextRequest, context: RouteContext) {
     let rotatedTokens = null
 
     if (backendResponse.status === 401 && refreshToken) {
-      const refreshResponse = await forwardJson("/api/v1/auth/refresh", { refreshToken })
-      const refreshData = await readJson(refreshResponse)
-      if (refreshResponse.ok && isTokenPayload(refreshData)) {
-        rotatedTokens = refreshData
+      const refreshResult = await coalesceRefresh(refreshToken, async () => {
+        const refreshResponse = await forwardJson("/api/v1/auth/refresh", { refreshToken })
+        const refreshData = await readJson(refreshResponse)
+        if (refreshResponse.ok && isTokenPayload(refreshData)) {
+          return { ok: true, tokens: refreshData }
+        }
+        return { ok: false, status: refreshResponse.status, body: refreshData }
+      })
+      if (refreshResult.ok) {
+        rotatedTokens = refreshResult.tokens
         backendResponse = await callBackend(
           target,
           method,
-          refreshData.accessToken,
+          refreshResult.tokens.accessToken,
           contentType,
           body
         )
       } else {
-        const response = publicBackendError(refreshResponse, refreshData)
-        if (refreshResponse.status === 401) clearSessionCookies(response)
+        const response = publicBackendError(
+          new Response(null, { status: refreshResult.status }),
+          refreshResult.body
+        )
+        if (refreshResult.status === 401) clearSessionCookies(response)
         return response
       }
     }

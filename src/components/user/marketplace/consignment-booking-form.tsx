@@ -1,86 +1,306 @@
-import { ArrowLeft, CalendarDays, Camera, Clock3 } from "lucide-react";
-import { useState, type FormEvent } from "react";
+"use client";
+
+import { useMemo, useState, type FormEvent } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { ArrowLeft, CalendarDays, CheckCircle2, Clock3 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import type { AppointmentDraft, ListingType } from "./types";
+import { StitchDropdown } from "@/components/shared/stitch-dropdown";
+import { InlineMessage } from "@/components/shared/feedback/inline-message";
+import {
+	consignmentApi,
+	consignmentQueryKeys,
+	mapConsignmentErrorMessage,
+	type ConsignmentBooking,
+	type ConsignmentItemType,
+} from "@/lib/consignment-api";
+import { formatDate, formatMoney } from "@/lib/format";
+import { photographerApi } from "@/lib/photographer-api";
+
+function defaultTodayLocalDate(): string {
+	const now = new Date();
+	const yyyy = now.getFullYear();
+	const mm = String(now.getMonth() + 1).padStart(2, "0");
+	const dd = String(now.getDate()).padStart(2, "0");
+	return `${yyyy}-${mm}-${dd}`;
+}
+
+function formatSlotTimeRange(startIso: string, endIso: string): string {
+	const fmt = (value: string) => {
+		const date = new Date(value);
+		return Number.isNaN(date.getTime())
+			? value
+			: date.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" });
+	};
+	return `${fmt(startIso)} – ${fmt(endIso)}`;
+}
 
 export function ConsignmentBookingForm({
 	onBack,
-	onSubmit,
+	onBooked,
 }: {
 	onBack: () => void;
-	onSubmit: (draft: AppointmentDraft) => void;
+	onBooked?: (booking: ConsignmentBooking) => void;
 }) {
-	const [product, setProduct] = useState("");
-	const [type, setType] = useState<ListingType>("Máy ảnh");
-	const [lab, setLab] = useState("Mộc Lab");
-	const [date, setDate] = useState("");
-	const [time, setTime] = useState("09:00 – 10:00");
-	const [price, setPrice] = useState("");
+	const [selectedLabId, setSelectedLabId] = useState<number | null>(null);
+	const [date, setDate] = useState(defaultTodayLocalDate);
+	const [slotStartAt, setSlotStartAt] = useState("");
+	const [itemType, setItemType] = useState<ConsignmentItemType>("CAMERA_BODY");
+	const [itemName, setItemName] = useState("");
+	const [desiredPrice, setDesiredPrice] = useState("");
 	const [description, setDescription] = useState("");
+	const [pending, setPending] = useState(false);
+	const [error, setError] = useState<string | null>(null);
+	const [createdBooking, setCreatedBooking] = useState<ConsignmentBooking | null>(null);
 
-	function handleSubmit(event: FormEvent<HTMLFormElement>) {
+	const labsQuery = useQuery({
+		queryKey: ["photographer", "labs", { page: 0, size: 50, sort: "price" }],
+		queryFn: () => photographerApi.labs({ page: 0, size: 50, sort: "price" }),
+	});
+
+	const labs = useMemo(() => labsQuery.data?.content ?? [], [labsQuery.data]);
+	const activeLabId = selectedLabId ?? labs[0]?.id ?? null;
+
+	const slotsQuery = useQuery({
+		queryKey: consignmentQueryKeys.slots(activeLabId ?? 0, date),
+		queryFn: () => consignmentApi.slots(activeLabId!, date),
+		enabled: Boolean(activeLabId && /^\d{4}-\d{2}-\d{2}$/.test(date)),
+	});
+
+	const slots = useMemo(() => slotsQuery.data ?? [], [slotsQuery.data]);
+	const activeSlot = useMemo(() => {
+		if (slotStartAt && slots.some((slot) => slot.slotStartAt === slotStartAt && slot.available)) {
+			return slotStartAt;
+		}
+		return slots.find((slot) => slot.available)?.slotStartAt ?? "";
+	}, [slotStartAt, slots]);
+
+	async function handleSubmit(event: FormEvent<HTMLFormElement>) {
 		event.preventDefault();
-		onSubmit({
-			product: product.trim(),
-			type,
-			lab,
-			date,
-			time,
-			price: Number(price),
-			description: description.trim(),
-		});
+		if (pending || !activeLabId) return;
+		if (!activeSlot) {
+			setError("Vui lòng chọn khung giờ kiểm định còn trống tại Film Lab.");
+			return;
+		}
+		const trimmedName = itemName.trim();
+		const trimmedDesc = description.trim();
+		if (trimmedName.length < 2 || trimmedName.length > 150) {
+			setError("Tên sản phẩm cần từ 2 đến 150 ký tự.");
+			return;
+		}
+		if (trimmedDesc.length < 20 || trimmedDesc.length > 2000) {
+			setError("Mô tả tình trạng cần tối thiểu 20 ký tự (tối đa 2.000 ký tự).");
+			return;
+		}
+		const parsedPrice = desiredPrice.trim() ? Number(desiredPrice.trim()) : null;
+		if (parsedPrice !== null && (!Number.isInteger(parsedPrice) || parsedPrice < 1 || parsedPrice > 500_000_000)) {
+			setError("Giá mong muốn phải là số nguyên từ 1 đến 500.000.000 VNĐ.");
+			return;
+		}
+
+		setPending(true);
+		setError(null);
+		try {
+			const booking = await consignmentApi.createBooking({
+				filmLabId: activeLabId,
+				slotStartAt: activeSlot,
+				item: {
+					itemType,
+					itemName: trimmedName,
+					sellerDescription: trimmedDesc,
+					desiredPriceVnd: parsedPrice,
+				},
+			});
+			setCreatedBooking(booking);
+			onBooked?.(booking);
+		} catch (cause) {
+			setError(mapConsignmentErrorMessage(cause));
+		} finally {
+			setPending(false);
+		}
 	}
 
 	return (
 		<section className="subpage-section marketplace-section">
-			<p className="eyebrow">CHỢ KÝ GỬI · LỊCH HẸN</p>
+			<p className="eyebrow">CHỢ KÝ GỬI · LỊCH HẸN TRỰC TIẾP</p>
 			<div className="subpage-title-row marketplace-detail-heading">
-				<div><h1>Đặt lịch ký gửi</h1><p>Đưa thiết bị tới Film Lab để kiểm định và tư vấn mức giá.</p></div>
-				<Button type="button" variant="outline" onClick={onBack}><ArrowLeft data-icon="inline-start" /> Quay lại</Button>
+				<div>
+					<h1>Đặt lịch ký gửi tại Film Lab</h1>
+					<p>Chọn khung giờ còn trống để mang thiết bị tới lab kiểm định và định giá.</p>
+				</div>
+				<Button type="button" variant="outline" onClick={onBack}>
+					<ArrowLeft data-icon="inline-start" /> Quay lại
+				</Button>
 			</div>
-			<form className="marketplace-booking-form" onSubmit={handleSubmit}>
-				<div className="marketplace-form-intro">
-					<span><CalendarDays aria-hidden="true" /></span>
-					<div><strong>Lịch hẹn mang thiết bị đến kiểm định</strong><small>Chọn lab, ngày và khung giờ phù hợp với bạn.</small></div>
+
+			{createdBooking ? (
+				<div className="rounded-xl border border-border bg-surface p-5 space-y-3">
+					<div className="flex items-center gap-2 text-base font-semibold text-success">
+						<CheckCircle2 className="size-5" aria-hidden="true" />
+						<span>Đặt lịch thành công · Mã lịch hẹn {createdBooking.bookingCode}</span>
+					</div>
+					<dl className="grid gap-2 text-sm sm:grid-cols-2">
+						<div>
+							<dt className="text-muted-foreground">Khung giờ kiểm định</dt>
+							<dd className="font-medium">
+								{formatDate(createdBooking.slotStartAt)} – {formatSlotTimeRange(createdBooking.slotStartAt, createdBooking.slotEndAt)}
+							</dd>
+						</div>
+						<div>
+							<dt className="text-muted-foreground">Trạng thái</dt>
+							<dd className="font-medium">{createdBooking.status}</dd>
+						</div>
+						{createdBooking.item ? (
+							<>
+								<div>
+									<dt className="text-muted-foreground">Sản phẩm</dt>
+									<dd className="font-medium">{createdBooking.item.itemName}</dd>
+								</div>
+								<div>
+									<dt className="text-muted-foreground">Giá mong muốn</dt>
+									<dd className="font-medium">
+										{createdBooking.item.desiredPriceVnd != null
+											? formatMoney(createdBooking.item.desiredPriceVnd)
+											: "Trao đổi tại lab"}
+									</dd>
+								</div>
+							</>
+						) : null}
+					</dl>
+					<div className="flex flex-wrap gap-2">
+						<Button type="button" onClick={() => setCreatedBooking(null)}>
+							Đặt thêm lịch khác
+						</Button>
+						<Button type="button" variant="outline" onClick={onBack}>
+							Về chợ ký gửi
+						</Button>
+					</div>
 				</div>
-				<div className="marketplace-form-grid">
-					<label className="marketplace-field marketplace-field--wide">Tên sản phẩm
-						<Input required minLength={2} maxLength={150} value={product} onChange={(event) => setProduct(event.target.value)} placeholder="Ví dụ: Canon AE-1 Program" />
-					</label>
-					<label className="marketplace-field">Loại sản phẩm
-						<select className="marketplace-select" value={type} onChange={(event) => setType(event.target.value as ListingType)}>
-							<option>Máy ảnh</option><option>Ống kính</option><option>Film stock</option>
-						</select>
-					</label>
-					<label className="marketplace-field">Film Lab nhận ký gửi
-						<select className="marketplace-select" value={lab} onChange={(event) => setLab(event.target.value)}>
-							<option>Mộc Lab</option><option>Saigon Film Lab</option><option>Lâm Lab</option>
-						</select>
-					</label>
-					<label className="marketplace-field">Ngày hẹn
-						<Input required type="date" value={date} onChange={(event) => setDate(event.target.value)} />
-					</label>
-					<label className="marketplace-field">Khung giờ
-						<select className="marketplace-select" value={time} onChange={(event) => setTime(event.target.value)}>
-							<option>09:00 – 10:00</option><option>10:00 – 11:00</option><option>14:00 – 15:00</option><option>15:00 – 16:00</option>
-						</select>
-					</label>
-					<label className="marketplace-field">Giá mong muốn (đ)
-						<Input required type="number" min="1" max="500000000" value={price} onChange={(event) => setPrice(event.target.value)} placeholder="6500000" />
-					</label>
-					<label className="marketplace-field marketplace-field--wide">Mô tả và tình trạng
-						<textarea required minLength={20} maxLength={2000} className="marketplace-textarea" value={description} onChange={(event) => setDescription(event.target.value)} placeholder="Mô tả tình trạng, phụ kiện đi kèm và các dấu hiệu sử dụng..." />
-					</label>
-					<label className="marketplace-field marketplace-field--wide">Ảnh tự chụp
-						<span className="marketplace-upload"><Camera aria-hidden="true" /><input type="file" accept="image/*" multiple /><small>Thêm ảnh để lab tham khảo tình trạng trước buổi hẹn.</small></span>
-					</label>
-				</div>
-				<div className="marketplace-booking-footer">
-					<p><Clock3 aria-hidden="true" /> Lịch hẹn và yêu cầu chỉ được lưu trong phiên trải nghiệm này.</p>
-					<Button type="submit">Đặt lịch ký gửi</Button>
-				</div>
-			</form>
+			) : (
+				<form className="marketplace-booking-form" onSubmit={(event) => void handleSubmit(event)}>
+					<div className="marketplace-form-intro">
+						<span>
+							<CalendarDays aria-hidden="true" />
+						</span>
+						<div>
+							<strong>Lịch hẹn mang thiết bị đến kiểm định</strong>
+							<small>Khung giờ được tải trực tiếp từ lịch nhận ký gửi của Film Lab.</small>
+						</div>
+					</div>
+					<div className="marketplace-form-grid">
+						<label className="marketplace-field marketplace-field--wide">
+							Tên sản phẩm (2–150 ký tự)
+							<Input
+								required
+								minLength={2}
+								maxLength={150}
+								value={itemName}
+								onChange={(event) => setItemName(event.target.value)}
+								placeholder="Ví dụ: Canon AE-1 Program + 50mm f/1.8"
+							/>
+						</label>
+						<div className="marketplace-field">
+							<span>Loại sản phẩm</span>
+							<StitchDropdown
+								ariaLabel="Loại sản phẩm"
+								value={itemType}
+								onValueChange={(value) => setItemType(value as ConsignmentItemType)}
+								options={[
+									{ value: "CAMERA_BODY", label: "Thân máy ảnh" },
+									{ value: "LENS", label: "Ống kính" },
+									{ value: "FILM", label: "Cuộn phim" },
+								]}
+							/>
+						</div>
+						<div className="marketplace-field">
+							<span>Film Lab nhận ký gửi</span>
+							<StitchDropdown
+								ariaLabel="Film Lab nhận ký gửi"
+								placeholder="Chọn Film Lab"
+								value={activeLabId ? String(activeLabId) : ""}
+								onValueChange={(value) => {
+									setSelectedLabId(!value ? null : Number(value));
+									setSlotStartAt("");
+								}}
+								options={labs.map((lab) => ({
+									value: String(lab.id),
+									label: `${lab.labName} (${lab.province})`,
+								}))}
+							/>
+						</div>
+						<label className="marketplace-field">
+							Ngày hẹn
+							<Input
+								required
+								type="date"
+								value={date}
+								min={defaultTodayLocalDate()}
+								onChange={(event) => {
+									setDate(event.target.value);
+									setSlotStartAt("");
+								}}
+							/>
+						</label>
+						<div className="marketplace-field">
+							<span>Khung giờ trống</span>
+							<StitchDropdown
+								ariaLabel="Khung giờ trống"
+								disabled={slotsQuery.isLoading || slots.every((slot) => !slot.available)}
+								value={activeSlot}
+								onValueChange={(value) => setSlotStartAt(value)}
+								placeholder={
+									slotsQuery.isLoading
+										? "Đang tải khung giờ…"
+										: "Không có khung giờ khả dụng"
+								}
+								options={slots.map((slot) => ({
+									value: slot.slotStartAt,
+									disabled: !slot.available,
+									label: `${formatSlotTimeRange(slot.slotStartAt, slot.slotEndAt)} (${
+										slot.available
+											? `còn ${slot.capacity - slot.bookedCount}/${slot.capacity}`
+											: "đã đầy"
+									})`,
+								}))}
+							/>
+						</div>
+						<label className="marketplace-field">
+							Giá mong muốn (VNĐ, không bắt buộc)
+							<Input
+								type="number"
+								min={1}
+								max={500000000}
+								value={desiredPrice}
+								onChange={(event) => setDesiredPrice(event.target.value)}
+								placeholder="6500000"
+							/>
+						</label>
+						<label className="marketplace-field marketplace-field--wide">
+							Mô tả và tình trạng thực tế (20–2.000 ký tự)
+							<textarea
+								required
+								minLength={20}
+								maxLength={2000}
+								className="marketplace-textarea"
+								value={description}
+								onChange={(event) => setDescription(event.target.value)}
+								placeholder="Mô tả tình trạng hoạt động, ngoại hình, phụ kiện đi kèm và các dấu hiệu sử dụng..."
+							/>
+						</label>
+					</div>
+
+					{error ? <InlineMessage tone="error" className="my-3">{error}</InlineMessage> : null}
+
+					<div className="marketplace-booking-footer">
+						<p>
+							<Clock3 aria-hidden="true" /> Mang theo thiết bị đúng khung giờ đã chọn để Film Lab kiểm định trực tiếp.
+						</p>
+						<Button type="submit" disabled={pending || !activeSlot}>
+							{pending ? "Đang đặt lịch…" : "Xác nhận đặt lịch ký gửi"}
+						</Button>
+					</div>
+				</form>
+			)}
 		</section>
 	);
 }

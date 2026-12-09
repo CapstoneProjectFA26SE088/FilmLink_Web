@@ -2,9 +2,11 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { Suspense, useRef, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Check, CircleDot, Film, Images, MapPin, PackageCheck } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { StitchDropdown } from "@/components/shared/stitch-dropdown";
 import {
 	AlertDialog,
 	AlertDialogAction,
@@ -28,7 +30,18 @@ import {
 	stageLabel,
 } from "@/components/shared/status/labels";
 import { OrderStatusBadge, PaymentStatusBadge, RollStatusBadge } from "@/components/shared/status/status-badge";
-import { formatDate, formatMoney } from "@/lib/format";
+import { formatDate, formatMoney, rollTotalPrice } from "@/lib/format";
+import {
+	PROFILE_SOURCE_LABELS,
+	formatPrintProfileSummary,
+	formatScanProfileSummary,
+} from "@/lib/scan-print-profile";
+import {
+	formatCancellationQuoteSummary,
+	isCancellableOrderStatus,
+	isPostReceiptCancelStatus,
+	validateCancelReason,
+} from "@/lib/order-cancel";
 import { useUserWorkspace } from "../user-workspace";
 import { OrderPaymentPanel } from "./order-payment-panel";
 import { ScheduleChangeAnswer } from "./schedule-change-answer";
@@ -37,14 +50,13 @@ import {
 	isPhotographerRole,
 	PhotographerApiError,
 	photographerApi,
+	type CancellationQuote,
 	type OrderDetail,
-	type OrderPayment,
 	type OrderStatus,
 	type OrderSummary,
 } from "@/lib/photographer-api";
 
 const NOT_PHOTOGRAPHER_TITLE = "Khu vực này chỉ dành cho tài khoản Photographer.";
-const cancellable = new Set<OrderStatus>(["AWAITING_PAYMENT", "AWAITING_LAB_CONFIRMATION", "AWAITING_FILM"]);
 /** Statuses where the processing pipeline can still move forward. */
 const pipelineOpen = new Set<OrderStatus>([
 	"AWAITING_PAYMENT",
@@ -62,39 +74,15 @@ function priceText(value: number | null) {
 
 export function PhotographerOrders() {
 	const { account, accountLoaded } = useUserWorkspace();
-	const [orders, setOrders] = useState<OrderSummary[]>([]);
 	const [status, setStatus] = useState("");
 	const [page, setPage] = useState(0);
-	const [hasNext, setHasNext] = useState(false);
-	const [total, setTotal] = useState(0);
-	const [loading, setLoading] = useState(true);
-	const [error, setError] = useState<string | null>(null);
-	const requestVersion = useRef(0);
+	const canAccess = accountLoaded && isPhotographerRole(account?.role);
 
-	const load = useCallback(async () => {
-		if (!accountLoaded || !isPhotographerRole(account?.role)) return;
-		const version = ++requestVersion.current;
-		setLoading(true);
-		setError(null);
-		try {
-			const result = await photographerApi.orders({ status, page, size: 20 });
-			if (version !== requestVersion.current) return;
-			setOrders(result.content);
-			setHasNext(result.hasNext);
-			setTotal(result.totalElements);
-		} catch (cause) {
-			if (version === requestVersion.current) setError(errorMessage(cause));
-		} finally {
-			if (version === requestVersion.current) setLoading(false);
-		}
-	}, [account?.role, accountLoaded, page, status]);
-
-	useEffect(() => {
-		void load();
-		return () => {
-			requestVersion.current += 1;
-		};
-	}, [load]);
+	const ordersQuery = useQuery({
+		queryKey: ["photographer", "orders", { status, page, size: 20 }],
+		queryFn: () => photographerApi.orders({ status, page, size: 20 }),
+		enabled: canAccess,
+	});
 
 	if (!accountLoaded) {
 		return <StatePanel variant="loading" label="Đang tải thông tin tài khoản…" />;
@@ -102,6 +90,12 @@ export function PhotographerOrders() {
 	if (!isPhotographerRole(account?.role)) {
 		return <StatePanel variant="empty" title={NOT_PHOTOGRAPHER_TITLE} />;
 	}
+
+	const orders = ordersQuery.data?.content ?? [];
+	const hasNext = ordersQuery.data?.hasNext ?? false;
+	const total = ordersQuery.data?.totalElements ?? 0;
+	const loading = ordersQuery.isLoading;
+	const error = ordersQuery.error ? errorMessage(ordersQuery.error) : null;
 
 	return (
 		<section className="subpage-section">
@@ -114,23 +108,24 @@ export function PhotographerOrders() {
 				<span className="service-total">{total} đơn</span>
 			</div>
 
-			<label className="photographer-field photographer-status-filter">
+			<div className="photographer-field photographer-status-filter">
 				<span>Trạng thái</span>
-				<select
+				<StitchDropdown
+					ariaLabel="Trạng thái"
 					value={status}
-					onChange={(event) => {
-						setStatus(event.target.value);
+					onValueChange={(value) => {
+						setStatus(value);
 						setPage(0);
 					}}
-				>
-					<option value="">Tất cả</option>
-					{Object.entries(ORDER_STATUS_MAP).map(([value, entry]) => (
-						<option key={value} value={value}>
-							{entry.label}
-						</option>
-					))}
-				</select>
-			</label>
+					options={[
+						{ value: "", label: "Tất cả" },
+						...Object.entries(ORDER_STATUS_MAP).map(([value, entry]) => ({
+							value,
+							label: entry.label,
+						})),
+					]}
+				/>
+			</div>
 
 			<div className="photographer-list-region" aria-busy={loading}>
 				{error ? (
@@ -138,7 +133,7 @@ export function PhotographerOrders() {
 						variant="error"
 						title="Không thể tải danh sách đơn hàng"
 						description={error}
-						onRetry={() => void load()}
+						onRetry={() => void ordersQuery.refetch()}
 					/>
 				) : loading ? (
 					<StatePanel variant="loading" rows={4} label="Đang tải danh sách đơn hàng…" />
@@ -243,46 +238,67 @@ function CreatedNotice() {
 
 export function PhotographerOrderDetail({ orderId }: { orderId: number }) {
 	const { account, accountLoaded } = useUserWorkspace();
-	const [order, setOrder] = useState<OrderDetail | null>(null);
-	const [loading, setLoading] = useState(true);
+	const queryClient = useQueryClient();
+	const canAccess = accountLoaded && isPhotographerRole(account?.role);
+
+	const orderQuery = useQuery({
+		queryKey: ["photographer", "order", orderId],
+		queryFn: () => photographerApi.order(orderId),
+		enabled: canAccess,
+	});
+
 	const [pending, setPending] = useState(false);
-	const [error, setError] = useState<string | null>(null);
+	const [quoteLoading, setQuoteLoading] = useState(false);
+	const [actionError, setActionError] = useState<string | null>(null);
 	const [reason, setReason] = useState("");
+	const [cancelQuote, setCancelQuote] = useState<CancellationQuote | null>(null);
+	const [cancelDialogOpen, setCancelDialogOpen] = useState(false);
 	const [confirmOpen, setConfirmOpen] = useState(false);
 	const mutation = useRef(false);
 
-	const load = useCallback(async () => {
-		if (!accountLoaded || !isPhotographerRole(account?.role)) return;
-		setLoading(true);
-		setError(null);
-		try {
-			setOrder(await photographerApi.order(orderId));
-		} catch (cause) {
-			setError(errorMessage(cause));
-		} finally {
-			setLoading(false);
-		}
-	}, [account?.role, accountLoaded, orderId]);
+	const order = orderQuery.data ?? null;
 
-	useEffect(() => {
-		void load();
-	}, [load]);
+	async function openCancelQuoteModal() {
+		if (!order || quoteLoading || pending) return;
+		const invalid = validateCancelReason(reason);
+		if (invalid) {
+			setActionError(invalid);
+			return;
+		}
+		setActionError(null);
+		setQuoteLoading(true);
+		try {
+			const quote = await photographerApi.cancelQuote(order.id);
+			setCancelQuote(quote);
+			setCancelDialogOpen(true);
+		} catch (cause) {
+			setActionError(errorMessage(cause));
+		} finally {
+			setQuoteLoading(false);
+		}
+	}
 
 	async function act(action: "cancel" | "confirm") {
 		if (!order || mutation.current) return;
 		mutation.current = true;
 		setPending(true);
-		setError(null);
+		setActionError(null);
 		try {
 			const updated =
 				action === "cancel"
 					? await photographerApi.cancelOrder(order.id, reason.trim())
 					: await photographerApi.confirmReceipt(order.id);
-			setOrder(updated);
+			queryClient.setQueryData(["photographer", "order", orderId], updated);
+			void queryClient.invalidateQueries({ queryKey: ["photographer", "orders"] });
+			void queryClient.invalidateQueries({ queryKey: ["photographer", "order-payments", orderId] });
 			setReason("");
+			setCancelDialogOpen(false);
+			setCancelQuote(null);
 		} catch (cause) {
-			if (cause instanceof PhotographerApiError && cause.status === 409) await load();
-			setError(errorMessage(cause));
+			if (cause instanceof PhotographerApiError && cause.status === 409) {
+				void orderQuery.refetch();
+			}
+			setActionError(errorMessage(cause));
 		} finally {
 			mutation.current = false;
 			setPending(false);
@@ -307,18 +323,21 @@ export function PhotographerOrderDetail({ orderId }: { orderId: number }) {
 		</Link>
 	);
 
+	const queryError = orderQuery.error ? errorMessage(orderQuery.error) : null;
+	const error = actionError ?? queryError;
+
 	if (!order) {
 		return (
 			<section className="subpage-section order-detail-page">
 				{backLink}
-				{loading ? (
+				{orderQuery.isLoading ? (
 					<StatePanel variant="loading" rows={4} label="Đang tải đơn hàng…" />
 				) : error ? (
 					<StatePanel
 						variant="error"
 						title="Không thể tải đơn hàng"
 						description={error}
-						onRetry={() => void load()}
+						onRetry={() => void orderQuery.refetch()}
 					/>
 				) : (
 					<StatePanel
@@ -334,6 +353,8 @@ export function PhotographerOrderDetail({ orderId }: { orderId: number }) {
 	const finalTotal = order.finalTotalVnd ?? order.estimatedTotalVnd;
 	const timeline = buildTimeline(order);
 	const scannedRolls = order.rolls.filter((roll) => roll.archiveRollId);
+	const postReceiptCancel = isPostReceiptCancelStatus(order.status);
+	const quoteSummary = cancelQuote ? formatCancellationQuoteSummary(cancelQuote) : null;
 
 	return (
 		<section className="subpage-section order-detail-page">
@@ -357,7 +378,7 @@ export function PhotographerOrderDetail({ orderId }: { orderId: number }) {
 					{error}
 				</InlineMessage>
 			) : null}
-			{loading ? <StatePanel variant="loading" rows={1} label="Đang cập nhật đơn hàng…" /> : null}
+			{orderQuery.isFetching ? <StatePanel variant="loading" rows={1} label="Đang cập nhật đơn hàng…" /> : null}
 
 			<div className="order-detail-grid">
 				<div className="order-detail-main">
@@ -399,6 +420,71 @@ export function PhotographerOrderDetail({ orderId }: { orderId: number }) {
 						)}
 					</section>
 
+					<section className="order-tracking-card" aria-labelledby="order-rolls-print-heading">
+						<div className="order-detail-section-heading">
+							<div>
+								<p className="eyebrow photographer-eyebrow">Cuộn phim &amp; In ảnh</p>
+								<h2 id="order-rolls-print-heading">Thông số đơn &amp; dòng in</h2>
+							</div>
+						</div>
+						<ul className="order-scan-list">
+							{order.rolls.map((roll) => (
+								<li className="order-scan-row flex-col items-start gap-1" key={roll.id}>
+									<div className="flex w-full items-center justify-between gap-2">
+										<span>
+											Cuộn {roll.rollSequence} · {roll.filmStockNameText || `Mã phim #${roll.filmStockId ?? "—"}`}{" "}
+											<RollStatusBadge value={roll.status} />
+										</span>
+										<strong className="tabular-nums">
+											{formatMoney(rollTotalPrice(roll))}
+										</strong>
+									</div>
+									{roll.scanProfile ? (
+										<p className="text-xs text-muted-foreground">
+											Profile Scan ({roll.scanProfileSource ? PROFILE_SOURCE_LABELS[roll.scanProfileSource] : "Đã xác nhận"}):{" "}
+											{formatScanProfileSummary(roll.scanProfile)}
+										</p>
+									) : null}
+								</li>
+							))}
+						</ul>
+						{order.printLines?.length ? (
+							<div className="mt-3 border-t border-border pt-3">
+								<div className="mb-2 flex items-center justify-between text-sm font-semibold">
+									<span>Ảnh in vật lý ({order.printLines.length} dòng)</span>
+									<span className="tabular-nums">Tính tiền in: {formatMoney(order.printSubtotalVnd)}</span>
+								</div>
+								<ul className="order-scan-list">
+									{order.printLines.map((line) => (
+										<li className="order-scan-row flex-col items-start gap-1" key={line.id}>
+											<div className="flex w-full items-center justify-between gap-2">
+												<span>
+													{line.code ?? `#${line.printSizeId}`} · {line.displayName ?? "Khổ ảnh in"}
+													{line.widthMm != null && line.heightMm != null ? ` (${line.widthMm}×${line.heightMm} mm)` : ""} × {line.quantity} tấm
+													{line.rollSequence ? ` · Cuộn ${line.rollSequence}` : " · Cả đơn"}
+												</span>
+												<strong className={`tabular-nums ${line.billable ? "" : "line-through text-muted-foreground"}`}>
+													{formatMoney(line.amountVnd)}
+												</strong>
+											</div>
+											{!line.billable ? (
+												<p className="text-xs text-amber-700 dark:text-amber-400">
+													Không tính phí (cuộn phim tương ứng không nhận được hoặc hư hỏng).
+												</p>
+											) : null}
+											{line.printProfile ? (
+												<p className="text-xs text-muted-foreground">
+													Profile In ({line.printProfileSource ? PROFILE_SOURCE_LABELS[line.printProfileSource] : "Đã xác nhận"}):{" "}
+													{formatPrintProfileSummary(line.printProfile)}
+												</p>
+											) : null}
+										</li>
+									))}
+								</ul>
+							</div>
+						) : null}
+					</section>
+
 					<section className="order-tracking-card" aria-labelledby="order-handover-heading">
 						<div className="order-detail-section-heading">
 							<div>
@@ -426,10 +512,25 @@ export function PhotographerOrderDetail({ orderId }: { orderId: number }) {
 						)}
 					</section>
 
-					{order.status === "AWAITING_PAYMENT" ? <OrderPaymentPanel order={order} /> : null}
+					{order.status === "AWAITING_TOP_UP" && (order.outstandingVnd ?? 0) > 0 ? (
+						<InlineMessage tone="warning" className="photographer-message">
+							Đơn có khoản chênh lệch {formatMoney(order.outstandingVnd)} cần thanh toán bổ sung qua VNPay.
+						</InlineMessage>
+					) : null}
 
-					{order.scheduleChanges?.length || order.status === "AWAITING_MACHINE_ASSIGNMENT" || order.status === "IN_PROCESSING" ? (
-						<ScheduleChangeAnswer orderId={order.id} changes={order.scheduleChanges ?? []} />
+					{order.status === "AWAITING_PAYMENT" || order.status === "AWAITING_TOP_UP" ? (
+						<OrderPaymentPanel order={order} onPaymentSettled={() => void orderQuery.refetch()} />
+					) : null}
+
+					{order.scheduleChanges.length > 0 || order.status === "AWAITING_MACHINE_ASSIGNMENT" || order.status === "IN_PROCESSING" ? (
+						<ScheduleChangeAnswer
+							orderId={order.id}
+							changes={order.scheduleChanges}
+							onAnswered={() => {
+								void orderQuery.refetch();
+								void queryClient.invalidateQueries({ queryKey: ["photographer", "orders"] });
+							}}
+						/>
 					) : null}
 
 					{order.status === "DELIVERED" ? (
@@ -451,8 +552,8 @@ export function PhotographerOrderDetail({ orderId }: { orderId: number }) {
 										<AlertDialogTitle>Xác nhận đã nhận phim?</AlertDialogTitle>
 										<AlertDialogDescription>
 											{order.keepNegativesAtLab
-											? `Bạn xác nhận đã nhận scan của đơn ${order.orderCode} và đồng ý để lab giữ âm bản.`
-											: `Bạn xác nhận đã nhận đủ phim của đơn ${order.orderCode}. Đơn sẽ được đóng.`}
+												? `Bạn xác nhận đã nhận scan của đơn ${order.orderCode} và đồng ý để lab giữ âm bản.`
+												: `Bạn xác nhận đã nhận đủ phim của đơn ${order.orderCode}. Đơn sẽ được đóng.`}
 										</AlertDialogDescription>
 									</AlertDialogHeader>
 									<AlertDialogFooter>
@@ -466,9 +567,17 @@ export function PhotographerOrderDetail({ orderId }: { orderId: number }) {
 						</section>
 					) : null}
 
-					{cancellable.has(order.status) ? (
+					{isCancellableOrderStatus(order.status) ? (
 						<section className="order-tracking-card" aria-labelledby="order-cancel-heading">
-							<h2 id="order-cancel-heading">Huỷ đơn trước khi lab nhận phim</h2>
+							<h2 id="order-cancel-heading">
+								{postReceiptCancel ? "Huỷ đơn (Lab đã nhận phim)" : "Huỷ đơn trước khi lab nhận phim"}
+							</h2>
+							{postReceiptCancel ? (
+								<InlineMessage tone="warning" className="my-2">
+									Lab đã tiếp nhận phim nên việc huỷ đơn có thể áp dụng phí huỷ (thường 20%) và yêu cầu hoàn trả
+									âm bản. Hệ thống sẽ tính báo giá hoàn tiền trước khi bạn xác nhận.
+								</InlineMessage>
+							) : null}
 							<label className="order-cancel-field" htmlFor="order-cancel-reason">
 								Lý do huỷ đơn (10 đến 500 ký tự)
 							</label>
@@ -483,12 +592,58 @@ export function PhotographerOrderDetail({ orderId }: { orderId: number }) {
 							<div className="order-card-actions">
 								<Button
 									variant="destructive"
-									disabled={pending || reason.trim().length < 10 || reason.trim().length > 500}
-									onClick={() => void act("cancel")}
+									disabled={quoteLoading || pending || reason.trim().length < 10 || reason.trim().length > 500}
+									onClick={() => void openCancelQuoteModal()}
 								>
-									Huỷ đơn
+									{quoteLoading ? "Đang tính báo giá huỷ…" : "Xem báo giá & Huỷ đơn"}
 								</Button>
 							</div>
+							<AlertDialog
+								open={cancelDialogOpen}
+								onOpenChange={(open) => !pending && setCancelDialogOpen(open)}
+							>
+								<AlertDialogContent>
+									<AlertDialogHeader>
+										<AlertDialogTitle>Xác nhận huỷ đơn {order.orderCode}</AlertDialogTitle>
+										<AlertDialogDescription>
+											{cancelQuote && !cancelQuote.cancellable
+												? cancelQuote.reasonIfNot || "Đơn hàng hiện tại không thể huỷ."
+												: "Kiểm tra số tiền hoàn dự kiến trước khi xác nhận huỷ đơn."}
+										</AlertDialogDescription>
+									</AlertDialogHeader>
+									{cancelQuote && quoteSummary ? (
+										<div className="grid gap-2 rounded-lg border border-border bg-surface-muted p-3 text-sm">
+											<div className="flex justify-between gap-4">
+												<span className="text-muted-foreground">Đã thanh toán thực tế</span>
+												<strong>{quoteSummary.netPaidLabel}</strong>
+											</div>
+											<div className="flex justify-between gap-4">
+												<span className="text-muted-foreground">Phí huỷ đơn</span>
+												<strong>{quoteSummary.feeLabel}</strong>
+											</div>
+											<div className="flex justify-between gap-4 border-t border-border pt-2">
+												<span className="text-muted-foreground">Hoàn lại dự kiến</span>
+												<strong className="text-foreground">{quoteSummary.refundLabel}</strong>
+											</div>
+											{cancelQuote.filmReturnRequired ? (
+												<InlineMessage tone="warning" className="mt-1">
+													Cần nhận lại cuộn phim / âm bản đã giao tại {order.lab?.labName || "Film Lab"}.
+												</InlineMessage>
+											) : null}
+										</div>
+									) : null}
+									<AlertDialogFooter>
+										<AlertDialogCancel disabled={pending}>Giữ lại đơn</AlertDialogCancel>
+										<AlertDialogAction
+											variant="destructive"
+											disabled={pending || !cancelQuote?.cancellable}
+											onClick={() => void act("cancel")}
+										>
+											{pending ? "Đang huỷ đơn…" : "Xác nhận huỷ đơn"}
+										</AlertDialogAction>
+									</AlertDialogFooter>
+								</AlertDialogContent>
+							</AlertDialog>
 						</section>
 					) : null}
 				</div>
@@ -582,35 +737,22 @@ export function PhotographerOrderDetail({ orderId }: { orderId: number }) {
 }
 
 function OrderPayments({ orderId }: { orderId: number }) {
-	const [attempt, setAttempt] = useState(0);
-	const [items, setItems] = useState<OrderPayment[] | null>(null);
-	const [error, setError] = useState("");
+	const paymentsQuery = useQuery({
+		queryKey: ["photographer", "order-payments", orderId],
+		queryFn: ({ signal }) => photographerApi.orderPayments(orderId, signal),
+	});
 
-	useEffect(() => {
-		const request = new AbortController();
-		photographerApi
-			.orderPayments(orderId, request.signal)
-			.then((payments) => {
-				if (!request.signal.aborted) setItems(payments);
-			})
-			.catch((cause: unknown) => {
-				if (!request.signal.aborted) setError(errorMessage(cause));
-			});
-		return () => request.abort();
-	}, [attempt, orderId]);
+	const items = paymentsQuery.data ?? null;
 
 	return (
 		<section className="order-tracking-card" aria-labelledby="order-payments-heading">
 			<h2 id="order-payments-heading">Lịch sử thanh toán và hoàn tiền</h2>
-			{error ? (
+			{paymentsQuery.isError ? (
 				<StatePanel
 					variant="error"
 					title="Không thể tải giao dịch"
-					description={error}
-					onRetry={() => {
-						setError("");
-						setAttempt(attempt + 1);
-					}}
+					description={errorMessage(paymentsQuery.error)}
+					onRetry={() => void paymentsQuery.refetch()}
 				/>
 			) : items === null ? (
 				<StatePanel variant="loading" rows={2} label="Đang tải giao dịch…" />

@@ -1,7 +1,16 @@
 "use client"
 
 import { useHydrated } from "@/hooks/use-hydrated"
-import { useState, type FormEvent } from "react"
+import {
+  formatCountdown,
+  isValidOptionalVnPhone,
+  mapAuthProblemMessage,
+  normalizeOptionalPhone,
+  OTP_EXPIRY_SECONDS,
+  OTP_MAX_ATTEMPTS,
+  OTP_RESEND_COOLDOWN_SECONDS,
+} from "@/lib/auth-feedback"
+import { useEffect, useState, type FormEvent } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import Link from "next/link"
 import { cn } from "cn"
@@ -19,7 +28,7 @@ import {
 import { Input } from "@/components/ui/input"
 import { Checkbox } from "@/components/ui/checkbox"
 
-type ApiError = { message?: string }
+type ApiError = { message?: string; errorCode?: string }
 
 export function RegisterForm({
   className,
@@ -27,17 +36,31 @@ export function RegisterForm({
 }: React.ComponentProps<"div">) {
   const hydrated = useHydrated()
   const router = useRouter()
+  const searchParams = useSearchParams()
+  const initialEmail = searchParams.get("email")?.trim() || ""
+  const startAtVerify = searchParams.get("verify") === "1" && Boolean(initialEmail)
+
   const [termsAccepted, setTermsAccepted] = useState(false)
-  // Arriving from the login page for an account that has not verified its email yet.
-  const verifyEmail = useSearchParams().get("verify")?.trim() ?? ""
-  const [awaitingOtp, setAwaitingOtp] = useState(Boolean(verifyEmail))
-  const [email, setEmail] = useState(verifyEmail)
+  const [awaitingOtp, setAwaitingOtp] = useState(startAtVerify)
+  const [email, setEmail] = useState(initialEmail)
+  const [otpSeconds, setOtpSeconds] = useState(startAtVerify ? OTP_EXPIRY_SECONDS : 0)
+  const [resendCooldown, setResendCooldown] = useState(0)
+  const [attemptsRemaining, setAttemptsRemaining] = useState(OTP_MAX_ATTEMPTS)
   const [pending, setPending] = useState(false)
   const [resending, setResending] = useState(false)
   const [error, setError] = useState("")
   const [notice, setNotice] = useState(
-    verifyEmail ? "Tài khoản chưa xác thực email. Nhập mã OTP đã gửi tới email, hoặc bấm gửi lại mã." : "",
+    startAtVerify ? "Nhập mã 6 chữ số đã gửi đến email hoặc bấm Gửi lại mã." : "",
   )
+
+  useEffect(() => {
+    if (!awaitingOtp || (otpSeconds <= 0 && resendCooldown <= 0)) return
+    const timer = window.setInterval(() => {
+      setOtpSeconds((current) => (current <= 1 ? 0 : current - 1))
+      setResendCooldown((current) => (current <= 1 ? 0 : current - 1))
+    }, 1000)
+    return () => window.clearInterval(timer)
+  }, [awaitingOtp, otpSeconds, resendCooldown])
 
   async function handleRegister(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -49,7 +72,12 @@ export function RegisterForm({
     const password = String(form.get("password") || "")
     const confirmPassword = String(form.get("confirmPassword") || "")
     const fullName = String(form.get("fullName") || "").trim()
+    const rawPhone = String(form.get("phoneNumber") || "")
 
+    if (!isValidOptionalVnPhone(rawPhone)) {
+      setError("Số điện thoại Việt Nam chưa đúng định dạng (ví dụ 0912345678 hoặc +84912345678).")
+      return
+    }
     if (password !== confirmPassword) {
       setError("Mật khẩu xác nhận không khớp.")
       return
@@ -63,22 +91,32 @@ export function RegisterForm({
       return
     }
 
+    const phoneNumber = normalizeOptionalPhone(rawPhone)
     setPending(true)
     try {
       const response = await fetch("/api/auth/register", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ email: nextEmail, password, fullName, termsAccepted: true }),
+        body: JSON.stringify({
+          email: nextEmail,
+          password,
+          fullName,
+          ...(phoneNumber ? { phoneNumber } : {}),
+          termsAccepted: true,
+        }),
       })
       const result = (await response.json().catch(() => ({}))) as ApiError
 
       if (!response.ok) {
-        setError(result.message || "Không thể tạo tài khoản. Vui lòng thử lại.")
+        setError(mapAuthProblemMessage(result.errorCode, result.message || "Không thể tạo tài khoản. Vui lòng thử lại."))
         return
       }
 
       setEmail(nextEmail)
       setAwaitingOtp(true)
+      setOtpSeconds(OTP_EXPIRY_SECONDS)
+      setResendCooldown(OTP_RESEND_COOLDOWN_SECONDS)
+      setAttemptsRemaining(OTP_MAX_ATTEMPTS)
       setNotice("Tài khoản đã được tạo. Hãy nhập mã 6 chữ số gửi đến email của bạn.")
     } catch {
       setError("Không kết nối được máy chủ. Vui lòng thử lại sau.")
@@ -89,6 +127,7 @@ export function RegisterForm({
 
   async function handleVerify(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (attemptsRemaining <= 0) return
     setPending(true)
     setError("")
     setNotice("")
@@ -103,7 +142,8 @@ export function RegisterForm({
       const result = (await response.json().catch(() => ({}))) as ApiError
 
       if (!response.ok) {
-        setError(result.message || "Mã xác thực không hợp lệ. Vui lòng thử lại.")
+        setAttemptsRemaining((current) => Math.max(0, current - 1))
+        setError(mapAuthProblemMessage(result.errorCode, result.message || "Mã xác thực không hợp lệ. Vui lòng thử lại."))
         return
       }
 
@@ -117,6 +157,7 @@ export function RegisterForm({
   }
 
   async function handleResend() {
+    if (resendCooldown > 0) return
     setResending(true)
     setError("")
     setNotice("")
@@ -128,9 +169,12 @@ export function RegisterForm({
       })
       const result = (await response.json().catch(() => ({}))) as ApiError
       if (!response.ok) {
-        setError(result.message || "Chưa thể gửi lại mã. Vui lòng thử sau.")
+        setError(mapAuthProblemMessage(result.errorCode, result.message || "Chưa thể gửi lại mã. Vui lòng thử sau."))
         return
       }
+      setOtpSeconds(OTP_EXPIRY_SECONDS)
+      setResendCooldown(OTP_RESEND_COOLDOWN_SECONDS)
+      setAttemptsRemaining(OTP_MAX_ATTEMPTS)
       setNotice("Đã yêu cầu gửi lại mã xác thực. Hãy kiểm tra email của bạn.")
     } catch {
       setError("Không kết nối được máy chủ. Vui lòng thử lại sau.")
@@ -141,13 +185,13 @@ export function RegisterForm({
 
   return (
     <div className={cn("flex flex-col gap-6", className)} {...props}>
-      <Card>
+      <Card className="border-border/80 bg-surface shadow-sm">
         <CardHeader>
           <CardTitle>{awaitingOtp ? "Xác thực email" : "Tạo tài khoản"}</CardTitle>
           <CardDescription>
             {awaitingOtp
               ? `Nhập mã xác thực đã gửi tới ${email}`
-              : "Nhập thông tin bên dưới để tạo tài khoản FilmLink."}
+              : "Nhập thông tin bên dưới để tạo tài khoản FilmLink của bạn."}
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -167,19 +211,34 @@ export function RegisterForm({
                     placeholder="123456"
                     required
                   />
-                  <FieldDescription>Mã gồm 6 chữ số.</FieldDescription>
+                  <FieldDescription>
+                    Mã gồm 6 chữ số ·{" "}
+                    {otpSeconds > 0 ? (
+                      <span className="tabular-nums">hiệu lực còn {formatCountdown(otpSeconds)}</span>
+                    ) : (
+                      <span className="text-destructive">mã có thể đã hết hạn — hãy gửi lại</span>
+                    )}{" "}
+                    · còn <strong className="tabular-nums">{attemptsRemaining}/{OTP_MAX_ATTEMPTS}</strong> lần thử.
+                  </FieldDescription>
                 </Field>
                 {error ? <InlineMessage tone="error">{error}</InlineMessage> : null}
                 {notice ? <p role="status" className="text-sm text-muted-foreground">{notice}</p> : null}
                 <Field>
-                  <Button type="submit" disabled={!hydrated || pending}>
-                    {pending ? "Đang xác thực…" : "Xác thực email"}
+                  <Button type="submit" disabled={!hydrated || pending || attemptsRemaining <= 0}>
+                    {pending ? "Đang xác thực…" : attemptsRemaining <= 0 ? "Hết lượt thử — hãy gửi lại mã" : "Xác thực email"}
                   </Button>
-                  <Button type="button" variant="outline" disabled={resending} onClick={handleResend}>
-                    {resending ? "Đang gửi…" : "Gửi lại mã"}
+                  <Button type="button" variant="outline" disabled={resending || resendCooldown > 0} onClick={handleResend}>
+                    {resending
+                      ? "Đang gửi lại…"
+                      : resendCooldown > 0
+                        ? `Gửi lại mã (${resendCooldown}s)`
+                        : "Gửi lại mã"}
                   </Button>
                   <FieldDescription className="text-center">
-                    Đã có tài khoản? <Link href="/login">Đăng nhập</Link>
+                    Đã có tài khoản?{" "}
+                    <Link href="/login" className="text-brand underline-offset-4 hover:underline">
+                      Đăng nhập
+                    </Link>
                   </FieldDescription>
                 </Field>
               </FieldGroup>
@@ -206,13 +265,27 @@ export function RegisterForm({
                     id="email"
                     name="email"
                     type="email"
-                    placeholder="m@example.com"
+                    placeholder="ban@example.com"
                     autoComplete="email"
                     maxLength={255}
                     required
                   />
                   <FieldDescription>
-                    Chúng tôi dùng email này để xác thực tài khoản.
+                    Địa chỉ này dùng để xác thực tài khoản và nhận thông báo đơn hàng.
+                  </FieldDescription>
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="phone-number">Số điện thoại (không bắt buộc)</FieldLabel>
+                  <Input
+                    id="phone-number"
+                    name="phoneNumber"
+                    type="tel"
+                    placeholder="0912345678"
+                    autoComplete="tel"
+                    maxLength={15}
+                  />
+                  <FieldDescription>
+                    Dùng để lab liên hệ khi lấy hoặc giao cuộn phim.
                   </FieldDescription>
                 </Field>
                 <Field>
@@ -227,7 +300,7 @@ export function RegisterForm({
                     required
                   />
                   <FieldDescription>
-                    Từ 8 đến 72 ký tự, có ít nhất một chữ cái và một chữ số.
+                    Dùng 8–72 ký tự, gồm ít nhất một chữ cái và một chữ số.
                   </FieldDescription>
                 </Field>
                 <Field>
@@ -264,12 +337,15 @@ export function RegisterForm({
                     variant="outline"
                     type="button"
                     disabled
-                    aria-label="Đăng ký bằng Google chưa khả dụng"
+                    aria-label="Đăng ký bằng Google hiện chưa khả dụng"
                   >
                     Đăng ký bằng Google
                   </Button>
                   <FieldDescription className="text-center">
-                    Đã có tài khoản? <Link href="/login">Đăng nhập</Link>
+                    Đã có tài khoản?{" "}
+                    <Link href="/login" className="text-brand underline-offset-4 hover:underline">
+                      Đăng nhập
+                    </Link>
                   </FieldDescription>
                 </Field>
               </FieldGroup>
