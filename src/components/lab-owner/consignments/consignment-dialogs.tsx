@@ -1,24 +1,33 @@
 "use client";
 
+import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { ExternalLink } from "lucide-react";
+import { ConsignmentOfferTimeline } from "@/components/shared/consignment/consignment-offer-timeline";
 import { FilePicker } from "@/components/shared/feedback/file-picker";
 import { InlineMessage } from "@/components/shared/feedback/inline-message";
 import { ResizableSideSheet } from "@/components/shared/feedback/resizable-side-sheet";
 import { StatePanel } from "@/components/shared/feedback/state-panel";
 import { MediaLightboxDialog } from "@/components/shared/media/media-lightbox-dialog";
 import { SignedMediaImage } from "@/components/shared/media/signed-media-image";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
 	CONDITION_CHECK_LABELS,
+	CONDITION_CONCLUSION_LABELS,
 	CONDITION_RESULT_LABELS,
+	CONSIGNMENT_CLOSING_REASON_LABELS,
+	CONSIGNMENT_GRADE_LABELS,
 	CONSIGNMENT_ITEM_STATUS_LABELS,
 	CONSIGNMENT_ITEM_TYPE_LABELS,
+	CONSIGNMENT_LISTING_STATUS_LABELS,
+	CONSIGNMENT_SALE_STATUS_LABELS,
 	computeConsignmentSplitPreview,
 	mapConsignmentErrorMessage,
 	validateConsignmentImages,
 } from "@/lib/consignment-api";
+import { formatDateOnly } from "@/lib/format";
 import {
 	createLabInitialOffer,
 	fetchLabConsignmentItem,
@@ -451,17 +460,29 @@ export function LabConsignmentItemDialog({
 		detail.conditionReport?.conclusion === "ACCEPTED" &&
 		detail.offers.length === 0;
 	const canPublish = detail?.item.status === "READY_TO_LIST";
-	const conditionPhotos = detail?.conditionReport?.photos ?? [];
+	const conditionPhotos = [...(detail?.conditionReport?.photos ?? [])].sort(
+		(a, b) => a.displayOrder - b.displayOrder,
+	);
 	const lightboxItems = conditionPhotos.map((photo, index) => ({
 		src: photo.downloadUrl ?? null,
 		alt: `Ảnh kiểm định ${index + 1}`,
-		title: detail?.item.itemName ?? "Biên bản kiểm định",
+		title: detail?.conditionReport?.correctedItemName ?? detail?.item.itemName ?? "Biên bản kiểm định",
 		meta: `Ảnh ${index + 1}/${conditionPhotos.length}`,
 	}));
 
 	const itemStatusLabel = detail
 		? CONSIGNMENT_ITEM_STATUS_LABELS[detail.item.status] ?? detail.item.status
 		: null;
+	const correctedItemName =
+		detail?.conditionReport?.correctedItemName &&
+		detail.conditionReport.correctedItemName.trim() !== detail.item.itemName.trim()
+			? detail.conditionReport.correctedItemName
+			: null;
+	const effectiveGrade = detail?.conditionReport?.overallGrade ?? detail?.item.grade ?? null;
+	const listingStatus = detail?.item.listingStatus ?? detail?.item.listing?.status ?? null;
+	const sellerCounterPending = detail?.offers.some(
+		(offer) => offer.offeredByParty === "SELLER" && offer.status === "PENDING",
+	);
 
 	return (
 		<ResizableSideSheet
@@ -501,23 +522,82 @@ export function LabConsignmentItemDialog({
 								</p>
 							</div>
 							<div>
-								<span className="text-xs text-muted-foreground">Loại &amp; Trạng thái</span>
+								<span className="text-xs text-muted-foreground">Loại, hạng &amp; Trạng thái</span>
 								<p className="font-medium">
-									{CONSIGNMENT_ITEM_TYPE_LABELS[detail.item.itemType] ?? detail.item.itemType} ·{" "}
+									{CONSIGNMENT_ITEM_TYPE_LABELS[detail.item.itemType] ?? detail.item.itemType}
+									{effectiveGrade ? ` · Hạng ${effectiveGrade}` : ""} ·{" "}
 									{CONSIGNMENT_ITEM_STATUS_LABELS[detail.item.status] ?? detail.item.status}
 								</p>
 							</div>
+							{correctedItemName ? (
+								<div className="sm:col-span-2">
+									<span className="text-xs text-muted-foreground">Tên thiết bị sau kiểm định</span>
+									<p className="font-medium text-brand">{correctedItemName}</p>
+								</div>
+							) : null}
 							<div>
 								<span className="text-xs text-muted-foreground">Giá mong muốn</span>
-								<p className="font-medium">{formatMoney(detail.item.desiredPriceVnd)}</p>
-							</div>
-							<div>
-								<span className="text-xs text-muted-foreground">Giá thống nhất</span>
-								<p className="font-medium">
-									{detail.item.agreedPriceVnd ? formatMoney(detail.item.agreedPriceVnd) : "Chưa thống nhất"}
+								<p className="font-medium whitespace-nowrap tabular-nums">
+									{formatMoney(detail.item.desiredPriceVnd)}
 								</p>
 							</div>
+							<div>
+								<span className="text-xs text-muted-foreground">Giá chốt / Chi trả seller</span>
+								<p className="font-medium whitespace-nowrap tabular-nums">
+									{detail.item.agreedPriceVnd ? formatMoney(detail.item.agreedPriceVnd) : "Chưa thống nhất"}
+									{detail.item.sellerPayoutVnd !== null
+										? ` · Chi trả ${formatMoney(detail.item.sellerPayoutVnd)}`
+										: ""}
+								</p>
+							</div>
+							{listingStatus || detail.item.listingId || detail.item.saleStatus ? (
+								<div className="sm:col-span-2 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-2 text-xs">
+									<span className="text-muted-foreground">
+										Tin đăng:{" "}
+										<strong className="text-foreground">
+											{listingStatus
+												? (CONSIGNMENT_LISTING_STATUS_LABELS[listingStatus] ?? listingStatus)
+												: "Chưa đăng"}
+										</strong>
+										{detail.item.saleStatus
+											? ` · Đơn bán: ${CONSIGNMENT_SALE_STATUS_LABELS[detail.item.saleStatus] ?? detail.item.saleStatus}`
+											: ""}
+									</span>
+									{detail.item.listingId ? (
+										<Link
+											href={`/marketplace/${detail.item.listingId}`}
+											target="_blank"
+											rel="noopener noreferrer"
+											className={buttonVariants({ variant: "outline", size: "sm" })}
+										>
+											<ExternalLink className="size-3.5" aria-hidden="true" />
+											<span>Xem tin công khai #{detail.item.listingId}</span>
+										</Link>
+									) : null}
+								</div>
+							) : null}
+							{detail.item.collectionDueAt ? (
+								<div className="sm:col-span-2 text-xs text-amber-700 dark:text-amber-300 tabular-nums">
+									Hạn nhận lại thiết bị: {formatDate(detail.item.collectionDueAt)}
+								</div>
+							) : null}
 						</div>
+
+						{detail.item.closingReason ? (
+							<InlineMessage tone="warning">
+								Lý do đóng hồ sơ:{" "}
+								<strong>
+									{CONSIGNMENT_CLOSING_REASON_LABELS[detail.item.closingReason] ??
+										detail.item.closingReason}
+								</strong>
+							</InlineMessage>
+						) : null}
+
+						{(detail.item.status === "NEGOTIATING" || sellerCounterPending) ? (
+							<InlineMessage tone="info">
+								Hồ sơ đang ở trạng thái thương lượng giá ({CONSIGNMENT_ITEM_STATUS_LABELS[detail.item.status] ?? detail.item.status}). Theo dõi từng vòng đề xuất bên dưới; phản hồi tiếp theo của người gửi/Lab sẽ cập nhật tại đây khi backend mở API tương ứng.
+							</InlineMessage>
+						) : null}
 
 						{detail.sellerDescription ? (
 							<p className="rounded-lg border border-border p-3 text-xs text-muted-foreground">
@@ -547,20 +627,58 @@ export function LabConsignmentItemDialog({
 							/>
 						) : null}
 
+						<ConsignmentOfferTimeline
+							desiredPriceVnd={detail.item.desiredPriceVnd}
+							agreedPriceVnd={detail.item.agreedPriceVnd}
+							sellerPayoutVnd={detail.item.sellerPayoutVnd}
+							pendingOfferPriceVnd={detail.item.pendingOffer?.priceVnd ?? null}
+							offers={detail.offers}
+						/>
+
 						{detail.conditionReport ? (
-							<div className="grid gap-2 rounded-lg border border-border p-3">
-								<div className="flex items-center justify-between">
-									<strong>Biên bản kiểm định · {detail.conditionReport.conclusion}</strong>
-									<span className="text-xs text-muted-foreground">
-										{formatDate(detail.conditionReport.inspectedAt)}
-									</span>
+							<div className="grid gap-2.5 rounded-lg border border-border p-3">
+								<div className="flex flex-wrap items-center justify-between gap-2">
+									<div>
+										<strong>
+											Biên bản kiểm định ·{" "}
+											{CONDITION_CONCLUSION_LABELS[detail.conditionReport.conclusion] ??
+												detail.conditionReport.conclusion}
+										</strong>
+										<p className="text-xs text-muted-foreground tabular-nums">
+											Kiểm định lúc: {formatDate(detail.conditionReport.inspectedAt)}
+											{detail.conditionReport.filmExpiryDate
+												? ` · Hạn phim: ${formatDateOnly(detail.conditionReport.filmExpiryDate)}`
+												: ""}
+										</p>
+									</div>
+									{detail.conditionReport.overallGrade ? (
+										<span className="inline-flex items-center rounded-full border border-brand/30 bg-brand-soft px-2.5 py-0.5 text-xs font-semibold text-brand">
+											{CONSIGNMENT_GRADE_LABELS[detail.conditionReport.overallGrade] ??
+												`Hạng ${detail.conditionReport.overallGrade}`}
+										</span>
+									) : null}
 								</div>
+								{detail.conditionReport.declineReason ? (
+									<InlineMessage tone="warning">
+										Lý do từ chối nhận: {detail.conditionReport.declineReason}
+									</InlineMessage>
+								) : null}
+								{detail.conditionReport.discrepancyNote ? (
+									<InlineMessage tone="info">
+										Ghi chú chênh lệch tình trạng: {detail.conditionReport.discrepancyNote}
+									</InlineMessage>
+								) : null}
 								{detail.conditionReport.checks.length ? (
 									<ul className="grid gap-1.5 sm:grid-cols-2">
 										{detail.conditionReport.checks.map((check) => (
-											<li key={check.checkCode} className="flex justify-between rounded border border-border px-2 py-1 text-xs">
-												<span>{CONDITION_CHECK_LABELS[check.checkCode] ?? check.checkCode}</span>
-												<strong>{CONDITION_RESULT_LABELS[check.result] ?? check.result}</strong>
+											<li key={check.checkCode} className="grid gap-0.5 rounded border border-border px-2.5 py-1.5 text-xs">
+												<div className="flex justify-between gap-2">
+													<span>{CONDITION_CHECK_LABELS[check.checkCode] ?? check.checkCode}</span>
+													<strong>{CONDITION_RESULT_LABELS[check.result] ?? check.result}</strong>
+												</div>
+												{check.note ? (
+													<span className="text-[11px] text-muted-foreground">{check.note}</span>
+												) : null}
 											</li>
 										))}
 									</ul>
