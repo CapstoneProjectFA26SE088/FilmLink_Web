@@ -35,7 +35,12 @@ export const CONSIGNMENT_HUB_GROUPS: readonly {
 		title: "KÝ GỬI THIẾT BỊ",
 		items: [
 			{ id: "booking", label: "Đặt lịch ký gửi", href: "/marketplace/my-hub/booking" },
-			{ id: "offers", label: "Chấp nhận đề nghị giá", href: "/marketplace/my-hub/offers" },
+			{
+				id: "offers",
+				label: "Duyệt giá đề xuất",
+				href: "/marketplace/my-hub/offers",
+				hasCount: true,
+			},
 			{ id: "balance", label: "Tài khoản nhận tiền", href: "/marketplace/my-hub/balance" },
 		],
 	},
@@ -97,6 +102,127 @@ export function resolveLegacyMarketplaceRedirect(tab: string | null | undefined)
 	if (tab === "offers") return "/marketplace/my-hub/offers";
 	if (tab === "balance") return "/marketplace/my-hub/balance";
 	return null;
+}
+
+export const CONSIGNMENT_LIFECYCLE_GROUP_IDS = [
+	"ALL",
+	"NEGOTIATION",
+	"SELLING",
+	"CLOSED",
+] as const;
+
+export type ConsignmentLifecycleGroup = (typeof CONSIGNMENT_LIFECYCLE_GROUP_IDS)[number];
+
+export const CONSIGNMENT_LIFECYCLE_GROUPS: readonly {
+	id: ConsignmentLifecycleGroup;
+	sellerLabel: string;
+	labLabel: string;
+	statuses: readonly string[];
+}[] = [
+	{
+		id: "ALL",
+		sellerLabel: "Tất cả",
+		labLabel: "Tất cả",
+		statuses: [],
+	},
+	{
+		id: "NEGOTIATION",
+		sellerLabel: "Đang kiểm định & thương lượng",
+		labLabel: "Đang kiểm định / Thương lượng",
+		statuses: [
+			"AWAITING_DROP_OFF",
+			"AWAITING_INSPECTION",
+			"AWAITING_SELLER_CONFIRMATION",
+			"NEGOTIATING",
+		],
+	},
+	{
+		id: "SELLING",
+		sellerLabel: "Đang mở bán",
+		labLabel: "Đang mở bán",
+		statuses: ["READY_TO_LIST", "LISTED"],
+	},
+	{
+		id: "CLOSED",
+		sellerLabel: "Đã bán & đã đóng",
+		labLabel: "Đã bán / Đã đóng",
+		statuses: ["SOLD", "AWAITING_COLLECTION", "COLLECTED", "CANCELLED", "LOST_OR_DAMAGED"],
+	},
+] as const;
+
+export function getGroupStatuses(
+	group: ConsignmentLifecycleGroup,
+	perspective: "seller" | "lab" = "seller",
+): readonly string[] {
+	void perspective;
+	return CONSIGNMENT_LIFECYCLE_GROUPS.find((entry) => entry.id === group)?.statuses ?? [];
+}
+
+export function mergeConsignmentItemPages<
+	T extends { id: number; pendingOffer?: { id: number } | null },
+>(pages: ReadonlyArray<{ content: readonly T[] }>): T[] {
+	const seen = new Map<number, T>();
+	for (const page of pages) {
+		for (const item of page.content) {
+			if (!seen.has(item.id)) {
+				seen.set(item.id, item);
+			}
+		}
+	}
+	return [...seen.values()].sort((a, b) => {
+		const aPending = a.pendingOffer ? 0 : 1;
+		const bPending = b.pendingOffer ? 0 : 1;
+		if (aPending !== bPending) return aPending - bPending;
+		return b.id - a.id;
+	});
+}
+
+export type OfferDeadlineState = {
+	expired: boolean;
+	urgent: boolean;
+	remainingLabel: string;
+};
+
+export function getOfferDeadlineState(
+	responseDueAt: string | null | undefined,
+	nowMs = Date.now(),
+): OfferDeadlineState {
+	if (!responseDueAt) {
+		return { expired: false, urgent: false, remainingLabel: "Không rõ thời hạn" };
+	}
+	const dueMs = Date.parse(responseDueAt);
+	if (Number.isNaN(dueMs)) {
+		return { expired: false, urgent: false, remainingLabel: "Không rõ thời hạn" };
+	}
+	const diffMs = dueMs - nowMs;
+	if (diffMs <= 0) {
+		return { expired: true, urgent: false, remainingLabel: "Đã quá hạn phản hồi" };
+	}
+	const totalMinutes = Math.floor(diffMs / 60_000);
+	if (totalMinutes < 60) {
+		return {
+			expired: false,
+			urgent: true,
+			remainingLabel: `Còn ${Math.max(1, totalMinutes)} phút`,
+		};
+	}
+	const totalHours = Math.floor(totalMinutes / 60);
+	if (totalHours < 24) {
+		const remMinutes = totalMinutes % 60;
+		return {
+			expired: false,
+			urgent: totalHours < 6,
+			remainingLabel:
+				remMinutes > 0 ? `Còn ${totalHours} giờ ${remMinutes} phút` : `Còn ${totalHours} giờ`,
+		};
+	}
+	const days = Math.floor(totalHours / 24);
+	const remHours = totalHours % 24;
+	return {
+		expired: false,
+		urgent: false,
+		remainingLabel: remHours > 0 ? `Còn ${days} ngày ${remHours} giờ` : `Còn ${days} ngày`,
+	};
 }
 
 export const CONSIGNMENT_HUB_SIDEBAR_STORAGE_KEY =

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { mergeConsignmentItemPages } from "@/lib/consignment-hub";
 import { buildQuery } from "@/lib/format";
 import {
   CONSIGNMENT_ERROR_MESSAGES_BY_CODE,
@@ -156,6 +157,54 @@ export const CONSIGNMENT_SALE_STATUS_LABELS: Record<string, string> = {
   RETURNED: "Đã hoàn trả",
 };
 
+export const PRICE_OFFER_STATUS_LABELS: Record<string, string> = {
+  PENDING: "Chờ phản hồi",
+  ACCEPTED: "Đã chấp nhận",
+  COUNTERED: "Đã đề xuất lại",
+  REJECTED: "Đã từ chối",
+  EXPIRED: "Đã hết hạn",
+  WITHDRAWN: "Đã rút đề xuất",
+};
+
+export const PRICE_OFFER_PARTY_LABELS: Record<string, string> = {
+  LAB: "Film Lab",
+  SELLER: "Người gửi",
+};
+
+export const PRICE_OFFER_PURPOSE_LABELS: Record<string, string> = {
+  INITIAL: "Đề xuất ban đầu",
+  PRICE_REDUCTION: "Điều chỉnh giảm giá",
+  EXPIRY_REDUCTION: "Giảm giá cuối kỳ",
+};
+
+export const CONDITION_CONCLUSION_LABELS: Record<string, string> = {
+  ACCEPTED: "Đạt kiểm định",
+  DECLINED: "Từ chối nhận",
+};
+
+export const CONSIGNMENT_LISTING_STATUS_LABELS: Record<string, string> = {
+  DRAFT: "Bản nháp",
+  ON_SALE: "Đang mở bán",
+  LOCKED: "Đang giữ chỗ",
+  SOLD: "Đã bán",
+  HIDDEN: "Đang ẩn",
+  AWAITING_COLLECTION: "Chờ nhận lại",
+  REMOVED: "Đã gỡ tin",
+};
+
+export const CONSIGNMENT_CLOSING_REASON_LABELS: Record<string, string> = {
+  DECLINED_AT_INSPECTION: "Từ chối khi kiểm định",
+  GRADE_DISPUTED: "Chưa thống nhất phân hạng",
+  NEGOTIATION_FAILED: "Thương lượng giá không thành công",
+  WITHDRAWN_BY_SELLER: "Người gửi rút thiết bị",
+  EXPIRED_NO_RESPONSE: "Hết hạn phản hồi đề xuất giá",
+  TAKEN_BACK_AT_EXPIRY: "Nhận lại khi hết hạn ký gửi",
+  REMOVED_BY_MODERATOR: "Đã gỡ bởi quản trị viên",
+  BOOKING_MISSED: "Lịch hẹn bị trễ",
+  RETURNED_BY_BUYER: "Người mua hoàn trả thiết bị",
+  LOST_OR_DAMAGED_AT_LAB: "Thất lạc hoặc hư hỏng tại Lab",
+};
+
 export const consignmentQueryKeys = {
   listings: (params: Record<string, string | number | null | undefined>) =>
     ["consignment-listings", params] as const,
@@ -169,6 +218,9 @@ export const consignmentQueryKeys = {
     ["consignments", "seller-bookings", params] as const,
   sellerItems: (params: Record<string, string | number | null | undefined>) =>
     ["consignments", "seller-items", params] as const,
+  sellerItemsGroup: (group: string, statuses: readonly string[]) =>
+    ["consignments", "seller-items-group", group, ...statuses] as const,
+  sellerPendingOffers: ["consignments", "seller-pending-offers"] as const,
   sellerItemDetail: (id: number) => ["consignments", "seller-item", id] as const,
   sellerSales: (page = 0) => ["consignments", "seller-sales", page] as const,
   buyerSales: (page = 0) => ["consignment-sales", "buyer", page] as const,
@@ -322,3 +374,17 @@ export const consignmentApi = {
   updatePayoutAccount: (payload: UpdatePayoutAccountInput) =>
     requestAuth("me/payout-account", PayoutAccountSchema, jsonInit("PUT", payload)),
 };
+
+export async function fetchSellerItemsByStatuses(
+  statuses: readonly string[],
+  size = 50,
+): Promise<ConsignmentItemOverview[]> {
+  if (statuses.length === 0) {
+    const page = await consignmentApi.sellerItems({ page: 0, size });
+    return mergeConsignmentItemPages([page]);
+  }
+  const pages = await Promise.all(
+    statuses.map((status) => consignmentApi.sellerItems({ status, page: 0, size })),
+  );
+  return mergeConsignmentItemPages(pages);
+}
