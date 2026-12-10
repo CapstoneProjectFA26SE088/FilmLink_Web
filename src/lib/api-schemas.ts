@@ -229,15 +229,29 @@ export const OrderStatusSchema = z.enum([
   "SUSPENDED",
 ]);
 
+export const ScheduleChangeResponseStatusSchema = z.enum([
+  "NOT_REQUIRED",
+  "PENDING",
+  "WAIT",
+  "CANCEL",
+  "TRANSFER",
+]);
+
 export const ScheduleChangeSchema = z.object({
   id: PositiveIdSchema,
   serviceOrderId: PositiveIdSchema,
+  machineIncidentId: PositiveIdSchema.nullable().optional().default(null),
   stepApplied: z.string().min(1),
   oldPromisedAt: z.string().nullable().optional().default(null),
   newPromisedAt: z.string().nullable().optional().default(null),
   requiresResponse: z.boolean(),
   responseDueAt: z.string().nullable().optional().default(null),
-  customerResponseStatus: z.enum(["WAIT", "CANCEL", "TRANSFER"]).nullable().optional(),
+  customerChoice: z.enum(["WAIT", "CANCEL", "TRANSFER"]).nullable().optional().default(null),
+  // .catch(null): a status value added later by the backend must not break the whole order page.
+  customerResponseStatus: ScheduleChangeResponseStatusSchema.nullable().optional().default(null).catch(null),
+  customerNote: z.string().nullable().optional().default(null),
+  respondedAt: z.string().nullable().optional().default(null),
+  createdAt: z.string().nullable().optional().default(null),
 });
 
 export const OrderSummarySchema = z

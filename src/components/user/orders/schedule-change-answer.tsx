@@ -11,7 +11,12 @@ import {
 	photographerApi,
 	type ScheduleChangeChoice,
 } from "@/lib/photographer-api";
-import type { ScheduleChange } from "@/lib/schedule-change";
+import {
+	answeredChoice,
+	awaitingCustomerResponse,
+	scheduleChangeStatusLabel,
+	type ScheduleChange,
+} from "@/lib/schedule-change";
 
 const NOTE_MAX = 300;
 
@@ -42,11 +47,8 @@ const CHOICES: {
 ];
 
 function responseLabel(change: ScheduleChange, locallyAnswered: boolean) {
-	if (locallyAnswered && change.customerResponseStatus == null) return "Đã gửi phản hồi";
-	if (change.customerResponseStatus === "WAIT") return "Đã đồng ý chờ";
-	if (change.customerResponseStatus === "CANCEL") return "Đã yêu cầu hủy đơn";
-	if (change.customerResponseStatus === "TRANSFER") return "Đã yêu cầu chuyển lab";
-	return change.requiresResponse ? "Đang chờ phản hồi" : "Không cần phản hồi";
+	if (locallyAnswered && !answeredChoice(change)) return "Đã gửi phản hồi";
+	return scheduleChangeStatusLabel(change, "customer");
 }
 
 export function ScheduleChangeAnswer({
@@ -87,6 +89,8 @@ export function ScheduleChangeAnswer({
 		}
 	}
 
+	const hasPending = changes.some((change) => !answered[change.id] && awaitingCustomerResponse(change));
+
 	return (
 		<details className="order-tracking-card group" open={changes.length > 0 || undefined}>
 			<summary className="flex cursor-pointer list-none items-center justify-between gap-2 font-semibold">
@@ -96,6 +100,7 @@ export function ScheduleChangeAnswer({
 			<div className="mt-3 grid gap-3">
 				{changes.length ? (
 					<>
+						{hasPending ? (<>
 						<fieldset className="grid gap-2 border-0 p-0">
 							<legend className="mb-1 text-sm">Lựa chọn phản hồi</legend>
 							{CHOICES.map((item) => (
@@ -125,10 +130,11 @@ export function ScheduleChangeAnswer({
 								onChange={(event) => setNote(event.target.value)}
 							/>
 						</label>
+						</>) : null}
 						<div className="grid gap-2">
 							{changes.map((change) => {
-								const hasAnswered = Boolean(answered[change.id] || change.customerResponseStatus);
-								const canRespond = change.requiresResponse && !hasAnswered;
+								const hasAnswered = Boolean(answered[change.id] || answeredChoice(change));
+								const canRespond = !hasAnswered && awaitingCustomerResponse(change);
 								return (
 									<article key={change.id} className="grid gap-2 rounded-lg border border-border bg-surface p-3">
 										<div className="flex flex-wrap items-center justify-between gap-2">
@@ -143,6 +149,12 @@ export function ScheduleChangeAnswer({
 												? `Phản hồi trước ${formatDate(change.responseDueAt)}`
 												: "Phiếu này không yêu cầu phản hồi."}
 										</p>
+										{change.respondedAt ? (
+											<p className="m-0 text-xs text-muted-foreground">
+												Phản hồi lúc {formatDate(change.respondedAt)}
+												{change.customerNote ? ` · Ghi chú: ${change.customerNote}` : ""}
+											</p>
+										) : null}
 										{canRespond ? (
 											<Button
 												type="button"

@@ -47,6 +47,10 @@ export function ModeratorWorkspace({ children }: { children: ReactNode }) {
 			})
 			.then((current) => {
 				if (!current) return;
+				if (current.mustChangePassword) {
+					router.replace("/change-password");
+					return;
+				}
 				if (current.role !== "MODERATOR") {
 					const destination = current.role === "ADMIN"
 						? "/admin"

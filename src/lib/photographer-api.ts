@@ -25,6 +25,7 @@ import {
 	VnpaySandboxUrlSchema,
 } from "@/lib/api-schemas";
 import { buildQuery } from "@/lib/format";
+import type { ScheduleChangeChoice } from "@/lib/schedule-change";
 import type { ProfileSource, ScanPrintProfile } from "@/lib/scan-print-profile";
 
 export type PageResponse<T> = {
@@ -173,7 +174,7 @@ const json = (body: unknown): RequestInit => ({
 
 const query = buildQuery;
 
-export type ScheduleChangeChoice = "WAIT" | "CANCEL" | "TRANSFER";
+export type { ScheduleChangeChoice };
 
 /** Answer endpoint may reply 2xx with an empty body, so it is parsed leniently. */
 async function answerScheduleChange(

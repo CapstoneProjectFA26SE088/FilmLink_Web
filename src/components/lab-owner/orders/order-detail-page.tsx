@@ -31,8 +31,8 @@ import { ScheduleProposalPanel } from "./schedule-proposal-panel";
 import { useCatalogNames } from "./use-catalog-names";
 import styles from "../lab-owner-pages.module.css";
 import { RollDamageForm } from "./roll-damage-form";
-import { stageMachineBlockReason } from "./stage-machine-availability";
 import { scheduleChangesForOrder } from "./order-schedule-changes";
+import { mergeScheduleChanges, scheduleChangeStatusLabel } from "@/lib/schedule-change";
 
 const stageOrder: ProcessingStage[] = ["RECEIVED", "DEVELOPING", "WASHING", "DRYING", "SCANNING", "QC"];
 const filmName = (roll: OrderDetail["rolls"][number]) => roll.filmStockNameText || `Dòng phim (mã #${roll.filmStockId ?? "—"})`;
@@ -53,7 +53,7 @@ export function OrderDetailPage({ orderId }: { orderId: string }) {
 	const [proposal, setProposal] = useState<ScheduleProposal | null>(null);
 	const [incidentScheduleChanges, setIncidentScheduleChanges] = useState<ScheduleChange[]>([]);
 	const [scheduleChangesError, setScheduleChangesError] = useState("");
-	const [scheduleChangesLoading, setScheduleChangesLoading] = useState(true);
+	const [scheduleChangesLoading, setScheduleChangesLoading] = useState(false);
 	const [message, setMessage] = useState<Message | null>(null);
 	const [busy, setBusy] = useState(false);
 	const [receipt, setReceipt] = useState<Record<number, boolean>>({});
@@ -98,10 +98,12 @@ export function OrderDetailPage({ orderId }: { orderId: string }) {
 	}, [orderId]);
 
 	const load = useCallback(async () => {
-		void loadScheduleChanges();
 		try {
 			const next = await labOwnerApi<OrderDetail>(`lab/orders/${orderId}`);
 			setOrder(next);
+			// Newer backends return scheduleChanges on the order; only older ones need the per-machine incident lookup.
+			if (next.scheduleChanges === undefined) void loadScheduleChanges();
+			else { setIncidentScheduleChanges([]); setScheduleChangesError(""); setScheduleChangesLoading(false); }
 			hasOrder.current = true;
 			setLoadFailure(null);
 			if (next.status === "AWAITING_FILM") {
@@ -134,17 +136,17 @@ export function OrderDetailPage({ orderId }: { orderId: string }) {
 		lock.current = true; setBusy(true); setMessage(null);
 		let ok = false;
 		try {
-			if (path === `lab/orders/${orderId}/stages` && typeof init.body === "string" && order) {
-				const { stage } = JSON.parse(init.body) as { stage: ProcessingStage };
-				if (stage === "DEVELOPING" || stage === "SCANNING") {
-					const machines = await labOwnerApi<Machine[]>("film-labs/me/machines");
-					const blocked = stageMachineBlockReason(stage, order.rolls, machines);
-					if (blocked) throw new Error(blocked);
-				}
-			}
 			await labOwnerApi(path, init); ok = true; setMessage({ tone: "success", text: success }); await load();
 		}
-		catch (cause) { if (!ok) fail(cause instanceof Error ? cause.message : "Không thể cập nhật đơn."); if (cause instanceof LabOwnerApiError && cause.status === 409) await load(); }
+		catch (cause) {
+			if (!ok) {
+				const machineBlocked = cause instanceof LabOwnerApiError && cause.details?.errorCode === "ORDER_MACHINE_UNAVAILABLE";
+				fail(machineBlocked
+					? `${cause.message} Vào mục Máy để kiểm tra hoặc giải quyết sự cố rồi thử lại.`
+					: cause instanceof Error ? cause.message : "Không thể cập nhật đơn.");
+			}
+			if (cause instanceof LabOwnerApiError && cause.status === 409) await load();
+		}
 		finally { lock.current = false; setBusy(false); }
 		return ok;
 	}
@@ -237,20 +239,13 @@ export function OrderDetailPage({ orderId }: { orderId: string }) {
 				: <StatePanel variant="loading" rows={4} label="Đang tải chi tiết đơn…" />}
 		</div>;
 	}
-	const latestStage = order.stages.at(-1)?.stage;
+	// Khớp backend (LabServiceOrderServiceImpl.currentStage): đơn IN_PROCESSING chưa có bản ghi công đoạn được coi là đang ở RECEIVED.
+	const latestStage = order.stages.at(-1)?.stage ?? (order.status === "IN_PROCESSING" ? "RECEIVED" : undefined);
 	const stageIndex = latestStage ? stageOrder.indexOf(latestStage) : -1;
 	const nextStage = stageIndex >= 0 && stageIndex < stageOrder.length - 1 ? stageOrder[stageIndex + 1] : undefined;
 	const rejectError = rejectOpen && message?.tone === "error" ? message.text : undefined;
-	const scheduleChangesById = new Map<number, ScheduleChange>();
-	for (const change of order.scheduleChanges ?? []) scheduleChangesById.set(change.id, change);
-	for (const change of incidentScheduleChanges) scheduleChangesById.set(change.id, change);
-	const scheduleChanges = [...scheduleChangesById.values()].sort((left, right) => right.id - left.id);
-	const responseLabel = (change: ScheduleChange) => {
-		if (change.customerResponseStatus === "WAIT") return "Khách đã đồng ý chờ";
-		if (change.customerResponseStatus === "CANCEL") return "Khách yêu cầu hủy đơn";
-		if (change.customerResponseStatus === "TRANSFER") return "Khách yêu cầu chuyển lab";
-		return change.requiresResponse ? "Đang chờ phản hồi" : "Không cần phản hồi";
-	};
+	const scheduleChanges = mergeScheduleChanges(order.scheduleChanges, incidentScheduleChanges);
+	const responseLabel = (change: ScheduleChange) => scheduleChangeStatusLabel(change, "lab");
 	return <div className={styles.page}>
 		<header className={styles.heading}>
 			<div>
@@ -384,7 +379,7 @@ export function OrderDetailPage({ orderId }: { orderId: string }) {
 				<div className={styles.panelHeader}><div><h2>Lịch đổi do sự cố máy</h2><p>Các phiếu liên quan đến đơn này, gồm cả những phiếu đã đóng.</p></div></div>
 				{scheduleChangesLoading && <div className={styles.detailBody}><StatePanel variant="loading" rows={2} label="Đang tải lịch đổi…" /></div>}
 				{scheduleChangesError && <div className={styles.detailBody}><StatePanel variant="error" title="Không tải được lịch đổi" description={scheduleChangesError} onRetry={() => void loadScheduleChanges()} /></div>}
-				{!scheduleChangesLoading && scheduleChanges.length > 0 && <div className={styles.tableWrap}><table className={styles.table}><caption className="sr-only">Lịch thay đổi ngày hẹn trả của đơn</caption><thead><tr><th scope="col">Phiếu</th><th scope="col">Ngày hẹn cũ → mới</th><th scope="col">Hạn phản hồi</th><th scope="col">Trạng thái</th></tr></thead><tbody>{scheduleChanges.map((change) => <tr key={change.id}><td>#{change.id}</td><td>{formatDate(change.oldPromisedAt)} → {formatDate(change.newPromisedAt)}</td><td>{change.requiresResponse ? formatDate(change.responseDueAt) : "—"}</td><td>{responseLabel(change)}</td></tr>)}</tbody></table></div>}
+				{!scheduleChangesLoading && scheduleChanges.length > 0 && <div className={styles.tableWrap}><table className={styles.table}><caption className="sr-only">Lịch thay đổi ngày hẹn trả của đơn</caption><thead><tr><th scope="col">Phiếu</th><th scope="col">Ngày hẹn cũ → mới</th><th scope="col">Hạn phản hồi</th><th scope="col">Trạng thái</th><th scope="col">Khách phản hồi</th></tr></thead><tbody>{scheduleChanges.map((change) => <tr key={change.id}><td>#{change.id}</td><td>{formatDate(change.oldPromisedAt)} → {formatDate(change.newPromisedAt)}</td><td>{change.requiresResponse ? formatDate(change.responseDueAt) : "—"}</td><td>{responseLabel(change)}</td><td>{change.respondedAt ? <>{formatDate(change.respondedAt)}{change.customerNote ? <><br /><small>{change.customerNote}</small></> : null}</> : "—"}</td></tr>)}</tbody></table></div>}
 				{!scheduleChangesLoading && !scheduleChangesError && scheduleChanges.length === 0 && <p className={styles.empty}>Chưa có phiếu đổi lịch liên quan.</p>}
 			</article>
 			<article className={styles.panel}><div className={styles.panelHeader}><h2>Tiến trình xử lý</h2></div><ol className={styles.timeline}>{order.stages.length ? order.stages.map((item, index) => <li className={`${styles.timelineStep} ${styles.timelineStepActive}`} key={item.id ?? index}><span className={styles.timelineDot} aria-hidden="true" />{stageLabel(item.stage)}<small>{formatDate(item.recordedAt ?? item.createdAt)}</small></li>) : <li className={styles.empty}>Chưa có công đoạn nào được ghi nhận.</li>}</ol></article>

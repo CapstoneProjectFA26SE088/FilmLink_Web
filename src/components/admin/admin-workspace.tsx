@@ -119,6 +119,10 @@ export function AdminWorkspace({ children }: { children: ReactNode }) {
 			})
 			.then((current) => {
 				if (!current) return;
+				if (current.mustChangePassword) {
+					router.replace("/change-password");
+					return;
+				}
 				if (current.role !== "ADMIN") {
 					router.replace(current.role === "FILM_LAB_OWNER" ? "/lab-owner" : "/dashboard");
 					return;
