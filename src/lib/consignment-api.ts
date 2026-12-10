@@ -1,6 +1,13 @@
 import { z } from "zod";
 import { buildQuery } from "@/lib/format";
 import {
+  CONSIGNMENT_ERROR_MESSAGES_BY_CODE,
+  computeConsignmentSplitPreview,
+  isAllowedReceiptFile,
+  validateConsignmentImages,
+  type ConsignmentSplitPreview,
+} from "@/lib/consignment-helpers";
+import {
   BuyerSalePageSchema,
   BuyerSaleResponseSchema,
   ConsignmentBookingResponseSchema,
@@ -208,31 +215,45 @@ export function filterConsignmentListings(
   });
 }
 
-export function mapConsignmentErrorMessage(error: unknown): string {
+export {
+  computeConsignmentSplitPreview,
+  isAllowedReceiptFile,
+  validateConsignmentImages,
+  type ConsignmentSplitPreview,
+};
+
+function extractErrorCodeAndDetail(error: unknown): { code?: string; message?: string } {
   if (error instanceof PhotographerApiError) {
-    switch (error.code) {
-      case "CONSIGNMENT_NOT_ACCEPTING":
-        return "Film Lab này hiện chưa mở nhận ký gửi.";
-      case "CONSIGNMENT_SLOT_FULL":
-        return "Khung giờ này đã kín lịch. Hãy chọn khung giờ khác.";
-      case "CONSIGNMENT_BOOKING_LIMIT_EXCEEDED":
-        return "Bạn đã đạt giới hạn lịch hẹn ký gửi đang chờ xử lý.";
-      case "CONSIGNMENT_SELF_PURCHASE_FORBIDDEN":
-        return "Bạn không thể tự mua sản phẩm ký gửi của chính mình.";
-      case "CONSIGNMENT_LISTING_UNAVAILABLE":
-      case "CONSIGNMENT_LISTING_NOT_FOUND":
-        return "Sản phẩm vừa có người đặt mua hoặc đã ngừng bán.";
-      case "CONSIGNMENT_OFFER_NOT_FOUND":
-        return "Không tìm thấy đề nghị giá với mã vừa nhập.";
-      case "CONSIGNMENT_STATUS_CONFLICT":
-        return "Trạng thái ký gửi vừa thay đổi. Vui lòng kiểm tra lại.";
-      case "PAYOUT_ACCOUNT_REQUIRED":
-        return "Vui lòng cập nhật tài khoản ngân hàng nhận tiền trước khi chấp nhận ký gửi.";
-      default:
-        return error.message;
+    return { code: error.code, message: error.message };
+  }
+  if (error && typeof error === "object" && "details" in error) {
+    const details = (error as { details?: unknown }).details;
+    if (details && typeof details === "object") {
+      const rec = details as Record<string, unknown>;
+      const code = typeof rec.errorCode === "string" ? rec.errorCode : undefined;
+      const msg =
+        typeof rec.detail === "string" && rec.detail.trim()
+          ? rec.detail
+          : typeof rec.message === "string" && rec.message.trim()
+            ? rec.message
+            : error instanceof Error
+              ? error.message
+              : undefined;
+      return { code, message: msg };
     }
   }
-  return "Không thể kết nối máy chủ ký gửi. Vui lòng thử lại.";
+  if (error instanceof Error) {
+    return { message: error.message };
+  }
+  return {};
+}
+
+export function mapConsignmentErrorMessage(error: unknown): string {
+  const { code, message } = extractErrorCodeAndDetail(error);
+  if (code && code in CONSIGNMENT_ERROR_MESSAGES_BY_CODE) {
+    return CONSIGNMENT_ERROR_MESSAGES_BY_CODE[code];
+  }
+  return message || "Không thể kết nối máy chủ ký gửi. Vui lòng thử lại.";
 }
 
 export const consignmentApi = {

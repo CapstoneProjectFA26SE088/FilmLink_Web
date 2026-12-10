@@ -264,6 +264,7 @@ export function MarketplaceSection({
 				<ConsignmentBookingForm
 					onBack={() => setScreen("catalog")}
 					onBooked={(booking) => setSessionBookings((current) => [booking, ...current])}
+					onOpenBalance={() => setScreen("balance")}
 				/>
 			) : null}
 

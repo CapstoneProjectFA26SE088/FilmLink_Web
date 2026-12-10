@@ -3,12 +3,13 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, CheckCircle2, Eye, Handshake, ShoppingBag, Wallet } from "lucide-react";
+import { ArrowLeft, CheckCircle2, ExternalLink, Eye, Handshake, ShoppingBag, Wallet } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { StitchDropdown } from "@/components/shared/stitch-dropdown";
 import { InlineMessage } from "@/components/shared/feedback/inline-message";
 import { StatePanel } from "@/components/shared/feedback/state-panel";
+import { MediaLightboxDialog } from "@/components/shared/media/media-lightbox-dialog";
 import { SignedMediaImage } from "@/components/shared/media/signed-media-image";
 import { TablePagination } from "@/components/shared/pagination/table-pagination";
 import { handoverMethodLabel, paymentMethodLabel, payoutStatusLabel } from "@/components/shared/status/labels";
@@ -19,12 +20,14 @@ import {
 	CONSIGNMENT_ITEM_STATUS_LABELS,
 	CONSIGNMENT_ITEM_TYPE_LABELS,
 	CONSIGNMENT_SALE_STATUS_LABELS,
+	computeConsignmentSplitPreview,
 	consignmentApi,
 	consignmentQueryKeys,
 	mapConsignmentErrorMessage,
 	type BuyerSale,
 } from "@/lib/consignment-api";
 import { formatDate, formatMoney } from "@/lib/format";
+import { isSafeHttpUrl } from "@/lib/photographer-api";
 
 type MineTab = "bookings" | "items" | "sales" | "purchases" | "payouts";
 
@@ -36,6 +39,7 @@ function SellerItemDetailModal({
 	onClose: () => void;
 }) {
 	const queryClient = useQueryClient();
+	const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
 	const detailQuery = useQuery({
 		queryKey: consignmentQueryKeys.sellerItemDetail(itemId ?? 0),
 		queryFn: () => consignmentApi.sellerItem(itemId ?? 0),
@@ -54,6 +58,14 @@ function SellerItemDetailModal({
 
 	const detail = detailQuery.data;
 	const pendingOffer = detail?.offers.find((offer) => offer.status === "PENDING") ?? detail?.item.pendingOffer ?? null;
+	const offerSplitPreview = pendingOffer ? computeConsignmentSplitPreview(pendingOffer.priceVnd) : null;
+	const conditionPhotos = detail?.conditionReport?.photos ?? [];
+	const lightboxItems = conditionPhotos.map((photo, index) => ({
+		src: photo.downloadUrl ?? null,
+		alt: `Ảnh kiểm định ${index + 1}`,
+		title: detail?.item.itemName ?? "Biên bản kiểm định",
+		meta: `Ảnh ${index + 1}/${conditionPhotos.length}`,
+	}));
 
 	return (
 		<Dialog open={itemId !== null} onOpenChange={(open) => { if (!open) onClose(); }}>
@@ -95,8 +107,8 @@ function SellerItemDetailModal({
 						</div>
 
 						{pendingOffer ? (
-							<div className="rounded-lg border border-brand/40 bg-brand-soft/40 p-3">
-								<div className="flex flex-wrap items-center justify-between gap-2">
+							<div className="grid gap-3 rounded-lg border border-brand/40 bg-brand-soft/40 p-3">
+								<div className="flex flex-wrap items-start justify-between gap-2">
 									<div>
 										<strong className="flex items-center gap-1.5 text-foreground">
 											<Handshake className="size-4 text-brand" aria-hidden="true" />
@@ -107,22 +119,66 @@ function SellerItemDetailModal({
 											Hạn phản hồi: {formatDate(pendingOffer.responseDueAt)}
 										</p>
 									</div>
-									<Button
-										type="button"
-										size="sm"
-										disabled={acceptMutation.isPending}
-										onClick={() => acceptMutation.mutate(pendingOffer.id)}
-									>
-										{acceptMutation.isPending ? "Đang xác nhận…" : "Chấp nhận mức giá"}
-									</Button>
+									<div className="flex flex-wrap items-center gap-1.5">
+										<Button
+											type="button"
+											size="sm"
+											disabled={acceptMutation.isPending}
+											onClick={() => acceptMutation.mutate(pendingOffer.id)}
+										>
+											{acceptMutation.isPending ? "Đang xác nhận…" : "Chấp nhận mức giá"}
+										</Button>
+										<Button type="button" size="sm" variant="outline" disabled>
+											Đề xuất lại
+										</Button>
+										<Button type="button" size="sm" variant="outline" disabled>
+											Từ chối
+										</Button>
+									</div>
 								</div>
+								{offerSplitPreview ? (
+									<div className="grid gap-1.5 rounded-md border border-border bg-surface p-2.5 text-xs sm:grid-cols-2">
+										<div>
+											<span className="text-muted-foreground">Giá bán đề xuất</span>
+											<p className="font-medium text-foreground">{formatMoney(offerSplitPreview.listedPriceVnd)}</p>
+										</div>
+										<div>
+											<span className="text-muted-foreground">
+												Ước tính thực nhận
+											</span>
+											<p className="font-semibold text-foreground">{formatMoney(offerSplitPreview.sellerNetVnd)}</p>
+										</div>
+										<div>
+											<span className="text-muted-foreground">
+												Phí ký gửi Lab (~{offerSplitPreview.labFeeRatePct}% mặc định)
+											</span>
+											<p className="font-medium text-muted-foreground">
+												-{formatMoney(offerSplitPreview.labFeeVnd)}
+											</p>
+										</div>
+										<div>
+											<span className="text-muted-foreground">
+												Hoa hồng nền tảng ({offerSplitPreview.commissionRatePct}%)
+											</span>
+											<p className="font-medium text-muted-foreground">
+												-{formatMoney(offerSplitPreview.platformCommissionVnd)}
+											</p>
+										</div>
+										<p className="col-span-full m-0 text-[11px] text-muted-foreground">
+											Số tiền thực nhận trên đây là ước tính tạm thời theo mức phí mặc định 10% (tỷ lệ thực tế do Lab cấu hình) và 5% hoa hồng nền tảng.
+										</p>
+									</div>
+								) : null}
+								<p className="m-0 text-xs text-muted-foreground">
+									Tính năng thương lượng lại hoặc từ chối đề xuất sẽ sớm được mở.
+								</p>
 								{acceptMutation.error ? (
-									<InlineMessage tone="error" className="mt-2">
+									<InlineMessage tone="error" className="mt-1">
 										{mapConsignmentErrorMessage(acceptMutation.error)}
 									</InlineMessage>
 								) : null}
 								{acceptMutation.isSuccess ? (
-									<InlineMessage tone="success" className="mt-2">
+									<InlineMessage tone="success" className="mt-1">
 										<span className="inline-flex items-center gap-1">
 											<CheckCircle2 className="size-4" aria-hidden="true" /> Đã chốt giá bán thành công.
 										</span>
@@ -160,10 +216,16 @@ function SellerItemDetailModal({
 										))}
 									</ul>
 								) : null}
-								{detail.conditionReport.photos.length ? (
+								{conditionPhotos.length ? (
 									<div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
-										{detail.conditionReport.photos.map((photo) => (
-											<div key={photo.id} className="relative aspect-square overflow-hidden rounded border border-border">
+										{conditionPhotos.map((photo, index) => (
+											<button
+												type="button"
+												key={photo.id}
+												onClick={() => setLightboxIndex(index)}
+												className="relative aspect-square overflow-hidden rounded border border-border focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+												aria-label={`Phóng to ảnh kiểm định ${index + 1}`}
+											>
 												<SignedMediaImage
 													src={photo.downloadUrl ?? null}
 													alt={`Ảnh kiểm định ${photo.displayOrder}`}
@@ -171,7 +233,7 @@ function SellerItemDetailModal({
 													sizes="120px"
 													onRefreshUrl={() => void detailQuery.refetch()}
 												/>
-											</div>
+											</button>
 										))}
 									</div>
 								) : null}
@@ -182,6 +244,14 @@ function SellerItemDetailModal({
 					</div>
 				) : null}
 			</DialogContent>
+			<MediaLightboxDialog
+				items={lightboxItems}
+				activeIndex={lightboxIndex}
+				fallbackTitle={detail?.item.itemName ?? "Biên bản kiểm định"}
+				onIndexChange={setLightboxIndex}
+				onClose={() => setLightboxIndex(null)}
+				onRefreshUrl={() => void detailQuery.refetch()}
+			/>
 		</Dialog>
 	);
 }
@@ -570,7 +640,7 @@ export function ConsignmentMineDashboard({
 						<div className="marketplace-table-wrap">
 						<table className="marketplace-table">
 							<thead>
-								<tr><th>Mã chi trả</th><th>Ngân hàng</th><th>Số tiền</th><th>Trạng thái</th><th>Thời gian</th></tr>
+								<tr><th>Mã chi trả</th><th>Ngân hàng</th><th>Số tiền</th><th>Trạng thái</th><th>Thời gian</th><th>Biên lai</th></tr>
 							</thead>
 							<tbody>
 								{payoutsQuery.data.content.map((payout) => (
@@ -585,6 +655,23 @@ export function ConsignmentMineDashboard({
 											<span className="marketplace-status">{payoutStatusLabel(payout.status)}</span>
 										</td>
 										<td data-label="Thời gian">{formatDate(payout.paidAt ?? payout.createdAt)}</td>
+										<td data-label="Biên lai">
+											{payout.status === "PAID" && isSafeHttpUrl(payout.receiptUrl) ? (
+												<a
+													className="inline-flex items-center gap-1 text-link hover:underline"
+													href={payout.receiptUrl}
+													target="_blank"
+													rel="noopener noreferrer"
+												>
+													<span>Xem biên lai</span>
+													<ExternalLink className="size-3.5" aria-hidden="true" />
+												</a>
+											) : payout.status === "PAID" ? (
+												"Đang cập nhật"
+											) : (
+												"—"
+											)}
+										</td>
 									</tr>
 								))}
 							</tbody>

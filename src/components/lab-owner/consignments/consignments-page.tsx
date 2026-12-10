@@ -12,6 +12,7 @@ import {
 	CONSIGNMENT_ITEM_STATUS_LABELS,
 	CONSIGNMENT_ITEM_TYPE_LABELS,
 	CONSIGNMENT_SALE_STATUS_LABELS,
+	mapConsignmentErrorMessage,
 } from "@/lib/consignment-api";
 import {
 	checkInLabConsignmentBooking,
@@ -38,7 +39,7 @@ function ConsignmentSettingsPanel({
 	onSaved: (next: LabConsignmentSettings) => void;
 }) {
 	const [accepting, setAccepting] = useState(settings.isAcceptingConsignments);
-	const [feeRate, setFeeRate] = useState(String(settings.consignmentFeeRate ?? 5));
+	const [feeRate, setFeeRate] = useState(String(settings.consignmentFeeRate ?? 10));
 	const [slotMinutes, setSlotMinutes] = useState(String(settings.slotMinutes));
 	const [capacity, setCapacity] = useState(String(settings.appointmentsPerSlot));
 	const [isDirty, setIsDirty] = useState(false);
@@ -48,7 +49,7 @@ function ConsignmentSettingsPanel({
 		setSyncedUpdatedAt(settings.updatedAt);
 		if (!isDirty) {
 			setAccepting(settings.isAcceptingConsignments);
-			setFeeRate(String(settings.consignmentFeeRate ?? 5));
+			setFeeRate(String(settings.consignmentFeeRate ?? 10));
 			setSlotMinutes(String(settings.slotMinutes));
 			setCapacity(String(settings.appointmentsPerSlot));
 		}
@@ -139,7 +140,7 @@ function ConsignmentSettingsPanel({
 			</div>
 			{mutation.error ? (
 				<InlineMessage tone="error">
-					{mutation.error instanceof Error ? mutation.error.message : "Không thể cập nhật cấu hình ký gửi."}
+					{mapConsignmentErrorMessage(mutation.error)}
 				</InlineMessage>
 			) : null}
 			{mutation.isSuccess ? (
@@ -267,7 +268,7 @@ export function ConsignmentsPage() {
 					</div>
 					{checkInMutation.error ? (
 						<InlineMessage tone="error">
-							{checkInMutation.error instanceof Error ? checkInMutation.error.message : "Không thể check-in lịch hẹn."}
+							{mapConsignmentErrorMessage(checkInMutation.error)}
 						</InlineMessage>
 					) : null}
 					{bookingsQuery.isLoading ? (
@@ -485,7 +486,12 @@ export function ConsignmentsPage() {
 				)}
 			</section>
 
-			<LabConsignmentItemDialog key={`item-${selectedItemId ?? "none"}`} itemId={selectedItemId} onClose={() => setSelectedItemId(null)} />
+			<LabConsignmentItemDialog
+				key={`item-${selectedItemId ?? "none"}`}
+				itemId={selectedItemId}
+				labFeeRate={settingsQuery.data?.consignmentFeeRate ?? 10}
+				onClose={() => setSelectedItemId(null)}
+			/>
 			<LabSaleHandoverDialog
 				key={`handover-${handoverSale?.id ?? "none"}`}
 				sale={handoverSale}

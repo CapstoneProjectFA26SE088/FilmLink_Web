@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { StitchDropdown } from "@/components/shared/stitch-dropdown";
 import { InlineMessage } from "@/components/shared/feedback/inline-message";
 import {
+	CONSIGNMENT_BOOKING_STATUS_LABELS,
 	consignmentApi,
 	consignmentQueryKeys,
 	mapConsignmentErrorMessage,
@@ -17,12 +18,21 @@ import {
 import { formatDate, formatMoney } from "@/lib/format";
 import { photographerApi } from "@/lib/photographer-api";
 
-function defaultTodayLocalDate(): string {
-	const now = new Date();
-	const yyyy = now.getFullYear();
-	const mm = String(now.getMonth() + 1).padStart(2, "0");
-	const dd = String(now.getDate()).padStart(2, "0");
+function formatLocalDate(date: Date): string {
+	const yyyy = date.getFullYear();
+	const mm = String(date.getMonth() + 1).padStart(2, "0");
+	const dd = String(date.getDate()).padStart(2, "0");
 	return `${yyyy}-${mm}-${dd}`;
+}
+
+function defaultTodayLocalDate(): string {
+	return formatLocalDate(new Date());
+}
+
+function defaultMaxBookingLocalDate(): string {
+	const limit = new Date();
+	limit.setDate(limit.getDate() + 14);
+	return formatLocalDate(limit);
 }
 
 function formatSlotTimeRange(startIso: string, endIso: string): string {
@@ -38,12 +48,16 @@ function formatSlotTimeRange(startIso: string, endIso: string): string {
 export function ConsignmentBookingForm({
 	onBack,
 	onBooked,
+	onOpenBalance,
 }: {
 	onBack: () => void;
 	onBooked?: (booking: ConsignmentBooking) => void;
+	onOpenBalance?: () => void;
 }) {
 	const [selectedLabId, setSelectedLabId] = useState<number | null>(null);
 	const [date, setDate] = useState(defaultTodayLocalDate);
+	const minDate = defaultTodayLocalDate();
+	const maxDate = defaultMaxBookingLocalDate();
 	const [slotStartAt, setSlotStartAt] = useState("");
 	const [itemType, setItemType] = useState<ConsignmentItemType>("CAMERA_BODY");
 	const [itemName, setItemName] = useState("");
@@ -52,6 +66,11 @@ export function ConsignmentBookingForm({
 	const [pending, setPending] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 	const [createdBooking, setCreatedBooking] = useState<ConsignmentBooking | null>(null);
+
+	const payoutAccountQuery = useQuery({
+		queryKey: consignmentQueryKeys.payoutAccount,
+		queryFn: () => consignmentApi.getPayoutAccount(),
+	});
 
 	const labsQuery = useQuery({
 		queryKey: ["photographer", "labs", { page: 0, size: 50, sort: "price" }],
@@ -78,6 +97,10 @@ export function ConsignmentBookingForm({
 	async function handleSubmit(event: FormEvent<HTMLFormElement>) {
 		event.preventDefault();
 		if (pending || !activeLabId) return;
+		if (!date || date < minDate || date > maxDate) {
+			setError("Vui lòng chọn ngày hẹn kiểm định trong vòng 14 ngày tới.");
+			return;
+		}
 		if (!activeSlot) {
 			setError("Vui lòng chọn khung giờ kiểm định còn trống tại Film Lab.");
 			return;
@@ -148,7 +171,9 @@ export function ConsignmentBookingForm({
 						</div>
 						<div>
 							<dt className="text-muted-foreground">Trạng thái</dt>
-							<dd className="font-medium">{createdBooking.status}</dd>
+							<dd className="font-medium">
+								{CONSIGNMENT_BOOKING_STATUS_LABELS[createdBooking.status] ?? createdBooking.status}
+							</dd>
 						</div>
 						{createdBooking.item ? (
 							<>
@@ -178,6 +203,20 @@ export function ConsignmentBookingForm({
 				</div>
 			) : (
 				<form className="marketplace-booking-form" onSubmit={(event) => void handleSubmit(event)}>
+					{!payoutAccountQuery.isLoading && !payoutAccountQuery.isError && payoutAccountQuery.data === null ? (
+						<InlineMessage tone="info" className="mb-3">
+							<div className="flex flex-wrap items-center justify-between gap-2">
+								<span>
+									Bạn chưa thiết lập tài khoản ngân hàng nhận tiền ký gửi. Bạn vẫn có thể đặt lịch trước, nhưng cần cập nhật thông tin ngân hàng trước khi chấp nhận đề xuất giá.
+								</span>
+								{onOpenBalance ? (
+									<Button type="button" size="sm" variant="outline" onClick={onOpenBalance}>
+										Thiết lập tài khoản nhận tiền
+									</Button>
+								) : null}
+							</div>
+						</InlineMessage>
+					) : null}
 					<div className="marketplace-form-intro">
 						<span>
 							<CalendarDays aria-hidden="true" />
@@ -234,12 +273,16 @@ export function ConsignmentBookingForm({
 								required
 								type="date"
 								value={date}
-								min={defaultTodayLocalDate()}
+								min={minDate}
+								max={maxDate}
 								onChange={(event) => {
 									setDate(event.target.value);
 									setSlotStartAt("");
 								}}
 							/>
+							<small className="text-xs text-muted-foreground">
+								Đặt lịch kiểm định tối đa trong 14 ngày tới.
+							</small>
 						</label>
 						<div className="marketplace-field">
 							<span>Khung giờ trống</span>
