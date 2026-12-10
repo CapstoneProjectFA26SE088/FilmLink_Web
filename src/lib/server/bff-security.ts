@@ -206,3 +206,38 @@ export function createSingleFlightRefresher<T extends { ok: boolean }>(graceMs =
     return promise
   }
 }
+
+export type WriteBodyResolution =
+  | { ok: true; body: string | undefined; contentType: string | null }
+  | { ok: false; status: 413 | 415; message: string }
+
+export function resolveJsonOrEmptyWriteBody(params: {
+  contentLengthHeader: string | null
+  contentTypeHeader: string | null
+  bodyText: string
+  maxBytes: number
+}): WriteBodyResolution {
+  const declaredLength = Number(params.contentLengthHeader || 0)
+  if (!Number.isFinite(declaredLength) || declaredLength > params.maxBytes) {
+    return { ok: false, status: 413, message: "Request body vượt quá giới hạn." }
+  }
+  if (new TextEncoder().encode(params.bodyText).byteLength > params.maxBytes) {
+    return { ok: false, status: 413, message: "Request body vượt quá giới hạn." }
+  }
+
+  const rawContentType = params.contentTypeHeader?.trim() || null
+  const mediaType = rawContentType ? rawContentType.toLowerCase().split(";", 1)[0].trim() : null
+
+  if (params.bodyText.length === 0) {
+    if (mediaType !== null && mediaType !== "application/json") {
+      return { ok: false, status: 415, message: "BFF hiện chỉ nhận JSON; tải tệp cần endpoint chuyên biệt." }
+    }
+    return { ok: true, body: undefined, contentType: null }
+  }
+
+  if (mediaType !== "application/json") {
+    return { ok: false, status: 415, message: "BFF hiện chỉ nhận JSON; tải tệp cần endpoint chuyên biệt." }
+  }
+
+  return { ok: true, body: params.bodyText, contentType: rawContentType }
+}

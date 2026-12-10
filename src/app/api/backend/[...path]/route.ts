@@ -19,6 +19,7 @@ import {
   hasValidPathSegments,
   isAllowedBackendPrefix,
   isValidUploadedFile,
+  resolveJsonOrEmptyWriteBody,
   validateSimulationMultipartFields,
 } from "@/lib/server/bff-security"
 
@@ -321,10 +322,7 @@ async function proxy(request: NextRequest, context: RouteContext) {
 
   let body: BodyInit | undefined
   let contentType: string | null = null
-  if (
-    WRITE_METHODS.has(method) &&
-    (method !== "DELETE" || Number(request.headers.get("content-length") || 0) > 0)
-  ) {
+  if (WRITE_METHODS.has(method)) {
     const backendPath = path.join("/")
     const orderUpload = method === "POST" ? orderUploadFor(backendPath) : null
     const consignmentUpload = method === "POST" ? consignmentUploadFor(backendPath) : null
@@ -402,20 +400,20 @@ async function proxy(request: NextRequest, context: RouteContext) {
       body = outgoing
     } else {
       const length = Number(request.headers.get("content-length") || 0)
-      if (length > MAX_JSON_BYTES) {
+      if (!Number.isFinite(length) || length > MAX_JSON_BYTES) {
         return NextResponse.json({ message: "Request body vượt quá giới hạn." }, { status: 413 })
       }
-      contentType = request.headers.get("content-type")
-      if (contentType?.toLowerCase().split(";", 1)[0].trim() !== "application/json") {
-        return NextResponse.json(
-          { message: "BFF hiện chỉ nhận JSON; tải tệp cần endpoint chuyên biệt." },
-          { status: 415 }
-        )
+      const resolved = resolveJsonOrEmptyWriteBody({
+        contentLengthHeader: request.headers.get("content-length"),
+        contentTypeHeader: request.headers.get("content-type"),
+        bodyText: await request.text(),
+        maxBytes: MAX_JSON_BYTES,
+      })
+      if (!resolved.ok) {
+        return NextResponse.json({ message: resolved.message }, { status: resolved.status })
       }
-      body = await request.text()
-      if (new TextEncoder().encode(body).byteLength > MAX_JSON_BYTES) {
-        return NextResponse.json({ message: "Request body vượt quá giới hạn." }, { status: 413 })
-      }
+      body = resolved.body
+      contentType = resolved.contentType
     }
   }
 
