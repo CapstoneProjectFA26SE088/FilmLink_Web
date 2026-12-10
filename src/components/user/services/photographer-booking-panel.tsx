@@ -13,6 +13,7 @@ import {
 	serviceTierLabel,
 } from "@/components/shared/status/labels";
 import { formatDate, formatMoney } from "@/lib/format";
+import { isFilmStockCompatibleWithProcess } from "@/lib/film-stock-compatibility";
 import {
 	PhotographerApiError,
 	errorMessage,
@@ -29,6 +30,110 @@ import {
 } from "@/lib/photographer-api";
 import { BookingPrintLines } from "./booking-print-lines";
 import { BookingProfileAssistant } from "./booking-profile-assistant";
+
+function FilmStockPicker({
+	rollNumber,
+	processId,
+	processName,
+	selectedStock,
+	disabled,
+	onSelect,
+}: {
+	rollNumber: number;
+	processId: number;
+	processName: string;
+	selectedStock: FilmStock | null;
+	disabled: boolean;
+	onSelect: (stock: FilmStock | null) => void;
+}) {
+	const [query, setQuery] = useState("");
+	const [results, setResults] = useState<FilmStock[]>([]);
+	const [loadError, setLoadError] = useState(false);
+
+	useEffect(() => {
+		const trimmedQuery = query.trim();
+		if (!trimmedQuery) return;
+
+		let active = true;
+		const timer = setTimeout(() => {
+			void photographerApi
+				.filmStocks(trimmedQuery)
+				.then((stocks) => {
+					if (!active) return;
+					setResults(stocks);
+					setLoadError(false);
+				})
+				.catch(() => {
+					if (active) setLoadError(true);
+				});
+		}, 250);
+
+		return () => {
+			active = false;
+			clearTimeout(timer);
+		};
+	}, [query]);
+
+	const availableStocks = new Map(results.map((stock) => [stock.id, stock]));
+	if (selectedStock) availableStocks.set(selectedStock.id, selectedStock);
+	const incompatibleSelection = selectedStock
+		? !isFilmStockCompatibleWithProcess(selectedStock, processId)
+		: false;
+
+	return (
+		<>
+			<label className="service-order-field">
+				<span>Tìm dòng phim</span>
+				<Input
+					value={query}
+					onChange={(event) => {
+						setResults([]);
+						setLoadError(false);
+						setQuery(event.target.value);
+					}}
+					placeholder="Kodak, Portra..."
+				/>
+			</label>
+			<div className="service-order-field">
+				<span>Dòng phim trong danh mục</span>
+				<StitchDropdown
+					ariaLabel={`Dòng phim trong danh mục cuộn ${rollNumber}`}
+					disabled={disabled}
+					value={selectedStock ? String(selectedStock.id) : ""}
+					onValueChange={(value) => {
+						const stock = value ? availableStocks.get(Number(value)) : null;
+						if (!stock || isFilmStockCompatibleWithProcess(stock, processId)) {
+							onSelect(stock ?? null);
+						}
+					}}
+					options={[
+						{ value: "", label: "Không tìm thấy — nhập tự do" },
+						...Array.from(availableStocks.values()).map((stock) => {
+							const compatible = isFilmStockCompatibleWithProcess(stock, processId);
+							return {
+								value: String(stock.id),
+								label: `${stock.manufacturer} ${stock.stockName}${compatible ? "" : ` — không khớp ${stock.defaultFilmProcessName || "quy trình"}`}`,
+								disabled: !compatible,
+							};
+						}),
+					]}
+				/>
+			</div>
+			{incompatibleSelection ? (
+				<InlineMessage tone="error" className="photographer-message">
+					Cuộn {rollNumber}: dòng phim này dùng quy trình{" "}
+					{selectedStock?.defaultFilmProcessName || "khác"} nhưng gói dịch vụ dùng {processName}. Hãy chọn phim
+					tương thích để lấy báo giá.
+				</InlineMessage>
+			) : null}
+			{loadError ? (
+				<InlineMessage tone="warning" className="photographer-message">
+					Không tải được danh sách dòng phim. Bạn vẫn có thể nhập tên dòng phim thủ công.
+				</InlineMessage>
+			) : null}
+		</>
+	);
+}
 
 const emptyRoll = (pkg: ServicePackage): RollDraft => ({
 	filmStockId: null,
@@ -75,9 +180,8 @@ export function PhotographerBookingPanel({
 }) {
 	const router = useRouter();
 	const [rolls, setRolls] = useState<RollDraft[]>([emptyRoll(initialPackage)]);
-	const [stockQuery, setStockQuery] = useState("");
-	const [stocks, setStocks] = useState<FilmStock[]>([]);
-	const [stockError, setStockError] = useState(false);
+	const [rollKeys, setRollKeys] = useState(["roll-0"]);
+	const [selectedStocks, setSelectedStocks] = useState<Record<string, FilmStock>>({});
 	const [handover, setHandover] = useState<"SELF_DROP_OFF" | "PICKUP">("SELF_DROP_OFF");
 	const [paymentMethod, setPaymentMethod] = useState<OrderPaymentMethod>("PAY_AT_LAB");
 	const [pickup, setPickup] = useState({
@@ -100,7 +204,7 @@ export function PhotographerBookingPanel({
 	const [createAttempted, setCreateAttempted] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 	const [idempotencyKey, setIdempotencyKey] = useState(() => crypto.randomUUID());
-	const stockRequestSequence = useRef(0);
+	const nextRollKey = useRef(1);
 	const quoteRequestSequence = useRef(0);
 	const createInFlight = useRef(false);
 
@@ -137,26 +241,6 @@ export function PhotographerBookingPanel({
 		quoteRequestSequence.current += 1;
 	}, [materialKey]);
 
-	useEffect(() => {
-		const requestNumber = ++stockRequestSequence.current;
-		const timer = setTimeout(() => {
-			if (!stockQuery.trim()) return;
-			void photographerApi
-				.filmStocks(stockQuery.trim())
-				.then((results) => {
-					if (requestNumber !== stockRequestSequence.current) return;
-					setStockError(false);
-					setStocks((current) =>
-						Array.from(new Map([...current, ...results].map((stock) => [stock.id, stock])).values()),
-					);
-				})
-				.catch(() => {
-					if (requestNumber === stockRequestSequence.current) setStockError(true);
-				});
-		}, 250);
-		return () => clearTimeout(timer);
-	}, [stockQuery]);
-
 	function changeRoll(index: number, patch: Partial<RollDraft>) {
 		setRolls((current) =>
 			current.map((roll, rollIndex) => (rollIndex === index ? { ...roll, ...patch } : roll)),
@@ -176,8 +260,18 @@ export function PhotographerBookingPanel({
 	function validateDraft() {
 		if (rolls.length < 1 || rolls.length > 20) return "Đơn phải có từ 1 đến 20 cuộn.";
 		for (const [index, roll] of payload.rolls.entries()) {
+			const stock = selectedStocks[rollKeys[index]];
+			const pkg = packages.find((item) => item.id === roll.servicePackageId);
 			if ((!roll.filmStockId && !roll.filmStockNameText) || (roll.filmStockId && roll.filmStockNameText)) {
 				return `Cuộn ${index + 1}: chọn một dòng phim hoặc nhập tên tự do.`;
+			}
+			if (roll.filmStockId) {
+				if (stock?.id !== roll.filmStockId) {
+					return `Cuộn ${index + 1}: hãy chọn lại dòng phim trong danh mục để kiểm tra quy trình.`;
+				}
+				if (pkg && !isFilmStockCompatibleWithProcess(stock, pkg.filmProcess.id)) {
+					return `Cuộn ${index + 1}: dòng phim không tương thích với quy trình ${pkg.filmProcess.displayName}.`;
+				}
 			}
 			if (!Number.isInteger(roll.exposureCount) || roll.exposureCount < 1 || roll.exposureCount > 40) {
 				return `Cuộn ${index + 1}: số kiểu phải từ 1 đến 40.`;
@@ -269,6 +363,13 @@ export function PhotographerBookingPanel({
 		`hạng ${lowerFirst(serviceTierLabel("EXPRESS"))}`,
 		lowerFirst(handoverMethodLabel("PARCEL_SHIPPING")),
 	].join(", ");
+	const hasFilmProcessMismatch = rolls.some((roll, index) => {
+		const stock = selectedStocks[rollKeys[index]];
+		const pkg = packages.find((item) => item.id === roll.servicePackageId);
+		if (!roll.filmStockId) return false;
+		return stock?.id !== roll.filmStockId ||
+			Boolean(pkg && !isFilmStockCompatibleWithProcess(stock, pkg.filmProcess.id));
+	});
 
 	return (
 		<section className="service-booking-page">
@@ -285,9 +386,10 @@ export function PhotographerBookingPanel({
 				<div className="service-booking-main">
 					<div className="service-step-panel">
 						{rolls.map((roll, index) => {
+							const rollKey = rollKeys[index];
 							const pkg = packages.find((item) => item.id === roll.servicePackageId) || initialPackage;
 							return (
-								<fieldset className="photographer-roll" disabled={createAttempted} key={index}>
+								<fieldset className="photographer-roll" disabled={createAttempted} key={rollKey}>
 									<legend>Cuộn {index + 1}</legend>
 									<div className="service-order-form-grid">
 										<div className="service-order-field">
@@ -305,38 +407,26 @@ export function PhotographerBookingPanel({
 												}))}
 											/>
 										</div>
-										<label className="service-order-field">
-											<span>Tìm dòng phim</span>
-											<Input
-												value={stockQuery}
-												onChange={(event) => setStockQuery(event.target.value)}
-												placeholder="Kodak, Portra..."
-											/>
-										</label>
-										<div className="service-order-field">
-											<span>Dòng phim trong danh mục</span>
-											<StitchDropdown
-												ariaLabel="Dòng phim trong danh mục"
-												disabled={createAttempted}
-												value={roll.filmStockId ? String(roll.filmStockId) : ""}
-												onValueChange={(value) => {
-													const id = !value ? null : Number(value);
-													const stock = stocks.find((item) => item.id === id);
-													changeRoll(index, {
-														filmStockId: id,
-														filmStockNameText: id ? null : "",
-														shootingIso: stock?.iso || roll.shootingIso,
-													});
-												}}
-												options={[
-													{ value: "", label: "Không tìm thấy — nhập tự do" },
-													...stocks.map((stock) => ({
-														value: String(stock.id),
-														label: `${stock.manufacturer} ${stock.stockName}`,
-													})),
-												]}
-											/>
-										</div>
+										<FilmStockPicker
+											rollNumber={index + 1}
+											processId={pkg.filmProcess.id}
+											processName={pkg.filmProcess.displayName}
+											selectedStock={selectedStocks[rollKey] ?? null}
+											disabled={createAttempted}
+											onSelect={(stock) => {
+												setSelectedStocks((current) => {
+													const next = { ...current };
+													if (stock) next[rollKey] = stock;
+													else delete next[rollKey];
+													return next;
+												});
+												changeRoll(index, {
+													filmStockId: stock?.id ?? null,
+													filmStockNameText: stock ? null : "",
+													shootingIso: stock ? stock.iso : roll.shootingIso,
+												});
+											}}
+										/>
 										{!roll.filmStockId ? (
 											<label className="service-order-field">
 												<span>Tên dòng phim</span>
@@ -416,7 +506,14 @@ export function PhotographerBookingPanel({
 											aria-label={`Xoá cuộn ${index + 1}`}
 											onClick={() => {
 												const deletedSeq = index + 1;
+												const deletedKey = rollKeys[index];
 												setRolls((current) => current.filter((_, itemIndex) => itemIndex !== index));
+												setRollKeys((current) => current.filter((_, itemIndex) => itemIndex !== index));
+												setSelectedStocks((current) => {
+													const next = { ...current };
+													delete next[deletedKey];
+													return next;
+												});
 												setPrintLines((current) =>
 													current.map((line) => {
 														if (line.rollSequence == null) return line;
@@ -438,16 +535,14 @@ export function PhotographerBookingPanel({
 							);
 						})}
 
-						{stockError ? (
-							<InlineMessage tone="warning" className="photographer-message">
-								Không tải được danh sách dòng phim. Bạn vẫn có thể nhập tên dòng phim thủ công.
-							</InlineMessage>
-						) : null}
-
 						<Button
 							variant="outline"
 							disabled={rolls.length >= 20 || createAttempted}
-							onClick={() => setRolls((current) => [...current, emptyRoll(initialPackage)])}
+							onClick={() => {
+								const rollKey = `roll-${nextRollKey.current++}`;
+								setRollKeys((current) => [...current, rollKey]);
+								setRolls((current) => [...current, emptyRoll(initialPackage)]);
+							}}
 						>
 							Thêm cuộn ({rolls.length}/20)
 						</Button>
@@ -581,7 +676,10 @@ export function PhotographerBookingPanel({
 						) : null}
 
 						<div className="service-step-footer">
-							<Button disabled={pending || createAttempted} onClick={() => void getQuote()}>
+							<Button
+								disabled={pending || createAttempted || hasFilmProcessMismatch}
+								onClick={() => void getQuote()}
+							>
 								{pending && !createAttempted ? "Đang báo giá..." : "Lấy báo giá"}
 							</Button>
 							{quote ? (
