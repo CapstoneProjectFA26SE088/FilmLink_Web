@@ -592,6 +592,11 @@ export function PhotographerOrderDetail({ orderId }: { orderId: number }) {
 								onChange={(event) => setReason(event.target.value)}
 								placeholder="Nhập lý do từ 10 đến 500 ký tự"
 							/>
+							{reason.trim().length > 0 && reason.trim().length < 10 ? (
+								<p className="text-xs text-muted-foreground" role="status">
+									Cần thêm {10 - reason.trim().length} ký tự nữa (tối thiểu 10 ký tự).
+								</p>
+							) : null}
 							<div className="order-card-actions">
 								<Button
 									variant="destructive"
