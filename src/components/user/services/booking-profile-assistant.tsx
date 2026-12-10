@@ -147,7 +147,7 @@ export function BookingProfileAssistant({
 						<Sparkles className="size-4 text-brand" aria-hidden="true" /> AI Gợi ý Scan &amp; In (UC77 · tùy chọn)
 					</h2>
 					<p className="text-xs text-muted-foreground">
-						Hồ sơ chỉnh màu giúp lab scan/in sát gu ảnh của bạn và không làm thay đổi giá đơn (BR-63).
+						Hồ sơ chỉnh màu giúp lab scan/in sát gu ảnh của bạn và không làm thay đổi giá đơn.
 					</p>
 				</div>
 				{value ? (

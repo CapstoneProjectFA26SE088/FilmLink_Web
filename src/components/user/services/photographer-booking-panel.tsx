@@ -666,12 +666,6 @@ export function PhotographerBookingPanel({
 								Thanh toán trực tuyến qua VNPay
 							</label>
 						</div>
-						{paymentMethod === "ONLINE" ? (
-							<InlineMessage tone="warning" title="Thanh toán VNPay đang thử nghiệm" className="my-3">
-								Đơn sẽ được tạo ở trạng thái chờ thanh toán. Hiện backend chưa gắn VNPay vào đơn (FA26-157), nên
-								trang đơn sẽ hiện thông tin kiểm tra thay vì link thanh toán.
-							</InlineMessage>
-						) : null}
 
 						<label className="service-order-field">
 							<span>Yêu cầu đặc biệt (tối đa 500 ký tự)</span>

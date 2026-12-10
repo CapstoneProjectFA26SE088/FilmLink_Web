@@ -103,6 +103,7 @@ export function ProfilePage() {
 
 	async function toggleOrders() {
 		if (!lab) return;
+		setConfirmOpen(false);
 		setSaving(true); setFeedback(null);
 		try {
 			const saved = await request("/api/backend/film-labs/me/accepting-orders", "PATCH", { acceptingOrders: !lab.acceptingOrders });
@@ -192,7 +193,7 @@ export function ProfilePage() {
 		<section className={styles.panel}>
 			<div className={styles.panelHeader}>
 				<div><h2>Lịch mở cửa</h2><p>Lịch tuần theo từng ngày. Mỗi ngày cấu hình một khoảng hoạt động.</p></div>
-				<Button type="button" variant="outline" disabled={!lab || saving} onClick={saveHours}>{saving ? "Đang lưu…" : "Lưu lịch tuần"}</Button>
+				<Button type="button" variant="outline" size="sm" disabled={!lab || saving} onClick={saveHours}>{saving ? "Đang lưu…" : "Lưu lịch tuần"}</Button>
 			</div>
 			<div className={styles.schedule}>
 				<div className={styles.scheduleAxis} aria-hidden="true"><span /> <div className={styles.scheduleAxisTimes}>{["00:00", "06:00", "12:00", "18:00", "24:00"].map((time) => <span key={time}>{time}</span>)}</div></div>

@@ -6,7 +6,7 @@ import { CreditCard, ExternalLink, RefreshCw } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { InlineMessage } from "@/components/shared/feedback/inline-message";
-import { formatDate, formatMoney } from "@/lib/format";
+import { formatMoney } from "@/lib/format";
 import {
 	errorMessage,
 	isSafeHttpUrl,
@@ -158,22 +158,6 @@ export function OrderPaymentPanel({
 		}
 	}
 
-	const checkedAt = paymentsQuery.dataUpdatedAt
-		? new Date(paymentsQuery.dataUpdatedAt).toISOString()
-		: "";
-
-	const diagnostics = {
-		thoiDiemKiemTra: checkedAt || "đang kiểm tra…",
-		donHang: { id: order.id, orderCode: order.orderCode, status: order.status, paymentMethod: order.paymentMethod },
-		soTienCanThanhToan: amount,
-		"GET orders/{id} → payment": order.payment ?? null,
-		"GET payments/by-order/{id}": paymentsQuery.isError
-			? { loi: errorMessage(paymentsQuery.error) }
-			: paymentsQuery.data ?? "đang tải…",
-		activeCheckoutUrl,
-		pollingActive,
-	};
-
 	return (
 		<section className="order-tracking-card order-confirm-card" aria-labelledby="order-pay-heading">
 			<h2 id="order-pay-heading">{isTopUp ? "Thanh toán phần chênh lệch" : "Thanh toán đơn hàng"}</h2>
@@ -232,14 +216,6 @@ export function OrderPaymentPanel({
 					{notice.text}
 				</InlineMessage>
 			) : null}
-
-			<details className="order-payment-diagnostics">
-				<summary>Chi tiết đối soát thanh toán</summary>
-				<p className="order-card-description">
-					Cập nhật lúc {checkedAt ? formatDate(checkedAt) : "…"} · tự động đồng bộ khi quay lại tab.
-				</p>
-				<pre>{JSON.stringify(diagnostics, null, 2)}</pre>
-			</details>
 		</section>
 	);
 }

@@ -38,12 +38,6 @@ const CHOICES: {
 		hint: "Hủy đơn không mất phí phạt khi máy gặp sự cố.",
 		supported: true,
 	},
-	{
-		value: "TRANSFER",
-		label: "Chuyển sang lab khác",
-		hint: "Backend chưa hỗ trợ lựa chọn này.",
-		supported: false,
-	},
 ];
 
 function responseLabel(change: ScheduleChange, locallyAnswered: boolean) {
