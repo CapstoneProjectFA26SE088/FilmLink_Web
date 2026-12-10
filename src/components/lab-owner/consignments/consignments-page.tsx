@@ -368,8 +368,13 @@ export function ConsignmentsPage() {
 												</span>
 											</td>
 											<td>
-												<Button size="sm" variant="outline" onClick={() => setSelectedItemId(item.id)}>
-													Chi tiết &amp; Xử lý
+												<Button
+													size="sm"
+													variant={selectedItemId === item.id ? "default" : "outline"}
+													aria-pressed={selectedItemId === item.id}
+													onClick={() => setSelectedItemId(item.id)}
+												>
+													{selectedItemId === item.id ? "Đang xử lý" : "Chi tiết & Xử lý"}
 												</Button>
 											</td>
 										</tr>
@@ -442,8 +447,13 @@ export function ConsignmentsPage() {
 											</td>
 											<td>
 												{sale.status === "AWAITING_HANDOVER" ? (
-													<Button size="sm" onClick={() => setHandoverSale(sale)}>
-														Bàn giao thiết bị
+													<Button
+														size="sm"
+														variant={handoverSale?.id === sale.id ? "secondary" : "default"}
+														aria-pressed={handoverSale?.id === sale.id}
+														onClick={() => setHandoverSale(sale)}
+													>
+														{handoverSale?.id === sale.id ? "Đang bàn giao" : "Bàn giao thiết bị"}
 													</Button>
 												) : (
 													"—"

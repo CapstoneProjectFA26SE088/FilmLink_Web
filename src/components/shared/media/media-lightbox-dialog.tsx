@@ -73,7 +73,10 @@ export function MediaLightboxDialog({
 				if (!open) onClose();
 			}}
 		>
-			<DialogContent className="flex max-h-[90vh] w-[95vw] flex-col overflow-hidden sm:max-w-5xl">
+			<DialogContent
+				overlayClassName="z-[60]"
+				className="z-[60] flex max-h-[90vh] w-[95vw] flex-col overflow-hidden sm:max-w-5xl"
+			>
 				<DialogHeader className="shrink-0 pr-8">
 					<DialogTitle>{activeItem?.title || fallbackTitle}</DialogTitle>
 					{activeItem?.meta ? <DialogDescription>{activeItem.meta}</DialogDescription> : null}

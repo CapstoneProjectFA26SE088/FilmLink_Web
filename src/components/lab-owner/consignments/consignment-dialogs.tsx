@@ -4,11 +4,11 @@ import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { FilePicker } from "@/components/shared/feedback/file-picker";
 import { InlineMessage } from "@/components/shared/feedback/inline-message";
+import { ResizableSideSheet } from "@/components/shared/feedback/resizable-side-sheet";
 import { StatePanel } from "@/components/shared/feedback/state-panel";
 import { MediaLightboxDialog } from "@/components/shared/media/media-lightbox-dialog";
 import { SignedMediaImage } from "@/components/shared/media/signed-media-image";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import {
 	CONDITION_CHECK_LABELS,
@@ -459,14 +459,30 @@ export function LabConsignmentItemDialog({
 		meta: `Ảnh ${index + 1}/${conditionPhotos.length}`,
 	}));
 
+	const itemStatusLabel = detail
+		? CONSIGNMENT_ITEM_STATUS_LABELS[detail.item.status] ?? detail.item.status
+		: null;
+
 	return (
-		<Dialog open={itemId !== null} onOpenChange={(open) => { if (!open) onClose(); }}>
-			<DialogContent className="max-h-[90vh] max-w-3xl overflow-y-auto">
-				<DialogHeader>
-					<DialogTitle>
-						{detail ? `${detail.item.itemName} (#${detail.item.id})` : "Chi tiết thiết bị ký gửi"}
-					</DialogTitle>
-				</DialogHeader>
+		<ResizableSideSheet
+			open={itemId !== null}
+			onOpenChange={(open) => {
+				if (!open) onClose();
+			}}
+			title={detail ? `${detail.item.itemName} (#${detail.item.id})` : "Chi tiết thiết bị ký gửi"}
+			description={
+				detail
+					? `${CONSIGNMENT_ITEM_TYPE_LABELS[detail.item.itemType] ?? detail.item.itemType} · Người gửi: ${detail.sellerName ?? `#${detail.item.sellerAccountId ?? "—"}`}`
+					: "Kiểm định thiết bị, thương lượng giá và xuất bản tin đăng ký gửi."
+			}
+			headerBadge={
+				itemStatusLabel ? (
+					<span className="inline-flex items-center rounded-full border border-brand/25 bg-brand-soft px-2.5 py-0.5 text-xs font-medium text-brand">
+						{itemStatusLabel}
+					</span>
+				) : undefined
+			}
+		>
 
 				{detailQuery.isLoading ? (
 					<StatePanel variant="loading" rows={4} label="Đang tải thông tin kiểm định…" />
@@ -574,7 +590,6 @@ export function LabConsignmentItemDialog({
 						) : null}
 					</div>
 				) : null}
-			</DialogContent>
 			<MediaLightboxDialog
 				items={lightboxItems}
 				activeIndex={lightboxIndex}
@@ -583,7 +598,7 @@ export function LabConsignmentItemDialog({
 				onClose={() => setLightboxIndex(null)}
 				onRefreshUrl={() => void detailQuery.refetch()}
 			/>
-		</Dialog>
+		</ResizableSideSheet>
 	);
 }
 
@@ -639,17 +654,31 @@ export function LabSaleHandoverDialog({
 	}
 
 	return (
-		<Dialog open={sale !== null} onOpenChange={(open) => { if (!open) onClose(); }}>
-			<DialogContent className="max-w-lg">
-				<DialogHeader>
-					<DialogTitle>{sale ? `Bàn giao đơn ${sale.saleCode}` : "Xác nhận bàn giao"}</DialogTitle>
-				</DialogHeader>
-				{sale ? (
-					<form onSubmit={handleSubmit} className="grid gap-3 text-sm">
-						<p className="text-xs text-muted-foreground">
-							Thiết bị: <strong>{sale.itemName ?? "Thiết bị ký gửi"}</strong> · Người mua: <strong>{sale.buyerName ?? `#${sale.buyerAccountId}`}</strong> ·{" "}
-							{formatMoney(sale.totalVnd)}
-						</p>
+		<ResizableSideSheet
+			open={sale !== null}
+			onOpenChange={(open) => {
+				if (!open) onClose();
+			}}
+			title={sale ? `Bàn giao đơn ${sale.saleCode}` : "Xác nhận bàn giao"}
+			description={
+				sale
+					? `${sale.itemName ?? "Thiết bị ký gửi"} · Người mua: ${sale.buyerName ?? `#${sale.buyerAccountId}`}`
+					: "Đối chiếu mã đơn bán và tải ảnh bàn giao thiết bị tại quầy."
+			}
+			headerBadge={
+				sale ? (
+					<span className="inline-flex items-center rounded-full border border-border bg-surface-muted px-2.5 py-0.5 text-xs font-semibold text-foreground">
+						{formatMoney(sale.totalVnd)}
+					</span>
+				) : undefined
+			}
+		>
+			{sale ? (
+				<form onSubmit={handleSubmit} className="grid gap-3 text-sm">
+					<p className="text-xs text-muted-foreground">
+						Thiết bị: <strong>{sale.itemName ?? "Thiết bị ký gửi"}</strong> · Người mua: <strong>{sale.buyerName ?? `#${sale.buyerAccountId}`}</strong> ·{" "}
+						{formatMoney(sale.totalVnd)}
+					</p>
 						<label className="grid gap-1">
 							<span>Mã đối chiếu đơn bán (người mua cung cấp tại quầy)</span>
 							<Input
@@ -693,8 +722,7 @@ export function LabSaleHandoverDialog({
 							</Button>
 						</div>
 					</form>
-				) : null}
-			</DialogContent>
-		</Dialog>
+			) : null}
+		</ResizableSideSheet>
 	);
 }
