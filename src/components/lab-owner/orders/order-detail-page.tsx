@@ -40,6 +40,8 @@ type Message = { tone: InlineMessageTone; text: string };
 type LoadFailure = { text: string; notFound: boolean };
 type AddedRollDraft = { key: number; sameAsRollId: string; filmStockNameText: string };
 const MAX_ADDED_ROLLS = 5;
+/** Tạm ẩn: nhận thêm cuộn so với số khai báo làm phát sinh khoản thu thêm (ORDER_TOP_UP). Bật lại khi luồng thu thêm sẵn sàng. */
+const ALLOW_ADDED_ROLLS = false;
 
 export function OrderDetailPage({ orderId }: { orderId: string }) {
 	const router = useRouter();
@@ -284,7 +286,7 @@ export function OrderDetailPage({ orderId }: { orderId: string }) {
 							</select>
 						</label>
 					))}
-					<div className="mt-2 flex flex-col gap-2 rounded-lg border border-border bg-surface-muted p-3">
+					{ALLOW_ADDED_ROLLS ? (<div className="mt-2 flex flex-col gap-2 rounded-lg border border-border bg-surface-muted p-3">
 						<div className="flex flex-wrap items-center justify-between gap-2">
 							<div>
 								<strong className="text-sm font-semibold">Cuộn nhận thêm thực tế ({addedRolls.length}/{MAX_ADDED_ROLLS})</strong>
@@ -330,7 +332,7 @@ export function OrderDetailPage({ orderId }: { orderId: string }) {
 								</Button>
 							</div>
 						))}
-					</div>
+					</div>) : null}
 					<label className={styles.fieldLabel}>Ghi chú<textarea className={styles.field} maxLength={500} value={receiptNote} onChange={(event) => setReceiptNote(event.target.value)} /></label>
 					<label className={styles.fieldLabel}>Ảnh bằng chứng (1–10 ảnh JPG/PNG)<FilePicker multiple accept="image/jpeg,image/png" onChange={pickReceiptPhotos} /></label>
 					<Button disabled={busy} onClick={() => void submitReceipt(false)}>Xác nhận nhận phim</Button>
