@@ -56,6 +56,9 @@ import {
 	type OrderSummary,
 } from "@/lib/photographer-api";
 
+/** Tạm ẩn: khoản thu thêm (ORDER_TOP_UP) do số cuộn nhận thực tế khác số lúc đặt. Bật lại khi luồng thu thêm sẵn sàng. */
+const SHOW_TOP_UP_PAYMENT = false;
+
 const NOT_PHOTOGRAPHER_TITLE = "Khu vực này chỉ dành cho tài khoản Photographer.";
 /** Statuses where the processing pipeline can still move forward. */
 const pipelineOpen = new Set<OrderStatus>([
@@ -512,13 +515,13 @@ export function PhotographerOrderDetail({ orderId }: { orderId: number }) {
 						)}
 					</section>
 
-					{order.status === "AWAITING_TOP_UP" && (order.outstandingVnd ?? 0) > 0 ? (
+					{SHOW_TOP_UP_PAYMENT && order.status === "AWAITING_TOP_UP" && (order.outstandingVnd ?? 0) > 0 ? (
 						<InlineMessage tone="warning" className="photographer-message">
 							Đơn có khoản chênh lệch {formatMoney(order.outstandingVnd)} cần thanh toán bổ sung qua VNPay.
 						</InlineMessage>
 					) : null}
 
-					{order.status === "AWAITING_PAYMENT" || order.status === "AWAITING_TOP_UP" ? (
+					{order.status === "AWAITING_PAYMENT" || (SHOW_TOP_UP_PAYMENT && order.status === "AWAITING_TOP_UP") ? (
 						<OrderPaymentPanel order={order} onPaymentSettled={() => void orderQuery.refetch()} />
 					) : null}
 
@@ -589,6 +592,11 @@ export function PhotographerOrderDetail({ orderId }: { orderId: number }) {
 								onChange={(event) => setReason(event.target.value)}
 								placeholder="Nhập lý do từ 10 đến 500 ký tự"
 							/>
+							{reason.trim().length > 0 && reason.trim().length < 10 ? (
+								<p className="text-xs text-muted-foreground" role="status">
+									Cần thêm {10 - reason.trim().length} ký tự nữa (tối thiểu 10 ký tự).
+								</p>
+							) : null}
 							<div className="order-card-actions">
 								<Button
 									variant="destructive"
