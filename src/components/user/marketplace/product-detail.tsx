@@ -82,7 +82,7 @@ export function MarketplaceProductDetail({
 
 	if (!listing) {
 		return (
-			<section className="subpage-section marketplace-section">
+			<section className="subpage-section marketplace-section marketplace-detail-page">
 				<Link href="/marketplace" className={buttonVariants({ variant: "outline" })}>
 					<ArrowLeft data-icon="inline-start" /> Quay lại chợ ký gửi
 				</Link>
@@ -164,7 +164,7 @@ export function MarketplaceProductDetail({
 	const requiresLoginForCheckout = accountLoaded && !account;
 
 	return (
-		<section className="subpage-section marketplace-section">
+		<section className="subpage-section marketplace-section marketplace-detail-page">
 			<p className="eyebrow">CHỢ KÝ GỬI · CHI TIẾT SẢN PHẨM</p>
 			<div className="subpage-title-row marketplace-detail-heading">
 				<div>
@@ -210,7 +210,7 @@ export function MarketplaceProductDetail({
 									type="button"
 									key={photo.id}
 									onClick={() => setPhotoIndex(index)}
-									className={`relative size-16 overflow-hidden rounded-lg border ${
+									className={`relative flex size-16 items-center justify-center overflow-hidden rounded-lg border bg-surface-muted ${
 										index === photoIndex ? "border-brand ring-2 ring-ring" : "border-border"
 									}`}
 									aria-label={`Ảnh kiểm định ${index + 1}`}
@@ -221,6 +221,12 @@ export function MarketplaceProductDetail({
 										decorative
 										className="absolute inset-0"
 										sizes="64px"
+										fallback={
+											<Camera
+												className="size-4 text-muted-foreground/55"
+												aria-hidden="true"
+											/>
+										}
 									/>
 								</button>
 							))}

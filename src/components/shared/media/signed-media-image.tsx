@@ -77,7 +77,6 @@ export function SignedMediaImage({
       refreshedSrcsRef.current.add(safeSrc);
       try {
         await onRefreshUrl();
-        return;
       } catch {
         // Fall through to mark this URL as failed so UI switches to fallback cleanly.
       }

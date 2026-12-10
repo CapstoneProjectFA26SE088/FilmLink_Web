@@ -1,9 +1,10 @@
 "use client";
 
+import Link from "next/link";
 import { useMemo, useState, type FormEvent } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, CalendarDays, CheckCircle2, Clock3 } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { ArrowRight, CalendarDays, CheckCircle2, Clock3 } from "lucide-react";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { StitchDropdown } from "@/components/shared/stitch-dropdown";
 import { InlineMessage } from "@/components/shared/feedback/inline-message";
@@ -46,14 +47,11 @@ function formatSlotTimeRange(startIso: string, endIso: string): string {
 }
 
 export function ConsignmentBookingForm({
-	onBack,
 	onBooked,
-	onOpenBalance,
 }: {
-	onBack: () => void;
 	onBooked?: (booking: ConsignmentBooking) => void;
-	onOpenBalance?: () => void;
 }) {
+	const queryClient = useQueryClient();
 	const [selectedLabId, setSelectedLabId] = useState<number | null>(null);
 	const [date, setDate] = useState(defaultTodayLocalDate);
 	const minDate = defaultTodayLocalDate();
@@ -65,7 +63,9 @@ export function ConsignmentBookingForm({
 	const [description, setDescription] = useState("");
 	const [pending, setPending] = useState(false);
 	const [error, setError] = useState<string | null>(null);
-	const [createdBooking, setCreatedBooking] = useState<ConsignmentBooking | null>(null);
+	const [createdBooking, setCreatedBooking] = useState<ConsignmentBooking | null>(
+		null,
+	);
 
 	const payoutAccountQuery = useQuery({
 		queryKey: consignmentQueryKeys.payoutAccount,
@@ -88,7 +88,10 @@ export function ConsignmentBookingForm({
 
 	const slots = useMemo(() => slotsQuery.data ?? [], [slotsQuery.data]);
 	const activeSlot = useMemo(() => {
-		if (slotStartAt && slots.some((slot) => slot.slotStartAt === slotStartAt && slot.available)) {
+		if (
+			slotStartAt &&
+			slots.some((slot) => slot.slotStartAt === slotStartAt && slot.available)
+		) {
 			return slotStartAt;
 		}
 		return slots.find((slot) => slot.available)?.slotStartAt ?? "";
@@ -112,11 +115,18 @@ export function ConsignmentBookingForm({
 			return;
 		}
 		if (trimmedDesc.length < 20 || trimmedDesc.length > 2000) {
-			setError("Mô tả tình trạng cần tối thiểu 20 ký tự (tối đa 2.000 ký tự).");
+			setError(
+				"Mô tả tình trạng cần tối thiểu 20 ký tự (tối đa 2.000 ký tự).",
+			);
 			return;
 		}
 		const parsedPrice = desiredPrice.trim() ? Number(desiredPrice.trim()) : null;
-		if (parsedPrice !== null && (!Number.isInteger(parsedPrice) || parsedPrice < 1 || parsedPrice > 500_000_000)) {
+		if (
+			parsedPrice !== null &&
+			(!Number.isInteger(parsedPrice) ||
+				parsedPrice < 1 ||
+				parsedPrice > 500_000_000)
+		) {
 			setError("Giá mong muốn phải là số nguyên từ 1 đến 500.000.000 VNĐ.");
 			return;
 		}
@@ -136,6 +146,7 @@ export function ConsignmentBookingForm({
 			});
 			setCreatedBooking(booking);
 			onBooked?.(booking);
+			void queryClient.invalidateQueries({ queryKey: ["consignments"] });
 		} catch (cause) {
 			setError(mapConsignmentErrorMessage(cause));
 		} finally {
@@ -144,35 +155,46 @@ export function ConsignmentBookingForm({
 	}
 
 	return (
-		<section className="subpage-section marketplace-section">
-			<p className="eyebrow">CHỢ KÝ GỬI · LỊCH HẸN TRỰC TIẾP</p>
-			<div className="subpage-title-row marketplace-detail-heading">
+		<section className="flex flex-col gap-5">
+			<div className="flex items-start gap-3 border-b border-border pb-4">
+				<span className="inline-flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-brand">
+					<CalendarDays className="size-5" aria-hidden="true" />
+				</span>
 				<div>
-					<h1>Đặt lịch ký gửi tại Film Lab</h1>
-					<p>Chọn khung giờ còn trống để mang thiết bị tới lab kiểm định và định giá.</p>
+					<h2 className="text-lg font-semibold text-foreground">
+						Đặt lịch ký gửi tại Film Lab
+					</h2>
+					<p className="mt-0.5 text-sm text-text-secondary">
+						Chọn khung giờ còn trống để mang thiết bị tới lab kiểm định và định giá.
+					</p>
 				</div>
-				<Button type="button" variant="outline" onClick={onBack}>
-					<ArrowLeft data-icon="inline-start" /> Quay lại
-				</Button>
 			</div>
 
 			{createdBooking ? (
-				<div className="rounded-xl border border-border bg-surface p-5 space-y-3">
+				<div className="space-y-4 rounded-xl border border-border bg-surface-muted p-5">
 					<div className="flex items-center gap-2 text-base font-semibold text-success">
-						<CheckCircle2 className="size-5" aria-hidden="true" />
-						<span>Đặt lịch thành công · Mã lịch hẹn {createdBooking.bookingCode}</span>
+						<CheckCircle2 className="size-5 shrink-0" aria-hidden="true" />
+						<span>
+							Đặt lịch thành công · Mã lịch hẹn{" "}
+							<span className="tabular-nums">{createdBooking.bookingCode}</span>
+						</span>
 					</div>
-					<dl className="grid gap-2 text-sm sm:grid-cols-2">
+					<dl className="grid gap-3 text-sm sm:grid-cols-2">
 						<div>
 							<dt className="text-muted-foreground">Khung giờ kiểm định</dt>
-							<dd className="font-medium">
-								{formatDate(createdBooking.slotStartAt)} – {formatSlotTimeRange(createdBooking.slotStartAt, createdBooking.slotEndAt)}
+							<dd className="font-medium tabular-nums">
+								{formatDate(createdBooking.slotStartAt)} –{" "}
+								{formatSlotTimeRange(
+									createdBooking.slotStartAt,
+									createdBooking.slotEndAt,
+								)}
 							</dd>
 						</div>
 						<div>
 							<dt className="text-muted-foreground">Trạng thái</dt>
 							<dd className="font-medium">
-								{CONSIGNMENT_BOOKING_STATUS_LABELS[createdBooking.status] ?? createdBooking.status}
+								{CONSIGNMENT_BOOKING_STATUS_LABELS[createdBooking.status] ??
+									createdBooking.status}
 							</dd>
 						</div>
 						{createdBooking.item ? (
@@ -183,7 +205,7 @@ export function ConsignmentBookingForm({
 								</div>
 								<div>
 									<dt className="text-muted-foreground">Giá mong muốn</dt>
-									<dd className="font-medium">
+									<dd className="font-medium tabular-nums">
 										{createdBooking.item.desiredPriceVnd != null
 											? formatMoney(createdBooking.item.desiredPriceVnd)
 											: "Trao đổi tại lab"}
@@ -196,39 +218,37 @@ export function ConsignmentBookingForm({
 						<Button type="button" onClick={() => setCreatedBooking(null)}>
 							Đặt thêm lịch khác
 						</Button>
-						<Button type="button" variant="outline" onClick={onBack}>
-							Về chợ ký gửi
-						</Button>
+						<Link
+							href="/marketplace/my-hub/bookings"
+							className={buttonVariants({ variant: "outline" })}
+						>
+							Xem lịch hẹn gửi máy
+						</Link>
 					</div>
 				</div>
 			) : (
-				<form className="marketplace-booking-form" onSubmit={(event) => void handleSubmit(event)}>
-					{!payoutAccountQuery.isLoading && !payoutAccountQuery.isError && payoutAccountQuery.data === null ? (
-						<InlineMessage tone="info" className="mb-3">
+				<form className="flex flex-col gap-5" onSubmit={(event) => void handleSubmit(event)}>
+					{!payoutAccountQuery.isLoading &&
+					!payoutAccountQuery.isError &&
+					payoutAccountQuery.data === null ? (
+						<InlineMessage tone="info">
 							<div className="flex flex-wrap items-center justify-between gap-2">
 								<span>
 									Bạn chưa thiết lập tài khoản ngân hàng nhận tiền ký gửi. Bạn vẫn có thể đặt lịch trước, nhưng cần cập nhật thông tin ngân hàng trước khi chấp nhận đề xuất giá.
 								</span>
-								{onOpenBalance ? (
-									<Button type="button" size="sm" variant="outline" onClick={onOpenBalance}>
-										Thiết lập tài khoản nhận tiền
-									</Button>
-								) : null}
+								<Link
+									href="/marketplace/my-hub/balance"
+									className={buttonVariants({ size: "sm", variant: "outline" })}
+								>
+									Thiết lập tài khoản nhận tiền
+								</Link>
 							</div>
 						</InlineMessage>
 					) : null}
-					<div className="marketplace-form-intro">
-						<span>
-							<CalendarDays aria-hidden="true" />
-						</span>
-						<div>
-							<strong>Lịch hẹn mang thiết bị đến kiểm định</strong>
-							<small>Khung giờ được tải trực tiếp từ lịch nhận ký gửi của Film Lab.</small>
-						</div>
-					</div>
-					<div className="marketplace-form-grid">
-						<label className="marketplace-field marketplace-field--wide">
-							Tên sản phẩm (2–150 ký tự)
+
+					<div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+						<label className="grid gap-1.5 text-sm font-medium text-foreground sm:col-span-2">
+							<span>Tên sản phẩm (2–150 ký tự)</span>
 							<Input
 								required
 								minLength={2}
@@ -236,9 +256,11 @@ export function ConsignmentBookingForm({
 								value={itemName}
 								onChange={(event) => setItemName(event.target.value)}
 								placeholder="Ví dụ: Canon AE-1 Program + 50mm f/1.8"
+								className="h-11"
 							/>
 						</label>
-						<div className="marketplace-field">
+
+						<div className="grid gap-1.5 text-sm font-medium text-foreground">
 							<span>Loại sản phẩm</span>
 							<StitchDropdown
 								ariaLabel="Loại sản phẩm"
@@ -251,7 +273,8 @@ export function ConsignmentBookingForm({
 								]}
 							/>
 						</div>
-						<div className="marketplace-field">
+
+						<div className="grid gap-1.5 text-sm font-medium text-foreground">
 							<span>Film Lab nhận ký gửi</span>
 							<StitchDropdown
 								ariaLabel="Film Lab nhận ký gửi"
@@ -267,8 +290,9 @@ export function ConsignmentBookingForm({
 								}))}
 							/>
 						</div>
-						<label className="marketplace-field">
-							Ngày hẹn
+
+						<label className="grid gap-1.5 text-sm font-medium text-foreground">
+							<span>Ngày hẹn</span>
 							<Input
 								required
 								type="date"
@@ -279,12 +303,14 @@ export function ConsignmentBookingForm({
 									setDate(event.target.value);
 									setSlotStartAt("");
 								}}
+								className="h-11 tabular-nums"
 							/>
-							<small className="text-xs text-muted-foreground">
+							<small className="text-xs font-normal text-muted-foreground">
 								Đặt lịch kiểm định tối đa trong 14 ngày tới.
 							</small>
 						</label>
-						<div className="marketplace-field">
+
+						<div className="grid gap-1.5 text-sm font-medium text-foreground self-start">
 							<span>Khung giờ trống</span>
 							<StitchDropdown
 								ariaLabel="Khung giờ trống"
@@ -307,24 +333,28 @@ export function ConsignmentBookingForm({
 								}))}
 							/>
 						</div>
-						<label className="marketplace-field">
-							Giá mong muốn (VNĐ, không bắt buộc)
+
+						<label className="grid gap-1.5 text-sm font-medium text-foreground sm:col-span-2">
+							<span>Giá mong muốn (VNĐ, không bắt buộc)</span>
 							<Input
 								type="number"
 								min={1}
 								max={500000000}
+								inputMode="numeric"
 								value={desiredPrice}
 								onChange={(event) => setDesiredPrice(event.target.value)}
 								placeholder="6500000"
+								className="h-11 tabular-nums"
 							/>
 						</label>
-						<label className="marketplace-field marketplace-field--wide">
-							Mô tả và tình trạng thực tế (20–2.000 ký tự)
+
+						<label className="grid gap-1.5 text-sm font-medium text-foreground sm:col-span-2">
+							<span>Mô tả và tình trạng thực tế (20–2.000 ký tự)</span>
 							<textarea
 								required
 								minLength={20}
 								maxLength={2000}
-								className="marketplace-textarea"
+								className="min-h-28 w-full resize-y rounded-xl border border-input bg-surface px-3.5 py-2.5 text-sm font-normal text-foreground placeholder:text-text-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
 								value={description}
 								onChange={(event) => setDescription(event.target.value)}
 								placeholder="Mô tả tình trạng hoạt động, ngoại hình, phụ kiện đi kèm và các dấu hiệu sử dụng..."
@@ -332,14 +362,22 @@ export function ConsignmentBookingForm({
 						</label>
 					</div>
 
-					{error ? <InlineMessage tone="error" className="my-3">{error}</InlineMessage> : null}
+					{error ? <InlineMessage tone="error">{error}</InlineMessage> : null}
 
-					<div className="marketplace-booking-footer">
-						<p>
-							<Clock3 aria-hidden="true" /> Mang theo thiết bị đúng khung giờ đã chọn để Film Lab kiểm định trực tiếp.
+					<div className="flex flex-col gap-3 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between">
+						<p className="flex items-center gap-2 text-xs text-text-muted">
+							<Clock3 className="size-4 shrink-0" aria-hidden="true" />
+							<span>
+								Mang theo thiết bị đúng khung giờ đã chọn để Film Lab kiểm định trực tiếp.
+							</span>
 						</p>
-						<Button type="submit" disabled={pending || !activeSlot}>
-							{pending ? "Đang đặt lịch…" : "Xác nhận đặt lịch ký gửi"}
+						<Button
+							type="submit"
+							disabled={pending || !activeSlot}
+							className="rounded-full px-5"
+						>
+							<span>{pending ? "Đang đặt lịch…" : "Xác nhận đặt lịch"}</span>
+							<ArrowRight className="size-4" aria-hidden="true" />
 						</Button>
 					</div>
 				</form>

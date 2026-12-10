@@ -321,7 +321,7 @@ export function StitchDropdown({
 								}}
 								onClick={() => selectOption(index)}
 								className={cn(
-									"!box-border flex cursor-pointer items-center justify-between gap-3 rounded-lg px-3 py-2 font-mono text-sm tabular-nums",
+									"!box-border flex cursor-pointer items-center justify-between gap-3 rounded-lg px-3 py-2 font-sans text-sm tabular-nums",
 									isSelected
 										? "bg-accent text-accent-foreground"
 										: isActive
