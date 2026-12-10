@@ -24,6 +24,8 @@ export type TokenPayload = {
   accessToken: string
   refreshToken: string
   expiresIn: number
+  /** Temporary-password accounts (e.g. a newly approved Film Lab) must change it before continuing. */
+  mustChangePassword?: boolean
 }
 
 type SessionPayload = Pick<TokenPayload, "accessToken" | "refreshToken" | "expiresIn">
@@ -299,5 +301,6 @@ export function sessionResponse(tokens: TokenPayload) {
   return NextResponse.json({
     authenticated: true,
     expiresIn: tokens.expiresIn,
+    mustChangePassword: tokens.mustChangePassword === true,
   }, { headers: { "cache-control": "no-store" } })
 }

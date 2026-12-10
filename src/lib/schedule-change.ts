@@ -1,12 +1,60 @@
-export type ScheduleChangeResponse = "WAIT" | "CANCEL" | "TRANSFER";
+export type ScheduleChangeChoice = "WAIT" | "CANCEL" | "TRANSFER";
+export type ScheduleChangeResponseStatus = "NOT_REQUIRED" | "PENDING" | ScheduleChangeChoice;
+/** @deprecated Use ScheduleChangeChoice. */
+export type ScheduleChangeResponse = ScheduleChangeChoice;
 
 export type ScheduleChange = {
 	id: number;
 	serviceOrderId: number;
+	machineIncidentId?: number | null;
 	stepApplied: string;
 	oldPromisedAt: string | null;
 	newPromisedAt: string | null;
 	requiresResponse: boolean;
 	responseDueAt: string | null;
-	customerResponseStatus?: ScheduleChangeResponse | null;
+	customerChoice?: ScheduleChangeChoice | null;
+	customerResponseStatus?: ScheduleChangeResponseStatus | null;
+	customerNote?: string | null;
+	respondedAt?: string | null;
+	createdAt?: string | null;
 };
+
+/** The choice the customer already sent; customerChoice wins, customerResponseStatus is the fallback. */
+export function answeredChoice(change: ScheduleChange): ScheduleChangeChoice | null {
+	if (change.customerChoice) return change.customerChoice;
+	const status = change.customerResponseStatus;
+	return status === "WAIT" || status === "CANCEL" || status === "TRANSFER" ? status : null;
+}
+
+/** The customer still has to answer: response required, not answered yet, not past the deadline. */
+export function awaitingCustomerResponse(change: ScheduleChange, now = Date.now()): boolean {
+	if (!change.requiresResponse || answeredChoice(change)) return false;
+	if (change.customerResponseStatus === "NOT_REQUIRED") return false;
+	const due = change.responseDueAt ? Date.parse(change.responseDueAt) : Number.NaN;
+	return Number.isNaN(due) || due > now;
+}
+
+export function scheduleChangeStatusLabel(
+	change: ScheduleChange,
+	audience: "customer" | "lab",
+	now = Date.now(),
+): string {
+	const choice = answeredChoice(change);
+	if (choice === "WAIT") return audience === "lab" ? "Khách đã đồng ý chờ" : "Đã đồng ý chờ";
+	if (choice === "CANCEL") return audience === "lab" ? "Khách yêu cầu hủy đơn" : "Đã yêu cầu hủy đơn";
+	if (choice === "TRANSFER") return audience === "lab" ? "Khách yêu cầu chuyển lab" : "Đã yêu cầu chuyển lab";
+	if (!change.requiresResponse || change.customerResponseStatus === "NOT_REQUIRED") return "Không cần phản hồi";
+	if (awaitingCustomerResponse(change, now)) return audience === "lab" ? "Chờ khách phản hồi" : "Đang chờ phản hồi";
+	return "Đã quá hạn phản hồi";
+}
+
+/** Merge order-level changes (primary) over incident-level ones (fallback), newest first. */
+export function mergeScheduleChanges(
+	primary: readonly ScheduleChange[] = [],
+	fallback: readonly ScheduleChange[] = [],
+): ScheduleChange[] {
+	const byId = new Map<number, ScheduleChange>();
+	for (const change of fallback) byId.set(change.id, change);
+	for (const change of primary) byId.set(change.id, { ...byId.get(change.id), ...change });
+	return [...byId.values()].sort((left, right) => right.id - left.id);
+}

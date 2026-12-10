@@ -167,6 +167,12 @@ function BookingField({
 	);
 }
 
+const MACHINE_UNAVAILABLE_HINT = "Hãy chọn gói/khổ phim khác hoặc Film Lab khác.";
+
+function isMachineUnavailable(cause: unknown) {
+	return cause instanceof PhotographerApiError && cause.code === "ORDER_MACHINE_UNAVAILABLE";
+}
+
 export function PhotographerBookingPanel({
 	lab,
 	initialPackage,
@@ -203,6 +209,8 @@ export function PhotographerBookingPanel({
 	const [pending, setPending] = useState(false);
 	const [createAttempted, setCreateAttempted] = useState(false);
 	const [error, setError] = useState<string | null>(null);
+	// Key of the payload the backend rejected with ORDER_MACHINE_UNAVAILABLE; any edit changes the key and unblocks.
+	const [machineBlockedKey, setMachineBlockedKey] = useState<string | null>(null);
 	const [idempotencyKey, setIdempotencyKey] = useState(() => crypto.randomUUID());
 	const nextRollKey = useRef(1);
 	const quoteRequestSequence = useRef(0);
@@ -236,6 +244,7 @@ export function PhotographerBookingPanel({
 	const materialKey = useMemo(() => JSON.stringify(payload), [payload]);
 	const quote = quoteEntry?.key === materialKey ? quoteEntry.data : null;
 	const quotedPayload = quoteEntry?.key === materialKey ? quoteEntry.payload : null;
+	const machineBlocked = machineBlockedKey === materialKey;
 
 	useEffect(() => {
 		quoteRequestSequence.current += 1;
@@ -320,12 +329,18 @@ export function PhotographerBookingPanel({
 		const requestNumber = ++quoteRequestSequence.current;
 		setPending(true);
 		setError(null);
+		setMachineBlockedKey(null);
 		try {
 			const result = await photographerApi.quote(requestPayload);
 			if (requestNumber !== quoteRequestSequence.current) return;
 			setQuoteEntry({ key: requestKey, data: result, payload: requestPayload });
 		} catch (cause) {
-			if (requestNumber === quoteRequestSequence.current) setError(errorMessage(cause));
+			if (requestNumber === quoteRequestSequence.current) {
+				if (isMachineUnavailable(cause)) {
+					setMachineBlockedKey(requestKey);
+					setError(`${errorMessage(cause)} ${MACHINE_UNAVAILABLE_HINT}`);
+				} else setError(errorMessage(cause));
+			}
 		} finally {
 			if (requestNumber === quoteRequestSequence.current) setPending(false);
 		}
@@ -351,7 +366,12 @@ export function PhotographerBookingPanel({
 				setCreateAttempted(false);
 				setQuoteEntry(null);
 				setIdempotencyKey(crypto.randomUUID());
-				setError(`${errorMessage(cause)} Kiểm tra thông tin và lấy lại báo giá.`);
+				if (isMachineUnavailable(cause)) {
+					setMachineBlockedKey(materialKey);
+					setError(`${errorMessage(cause)} ${MACHINE_UNAVAILABLE_HINT}`);
+				} else {
+					setError(`${errorMessage(cause)} Kiểm tra thông tin và lấy lại báo giá.`);
+				}
 			} else {
 				setError(`${errorMessage(cause)} Hãy thử lại cùng đơn để tránh tạo trùng.`);
 			}
@@ -677,13 +697,13 @@ export function PhotographerBookingPanel({
 
 						<div className="service-step-footer">
 							<Button
-								disabled={pending || createAttempted || hasFilmProcessMismatch}
+								disabled={pending || createAttempted || hasFilmProcessMismatch || machineBlocked}
 								onClick={() => void getQuote()}
 							>
 								{pending && !createAttempted ? "Đang báo giá..." : "Lấy báo giá"}
 							</Button>
 							{quote ? (
-								<Button disabled={pending || !quotedPayload} onClick={() => void submit()}>
+								<Button disabled={pending || !quotedPayload || machineBlocked} onClick={() => void submit()}>
 									{pending ? "Đang tạo đơn..." : createAttempted ? "Thử lại cùng đơn" : "Xác nhận tạo đơn"}
 								</Button>
 							) : null}

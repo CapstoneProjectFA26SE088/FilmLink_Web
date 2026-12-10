@@ -98,6 +98,10 @@ export function UserWorkspace({ children, mode = "user" }: { children: ReactNode
 				return (await response.json()) as Account;
 			})
 			.then((profile) => {
+				if (profile?.mustChangePassword) {
+					router.replace("/change-password");
+					return;
+				}
 				if (!controller.signal.aborted) setAccount(profile);
 			})
 			.catch(() => {

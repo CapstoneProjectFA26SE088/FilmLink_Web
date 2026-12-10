@@ -89,6 +89,10 @@ export function LabOwnerWorkspace({ children }: { children: ReactNode }) {
 				}
 				if (!accountResponse.ok) throw new Error("Không thể xác thực tài khoản.");
 				const currentAccount = (await accountResponse.json()) as Account;
+				if (currentAccount.mustChangePassword) {
+					router.replace("/change-password");
+					return;
+				}
 				if (currentAccount.role !== "FILM_LAB_OWNER") {
 					router.replace("/dashboard");
 					return;

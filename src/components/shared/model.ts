@@ -29,6 +29,7 @@ export type Account = {
 	phoneNumber?: string;
 	role?: string;
 	status?: string;
+	mustChangePassword?: boolean;
 };
 
 export type ServiceOrder = {

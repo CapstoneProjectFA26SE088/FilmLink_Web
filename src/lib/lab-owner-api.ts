@@ -10,9 +10,9 @@ import {
 	PrintPriceListSchema,
 	PrintSizeSchema,
 	ScanPrintProfileRangesResponseSchema,
-	ScheduleChangeSchema,
 } from "@/lib/api-schemas";
 import { buildQuery } from "@/lib/format";
+import type { ScheduleChange } from "@/lib/schedule-change";
 import type { PaperSurface, ProfileSource, ScanPrintProfile, ScanPrintProfileRanges } from "@/lib/scan-print-profile";
 export class LabOwnerApiError extends Error {
 	constructor(message: string, public status: number, public details?: Record<string, unknown>) {
@@ -173,7 +173,7 @@ export type ScanFile = { id: number; frameNumber: number; widthPx: number; heigh
 export type MachineHour = { dayOfWeek: number; closed: boolean; opensAt: string | null; closesAt: string | null; dailyCapacityRolls?: number };
 export type Machine = { id: number; filmLabId: number; machineCode: string; modelName: string | null; machineType: "PROCESSOR" | "SCANNER"; capacityPerHour: number; status: "ACTIVE" | "MAINTENANCE" | "DOWN"; dailyCapacityRolls: number; filmProcessIds: number[]; filmFormatIds: number[]; workingHours: MachineHour[]; createdAt: string; updatedAt: string };
 export type CatalogOption = { id: number; code: string; displayName: string; status: string };
-export type ScheduleChange = z.infer<typeof ScheduleChangeSchema>;
+export type { ScheduleChange } from "@/lib/schedule-change";
 export type MachineIncident = z.infer<typeof MachineIncidentSchema>;
 
 export const STATUS_LABELS: Record<string, string> = labelsOf(ORDER_STATUS_MAP);

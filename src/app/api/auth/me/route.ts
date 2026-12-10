@@ -20,6 +20,7 @@ const ACCOUNT_FIELDS = [
   "status",
   "emailVerifiedAt",
   "createdAt",
+  "mustChangePassword",
 ]
 
 async function getAccount(accessToken: string) {

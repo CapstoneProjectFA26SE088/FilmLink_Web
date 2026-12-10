@@ -32,7 +32,7 @@ import {
 import { Input } from "@/components/ui/input"
 
 type ApiError = { message?: string; errorCode?: string }
-type AccountResponse = { role?: string }
+type AccountResponse = { role?: string; mustChangePassword?: boolean }
 
 export function LoginForm({
   className,
@@ -91,6 +91,10 @@ export function LoginForm({
 
       if (!account?.role) {
         setError("Chưa tải được thông tin tài khoản. Vui lòng thử lại.")
+        return
+      }
+      if (account.mustChangePassword) {
+        router.replace("/change-password")
         return
       }
       router.replace(isExpertRole(account.role) ? "/expert" : nonExpertHome(account.role))
