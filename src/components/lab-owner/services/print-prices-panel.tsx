@@ -304,7 +304,7 @@ export function PrintPricesPanel() {
 			<div className={styles.panelHeader}>
 				<div>
 					<h2>Bảng giá in ảnh theo khổ</h2>
-					<p>Cấu hình đơn giá in ảnh theo bậc số lượng (BR-63). Đơn giá áp dụng là bậc lớn nhất không vượt quá số lượng khách đặt.</p>
+					<p>Cấu hình đơn giá in ảnh theo bậc số lượng. Đơn giá áp dụng là bậc lớn nhất không vượt quá số lượng khách đặt.</p>
 				</div>
 			</div>
 			{loading ? (

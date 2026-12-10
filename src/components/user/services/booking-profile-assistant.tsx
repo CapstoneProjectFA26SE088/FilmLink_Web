@@ -144,10 +144,10 @@ export function BookingProfileAssistant({
 			<div className="flex flex-wrap items-center justify-between gap-2">
 				<div>
 					<h2 id="booking-profile-heading" className="flex items-center gap-2 text-base font-semibold">
-						<Sparkles className="size-4 text-brand" aria-hidden="true" /> AI Gợi ý Scan &amp; In (UC77 · tùy chọn)
+						<Sparkles className="size-4 text-brand" aria-hidden="true" /> AI Gợi ý Scan &amp; In (tùy chọn)
 					</h2>
 					<p className="text-xs text-muted-foreground">
-						Hồ sơ chỉnh màu giúp lab scan/in sát gu ảnh của bạn và không làm thay đổi giá đơn (BR-63).
+						Hồ sơ chỉnh màu giúp lab scan/in sát gu ảnh của bạn và không làm thay đổi giá đơn.
 					</p>
 				</div>
 				{value ? (

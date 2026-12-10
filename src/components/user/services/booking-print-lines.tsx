@@ -33,7 +33,7 @@ export function BookingPrintLines({
 			<div className="my-4 rounded-xl border border-border bg-surface-muted p-4">
 				<div className="flex items-center gap-2 text-sm font-semibold">
 					<Printer className="size-4 text-muted-foreground" aria-hidden="true" />
-					<span>In ảnh vật lý (BR-63)</span>
+					<span>In ảnh vật lý</span>
 				</div>
 				<p className="mt-1 text-xs text-muted-foreground">
 					{lab.labName} hiện chưa cấu hình bảng giá in ảnh, nên đơn này chỉ đặt tráng &amp; scan.
