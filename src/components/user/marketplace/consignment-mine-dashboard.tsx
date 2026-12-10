@@ -2,15 +2,13 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import {
 	CalendarDays,
 	CalendarPlus,
 	Camera,
-	CheckCircle2,
 	ExternalLink,
 	Eye,
-	Handshake,
 	ShoppingBag,
 	Store,
 	TrendingUp,
@@ -20,31 +18,37 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { StitchDropdown } from "@/components/shared/stitch-dropdown";
 import { InlineMessage } from "@/components/shared/feedback/inline-message";
+import { ResizableSideSheet } from "@/components/shared/feedback/resizable-side-sheet";
 import { StatePanel } from "@/components/shared/feedback/state-panel";
-import { MediaLightboxDialog } from "@/components/shared/media/media-lightbox-dialog";
-import { SignedMediaImage } from "@/components/shared/media/signed-media-image";
 import { TablePagination } from "@/components/shared/pagination/table-pagination";
+import { ConsignmentItemReviewBody } from "@/components/user/marketplace/consignment-item-review-body";
 import {
 	handoverMethodLabel,
 	paymentMethodLabel,
 	payoutStatusLabel,
 } from "@/components/shared/status/labels";
 import {
-	CONDITION_CHECK_LABELS,
-	CONDITION_RESULT_LABELS,
 	CONSIGNMENT_BOOKING_STATUS_LABELS,
+	CONSIGNMENT_CLOSING_REASON_LABELS,
 	CONSIGNMENT_ITEM_STATUS_LABELS,
 	CONSIGNMENT_ITEM_TYPE_LABELS,
+	CONSIGNMENT_LISTING_STATUS_LABELS,
 	CONSIGNMENT_SALE_STATUS_LABELS,
-	computeConsignmentSplitPreview,
 	consignmentApi,
 	consignmentQueryKeys,
+	fetchSellerItemsByStatuses,
 	mapConsignmentErrorMessage,
 	type BuyerSale,
 } from "@/lib/consignment-api";
-import type { ConsignmentTrackingSection } from "@/lib/consignment-hub";
+import {
+	CONSIGNMENT_LIFECYCLE_GROUPS,
+	getGroupStatuses,
+	type ConsignmentLifecycleGroup,
+	type ConsignmentTrackingSection,
+} from "@/lib/consignment-hub";
 import { formatDate, formatMoney } from "@/lib/format";
 import { isSafeHttpUrl } from "@/lib/photographer-api";
+import { cn } from "@/lib/utils";
 
 const TRACKING_HEADERS: Record<
 	ConsignmentTrackingSection,
@@ -77,276 +81,78 @@ const TRACKING_HEADERS: Record<
 	},
 };
 
-function SellerItemDetailModal({
+function SellerItemDetailDrawer({
 	itemId,
 	onClose,
 }: {
 	itemId: number | null;
 	onClose: () => void;
 }) {
-	const queryClient = useQueryClient();
-	const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
 	const detailQuery = useQuery({
 		queryKey: consignmentQueryKeys.sellerItemDetail(itemId ?? 0),
 		queryFn: () => consignmentApi.sellerItem(itemId ?? 0),
 		enabled: itemId !== null && itemId > 0,
 	});
-
-	const acceptMutation = useMutation({
-		mutationFn: (offerId: number) => consignmentApi.acceptOffer(offerId),
-		onSuccess: () => {
-			void queryClient.invalidateQueries({ queryKey: ["consignments"] });
-			if (itemId) {
-				void queryClient.invalidateQueries({
-					queryKey: consignmentQueryKeys.sellerItemDetail(itemId),
-				});
-			}
-		},
+	const payoutAccountQuery = useQuery({
+		queryKey: consignmentQueryKeys.payoutAccount,
+		queryFn: () => consignmentApi.getPayoutAccount(),
+		enabled: itemId !== null && itemId > 0,
+		staleTime: 60_000,
 	});
 
 	const detail = detailQuery.data;
-	const pendingOffer =
-		detail?.offers.find((offer) => offer.status === "PENDING") ??
-		detail?.item.pendingOffer ??
-		null;
-	const offerSplitPreview = pendingOffer
-		? computeConsignmentSplitPreview(pendingOffer.priceVnd)
-		: null;
-	const conditionPhotos = detail?.conditionReport?.photos ?? [];
-	const lightboxItems = conditionPhotos.map((photo, index) => ({
-		src: photo.downloadUrl ?? null,
-		alt: `Ảnh kiểm định ${index + 1}`,
-		title: detail?.item.itemName ?? "Biên bản kiểm định",
-		meta: `Ảnh ${index + 1}/${conditionPhotos.length}`,
-	}));
 
 	return (
-		<Dialog
+		<ResizableSideSheet
 			open={itemId !== null}
 			onOpenChange={(open) => {
 				if (!open) onClose();
 			}}
+			storageKey="filmlink:seller-consignment-drawer-width"
+			defaultWidth={760}
+			title={detail ? detail.item.itemName : "Chi tiết thiết bị ký gửi"}
+			description={
+				detail
+					? `${CONSIGNMENT_ITEM_TYPE_LABELS[detail.item.itemType] ?? detail.item.itemType} · ${detail.item.labName ?? `Lab #${detail.item.filmLabId ?? "—"}`}`
+					: "Xem biên bản kiểm định, lịch sử đề xuất giá và trạng thái mở bán."
+			}
+			headerBadge={
+				detail ? (
+					<span className="marketplace-status">
+						{CONSIGNMENT_ITEM_STATUS_LABELS[detail.item.status] ?? detail.item.status}
+					</span>
+				) : undefined
+			}
+			footer={
+				<div className="flex flex-wrap items-center justify-end gap-2">
+					<Button type="button" variant="outline" onClick={onClose}>
+						Đóng
+					</Button>
+				</div>
+			}
 		>
-			<DialogContent className="max-h-[88vh] max-w-2xl overflow-y-auto">
-				<DialogHeader>
-					<DialogTitle>
-						{detail ? detail.item.itemName : "Chi tiết thiết bị ký gửi"}
-					</DialogTitle>
-				</DialogHeader>
-
-				{detailQuery.isLoading ? (
-					<StatePanel
-						variant="loading"
-						rows={4}
-						label="Đang tải biên bản và đề xuất giá…"
-					/>
-				) : detailQuery.error ? (
-					<InlineMessage tone="error">
-						{mapConsignmentErrorMessage(detailQuery.error)}
-					</InlineMessage>
-				) : detail ? (
-					<div className="grid gap-4 text-sm">
-						<div className="grid gap-2 rounded-lg border border-border bg-surface-muted p-3 sm:grid-cols-2">
-							<div>
-								<span className="text-xs text-muted-foreground">Trạng thái</span>
-								<p className="font-medium">
-									{CONSIGNMENT_ITEM_STATUS_LABELS[detail.item.status] ??
-										detail.item.status}
-								</p>
-							</div>
-							<div>
-								<span className="text-xs text-muted-foreground">Film Lab</span>
-								<p className="font-medium">
-									{detail.item.labName ?? `Lab #${detail.item.filmLabId ?? "—"}`}
-								</p>
-							</div>
-							<div>
-								<span className="text-xs text-muted-foreground">Giá mong muốn</span>
-								<p className="font-medium tabular-nums">
-									{formatMoney(detail.item.desiredPriceVnd)}
-								</p>
-							</div>
-							<div>
-								<span className="text-xs text-muted-foreground">
-									Giá đã chốt / Chi trả dự kiến
-								</span>
-								<p className="font-medium tabular-nums">
-									{detail.item.agreedPriceVnd
-										? formatMoney(detail.item.agreedPriceVnd)
-										: "Chưa chốt"}
-									{detail.item.sellerPayoutVnd
-										? ` (Nhận ${formatMoney(detail.item.sellerPayoutVnd)})`
-										: ""}
-								</p>
-							</div>
-						</div>
-
-						{pendingOffer ? (
-							<div className="grid gap-3 rounded-lg border border-brand/40 bg-brand-soft/40 p-3">
-								<div className="flex flex-wrap items-start justify-between gap-2">
-									<div>
-										<strong className="flex items-center gap-1.5 text-foreground tabular-nums">
-											<Handshake className="size-4 text-brand" aria-hidden="true" />
-											Đề xuất giá #{pendingOffer.id} ·{" "}
-											{formatMoney(pendingOffer.priceVnd)}
-										</strong>
-										<p className="mt-1 text-xs text-muted-foreground">
-											{pendingOffer.justification}
-										</p>
-										<p className="mt-1 text-xs text-muted-foreground tabular-nums">
-											Hạn phản hồi: {formatDate(pendingOffer.responseDueAt)}
-										</p>
-									</div>
-									<div className="flex flex-wrap items-center gap-1.5">
-										<Button
-											type="button"
-											size="sm"
-											disabled={acceptMutation.isPending}
-											onClick={() => acceptMutation.mutate(pendingOffer.id)}
-										>
-											{acceptMutation.isPending
-												? "Đang xác nhận…"
-												: "Chấp nhận mức giá"}
-										</Button>
-										<Button type="button" size="sm" variant="outline" disabled>
-											Đề xuất lại
-										</Button>
-										<Button type="button" size="sm" variant="outline" disabled>
-											Từ chối
-										</Button>
-									</div>
-								</div>
-								{offerSplitPreview ? (
-									<div className="grid gap-1.5 rounded-md border border-border bg-surface p-2.5 text-xs sm:grid-cols-2">
-										<div>
-											<span className="text-muted-foreground">Giá bán đề xuất</span>
-											<p className="font-medium text-foreground tabular-nums">
-												{formatMoney(offerSplitPreview.listedPriceVnd)}
-											</p>
-										</div>
-										<div>
-											<span className="text-muted-foreground">Ước tính thực nhận</span>
-											<p className="font-semibold text-foreground tabular-nums">
-												{formatMoney(offerSplitPreview.sellerNetVnd)}
-											</p>
-										</div>
-										<div>
-											<span className="text-muted-foreground">
-												Phí ký gửi Lab (~{offerSplitPreview.labFeeRatePct}% mặc định)
-											</span>
-											<p className="font-medium text-muted-foreground tabular-nums">
-												-{formatMoney(offerSplitPreview.labFeeVnd)}
-											</p>
-										</div>
-										<div>
-											<span className="text-muted-foreground">
-												Hoa hồng nền tảng ({offerSplitPreview.commissionRatePct}%)
-											</span>
-											<p className="font-medium text-muted-foreground tabular-nums">
-												-{formatMoney(offerSplitPreview.platformCommissionVnd)}
-											</p>
-										</div>
-										<p className="col-span-full m-0 text-[11px] text-muted-foreground">
-											Số tiền thực nhận trên đây là ước tính tạm thời theo mức phí mặc định 10% (tỷ lệ thực tế do Lab cấu hình) và 5% hoa hồng nền tảng.
-										</p>
-									</div>
-								) : null}
-								<p className="m-0 text-xs text-muted-foreground">
-									Tính năng thương lượng lại hoặc từ chối đề xuất sẽ sớm được mở.
-								</p>
-								{acceptMutation.error ? (
-									<InlineMessage tone="error" className="mt-1">
-										{mapConsignmentErrorMessage(acceptMutation.error)}
-									</InlineMessage>
-								) : null}
-								{acceptMutation.isSuccess ? (
-									<InlineMessage tone="success" className="mt-1">
-										<span className="inline-flex items-center gap-1">
-											<CheckCircle2 className="size-4" aria-hidden="true" /> Đã chốt giá bán thành công.
-										</span>
-									</InlineMessage>
-								) : null}
-							</div>
-						) : null}
-
-						{detail.conditionReport ? (
-							<div className="grid gap-3 rounded-lg border border-border p-3">
-								<div className="flex flex-wrap items-center justify-between gap-2">
-									<strong>
-										Biên bản kiểm định ({detail.conditionReport.conclusion})
-									</strong>
-									{detail.conditionReport.overallGrade ? (
-										<span className="status-pill">
-											Hạng {detail.conditionReport.overallGrade}
-										</span>
-									) : null}
-								</div>
-								{detail.conditionReport.declineReason ? (
-									<InlineMessage tone="warning">
-										Lý do từ chối: {detail.conditionReport.declineReason}
-									</InlineMessage>
-								) : null}
-								{detail.conditionReport.discrepancyNote ? (
-									<p className="text-xs text-muted-foreground">
-										{detail.conditionReport.discrepancyNote}
-									</p>
-								) : null}
-								{detail.conditionReport.checks.length ? (
-									<ul className="grid gap-1.5 sm:grid-cols-2">
-										{detail.conditionReport.checks.map((check) => (
-											<li
-												key={check.checkCode}
-												className="flex items-center justify-between rounded border border-border px-2.5 py-1.5 text-xs"
-											>
-												<span>
-													{CONDITION_CHECK_LABELS[check.checkCode] ?? check.checkCode}
-												</span>
-												<strong>
-													{CONDITION_RESULT_LABELS[check.result] ?? check.result}
-												</strong>
-											</li>
-										))}
-									</ul>
-								) : null}
-								{conditionPhotos.length ? (
-									<div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
-										{conditionPhotos.map((photo, index) => (
-											<button
-												type="button"
-												key={photo.id}
-												onClick={() => setLightboxIndex(index)}
-												className="relative aspect-square overflow-hidden rounded border border-border focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-												aria-label={`Phóng to ảnh kiểm định ${index + 1}`}
-											>
-												<SignedMediaImage
-													src={photo.downloadUrl ?? null}
-													alt={`Ảnh kiểm định ${photo.displayOrder}`}
-													className="absolute inset-0"
-													sizes="120px"
-													onRefreshUrl={() => void detailQuery.refetch()}
-												/>
-											</button>
-										))}
-									</div>
-								) : null}
-							</div>
-						) : (
-							<p className="text-xs text-muted-foreground">
-								Thiết bị chưa có biên bản kiểm định tại Lab.
-							</p>
-						)}
-					</div>
-				) : null}
-			</DialogContent>
-			<MediaLightboxDialog
-				items={lightboxItems}
-				activeIndex={lightboxIndex}
-				fallbackTitle={detail?.item.itemName ?? "Biên bản kiểm định"}
-				onIndexChange={setLightboxIndex}
-				onClose={() => setLightboxIndex(null)}
-				onRefreshUrl={() => void detailQuery.refetch()}
-			/>
-		</Dialog>
+			{detailQuery.isLoading ? (
+				<StatePanel
+					variant="loading"
+					rows={4}
+					label="Đang tải biên bản và đề xuất giá…"
+				/>
+			) : detailQuery.error ? (
+				<StatePanel
+					variant="error"
+					title="Không tải được chi tiết thiết bị"
+					description={mapConsignmentErrorMessage(detailQuery.error)}
+					onRetry={() => void detailQuery.refetch()}
+				/>
+			) : detail ? (
+				<ConsignmentItemReviewBody
+					detail={detail}
+					payoutAccount={payoutAccountQuery.data}
+					payoutAccountLoading={payoutAccountQuery.isLoading}
+					onRefreshDetail={() => void detailQuery.refetch()}
+				/>
+			) : null}
+		</ResizableSideSheet>
 	);
 }
 
@@ -444,6 +250,7 @@ export function ConsignmentTrackingPanel({
 }) {
 	const [bookingStatus, setBookingStatus] = useState("");
 	const [bookingPage, setBookingPage] = useState(0);
+	const [itemGroup, setItemGroup] = useState<ConsignmentLifecycleGroup>("ALL");
 	const [itemStatus, setItemStatus] = useState("");
 	const [itemPage, setItemPage] = useState(0);
 	const [salesPage, setSalesPage] = useState(0);
@@ -451,6 +258,9 @@ export function ConsignmentTrackingPanel({
 	const [payoutsPage, setPayoutsPage] = useState(0);
 	const [selectedItemId, setSelectedItemId] = useState<number | null>(null);
 	const [selectedBuyerSale, setSelectedBuyerSale] = useState<BuyerSale | null>(null);
+
+	const activeGroupStatuses = getGroupStatuses(itemGroup, "seller");
+	const isGroupedMultiQuery = itemGroup !== "ALL" && itemStatus === "";
 
 	const bookingsQuery = useQuery({
 		queryKey: consignmentQueryKeys.sellerBookings({
@@ -476,7 +286,12 @@ export function ConsignmentTrackingPanel({
 				page: itemPage,
 				size: 20,
 			}),
-		enabled: section === "items",
+		enabled: section === "items" && !isGroupedMultiQuery,
+	});
+	const groupedItemsQuery = useQuery({
+		queryKey: consignmentQueryKeys.sellerItemsGroup(itemGroup, activeGroupStatuses),
+		queryFn: () => fetchSellerItemsByStatuses(activeGroupStatuses, 50),
+		enabled: section === "items" && isGroupedMultiQuery,
 	});
 	const salesQuery = useQuery({
 		queryKey: consignmentQueryKeys.sellerSales(salesPage),
@@ -515,8 +330,8 @@ export function ConsignmentTrackingPanel({
 						<HeaderIcon className="size-5" aria-hidden="true" />
 					</span>
 					<div>
-						<h2 className="text-lg font-semibold text-foreground">{header.title}</h2>
-						<p className="mt-0.5 text-sm text-text-secondary">{header.subtitle}</p>
+						<h2 className="text-xl font-semibold text-foreground">{header.title}</h2>
+						<p className="mt-0.5 text-[15px] text-text-secondary">{header.subtitle}</p>
 					</div>
 				</div>
 			</div>
@@ -607,7 +422,33 @@ export function ConsignmentTrackingPanel({
 
 			{section === "items" ? (
 				<div className="grid gap-4">
-					<div className="flex flex-wrap items-center justify-end gap-2">
+					<div className="flex flex-wrap items-center justify-between gap-3">
+						<div className="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="Nhóm trạng thái thiết bị">
+							{CONSIGNMENT_LIFECYCLE_GROUPS.map((group) => {
+								const active = itemGroup === group.id;
+								return (
+									<button
+										key={group.id}
+										type="button"
+										role="tab"
+										aria-selected={active}
+										onClick={() => {
+											setItemGroup(group.id);
+											setItemStatus("");
+											setItemPage(0);
+										}}
+										className={cn(
+											"rounded-full border px-3.5 py-1.5 text-[13px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+											active
+												? "border-brand bg-brand text-brand-foreground"
+												: "border-border bg-surface-muted/60 text-text-secondary hover:text-foreground",
+										)}
+									>
+										{group.sellerLabel}
+									</button>
+								);
+							})}
+						</div>
 						<StitchDropdown
 							ariaLabel="Lọc trạng thái thiết bị"
 							className="w-full sm:max-w-xs"
@@ -617,92 +458,171 @@ export function ConsignmentTrackingPanel({
 								setItemPage(0);
 							}}
 							options={[
-								{ value: "", label: "Tất cả trạng thái" },
-								...Object.entries(CONSIGNMENT_ITEM_STATUS_LABELS).map(
-									([value, label]) => ({ value, label }),
-								),
+								{
+									value: "",
+									label:
+										itemGroup === "ALL"
+											? "Tất cả trạng thái"
+											: "Tất cả trạng thái trong nhóm",
+								},
+								...(itemGroup === "ALL"
+									? Object.entries(CONSIGNMENT_ITEM_STATUS_LABELS)
+									: activeGroupStatuses.map((status): [string, string] => [
+											status,
+											CONSIGNMENT_ITEM_STATUS_LABELS[status] ?? status,
+										])
+								).map(([value, label]) => ({ value, label })),
 							]}
 						/>
 					</div>
-					{itemsQuery.isLoading ? (
+					{(isGroupedMultiQuery ? groupedItemsQuery.isLoading : itemsQuery.isLoading) ? (
 						<StatePanel variant="loading" rows={3} label="Đang tải thiết bị ký gửi…" />
-					) : itemsQuery.error ? (
+					) : (isGroupedMultiQuery ? groupedItemsQuery.error : itemsQuery.error) ? (
 						<StatePanel
 							variant="error"
 							title="Không tải được thiết bị"
-							description={mapConsignmentErrorMessage(itemsQuery.error)}
-							onRetry={() => void itemsQuery.refetch()}
+							description={mapConsignmentErrorMessage(
+								isGroupedMultiQuery ? groupedItemsQuery.error : itemsQuery.error,
+							)}
+							onRetry={() =>
+								void (isGroupedMultiQuery
+									? groupedItemsQuery.refetch()
+									: itemsQuery.refetch())
+							}
 						/>
-					) : itemsQuery.data?.content.length ? (
-						<div className="marketplace-table-wrap">
-							<table className="marketplace-table">
-								<thead>
-									<tr>
-										<th>Thiết bị</th>
-										<th>Film Lab</th>
-										<th>Giá mong muốn / Chốt</th>
-										<th>Trạng thái</th>
-										<th>Thao tác</th>
-									</tr>
-								</thead>
-								<tbody>
-									{itemsQuery.data.content.map((item) => (
-										<tr key={item.id}>
-											<td data-label="Thiết bị">
-												<strong>{item.itemName}</strong>
-												<div className="text-xs text-muted-foreground">
-													{CONSIGNMENT_ITEM_TYPE_LABELS[item.itemType] ??
-														item.itemType}
-													{item.grade ? ` · Hạng ${item.grade}` : ""}
-												</div>
-											</td>
-											<td data-label="Film Lab">
-												{item.labName ?? `Lab #${item.filmLabId ?? "—"}`}
-											</td>
-											<td data-label="Giá" className="tabular-nums">
-												{formatMoney(item.agreedPriceVnd ?? item.desiredPriceVnd)}
-												{item.pendingOffer ? (
-													<div className="text-xs font-medium text-brand tabular-nums">
-														Có đề nghị giá #{item.pendingOffer.id}:{" "}
-														{formatMoney(item.pendingOffer.priceVnd)}
-													</div>
-												) : null}
-											</td>
-											<td data-label="Trạng thái">
-												<span className="marketplace-status">
-													{CONSIGNMENT_ITEM_STATUS_LABELS[item.status] ??
-														item.status}
-												</span>
-											</td>
-											<td data-label="Thao tác">
-												<Button
-													type="button"
-													size="sm"
-													variant="outline"
-													onClick={() => setSelectedItemId(item.id)}
-												>
-													<Eye className="size-3.5" aria-hidden="true" /> Chi tiết
-												</Button>
-											</td>
-										</tr>
-									))}
-								</tbody>
-							</table>
-							<TablePagination
-								page={itemPage}
-								totalPages={itemsQuery.data.totalPages}
-								hasNext={itemsQuery.data.hasNext}
-								onPageChange={setItemPage}
-							/>
-						</div>
 					) : (
-						<StatePanel
-							variant="empty"
-							icon={Camera}
-							title="Chưa có thiết bị ký gửi"
-							description="Thiết bị của bạn sẽ xuất hiện sau khi tạo lịch hẹn kiểm định."
-							action={bookNowAction}
-						/>
+						(() => {
+							const visibleItems = isGroupedMultiQuery
+								? (groupedItemsQuery.data ?? [])
+								: (itemsQuery.data?.content ?? []);
+							if (visibleItems.length === 0) {
+								return (
+									<StatePanel
+										variant="empty"
+										icon={Camera}
+										title={
+											itemGroup === "ALL" && !itemStatus
+												? "Chưa có thiết bị ký gửi"
+												: "Không có thiết bị trong nhóm trạng thái này"
+										}
+										description={
+											itemGroup === "ALL" && !itemStatus
+												? "Thiết bị của bạn sẽ xuất hiện sau khi tạo lịch hẹn kiểm định."
+												: "Thử chuyển sang nhóm quy trình khác hoặc đặt lại bộ lọc trạng thái."
+										}
+										action={bookNowAction}
+									/>
+								);
+							}
+							return (
+								<div className="marketplace-table-wrap">
+									<table className="marketplace-table">
+										<thead>
+											<tr>
+												<th>Thiết bị</th>
+												<th>Film Lab</th>
+												<th>Giá mong muốn / Chốt</th>
+												<th>Trạng thái</th>
+												<th>Thao tác</th>
+											</tr>
+										</thead>
+										<tbody>
+											{visibleItems.map((item) => (
+												<tr key={item.id}>
+													<td data-label="Thiết bị">
+														<strong>{item.itemName}</strong>
+														<div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[13px] text-muted-foreground">
+															<span>
+																{CONSIGNMENT_ITEM_TYPE_LABELS[item.itemType] ??
+																	item.itemType}
+																{item.grade ? ` · Hạng ${item.grade}` : ""}
+															</span>
+															{item.listingId ? (
+																<Link
+																	href={`/marketplace/${item.listingId}`}
+																	className="inline-flex items-center gap-1 font-medium text-brand hover:underline"
+																>
+																	<ExternalLink className="size-3.5" aria-hidden="true" />
+																	<span>Xem tin đăng</span>
+																</Link>
+															) : null}
+														</div>
+													</td>
+													<td data-label="Film Lab">
+														{item.labName ?? `Lab #${item.filmLabId ?? "—"}`}
+													</td>
+													<td data-label="Giá" className="tabular-nums">
+														<span className="whitespace-nowrap">
+															{formatMoney(item.agreedPriceVnd ?? item.desiredPriceVnd)}
+														</span>
+														{item.pendingOffer ? (
+															<div className="mt-0.5 text-[13px] font-medium text-brand whitespace-nowrap tabular-nums">
+																Chờ chốt #{item.pendingOffer.roundNumber}:{" "}
+																{formatMoney(item.pendingOffer.priceVnd)}
+															</div>
+														) : null}
+														{item.sellerPayoutVnd !== null ? (
+															<div className="mt-0.5 text-[13px] text-emerald-700 dark:text-emerald-300 whitespace-nowrap tabular-nums">
+																Thực nhận: {formatMoney(item.sellerPayoutVnd)}
+															</div>
+														) : null}
+													</td>
+													<td data-label="Trạng thái">
+														<span className="marketplace-status">
+															{CONSIGNMENT_ITEM_STATUS_LABELS[item.status] ??
+																item.status}
+														</span>
+														{item.listingStatus ? (
+															<div className="mt-1 text-xs text-text-secondary">
+																Tin:{" "}
+																{CONSIGNMENT_LISTING_STATUS_LABELS[
+																	item.listingStatus
+																] ?? item.listingStatus}
+															</div>
+														) : null}
+														{item.closingReason ? (
+															<div className="mt-1 text-xs text-text-secondary">
+																{CONSIGNMENT_CLOSING_REASON_LABELS[
+																	item.closingReason
+																] ?? item.closingReason}
+															</div>
+														) : null}
+													</td>
+													<td data-label="Thao tác">
+														<div className="flex flex-wrap items-center gap-1.5">
+															{item.pendingOffer ? (
+																<Link
+																	href={`/marketplace/my-hub/offers?itemId=${item.id}`}
+																	className={buttonVariants({ size: "sm" })}
+																>
+																	Duyệt giá
+																</Link>
+															) : null}
+															<Button
+																type="button"
+																size="sm"
+																variant="outline"
+																onClick={() => setSelectedItemId(item.id)}
+															>
+																<Eye className="size-3.5" aria-hidden="true" /> Chi tiết
+															</Button>
+														</div>
+													</td>
+												</tr>
+											))}
+										</tbody>
+									</table>
+									{!isGroupedMultiQuery && itemsQuery.data ? (
+										<TablePagination
+											page={itemPage}
+											totalPages={itemsQuery.data.totalPages}
+											hasNext={itemsQuery.data.hasNext}
+											onPageChange={setItemPage}
+										/>
+									) : null}
+								</div>
+							);
+						})()
 					)}
 				</div>
 			) : null}
@@ -953,7 +873,7 @@ export function ConsignmentTrackingPanel({
 				)
 			) : null}
 
-			<SellerItemDetailModal
+			<SellerItemDetailDrawer
 				key={`seller-${selectedItemId ?? "none"}`}
 				itemId={selectedItemId}
 				onClose={() => setSelectedItemId(null)}

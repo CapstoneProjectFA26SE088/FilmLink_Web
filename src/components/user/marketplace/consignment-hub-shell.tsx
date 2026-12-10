@@ -18,7 +18,7 @@ import {
 	Wallet,
 } from "lucide-react";
 import { cn } from "cn";
-import { consignmentApi } from "@/lib/consignment-api";
+import { consignmentApi, fetchSellerItemsByStatuses } from "@/lib/consignment-api";
 import {
 	CONSIGNMENT_HUB_GROUPS,
 	getConsignmentHubItem,
@@ -53,6 +53,12 @@ export function ConsignmentHubShell({ children }: { children: ReactNode }) {
 		queryFn: () => consignmentApi.sellerBookings({ page: 0, size: 1 }),
 		staleTime: 30_000,
 	});
+	const offersCountQuery = useQuery({
+		queryKey: ["consignments", "hub-count", "offers"],
+		queryFn: () =>
+			fetchSellerItemsByStatuses(["AWAITING_SELLER_CONFIRMATION", "NEGOTIATING"], 50),
+		staleTime: 30_000,
+	});
 	const itemsCountQuery = useQuery({
 		queryKey: ["consignments", "hub-count", "items"],
 		queryFn: () => consignmentApi.sellerItems({ page: 0, size: 1 }),
@@ -75,6 +81,7 @@ export function ConsignmentHubShell({ children }: { children: ReactNode }) {
 	});
 
 	const countsBySection: Partial<Record<ConsignmentHubSection, number>> = {
+		offers: offersCountQuery.data?.length,
 		bookings: bookingsCountQuery.data?.totalElements,
 		items: itemsCountQuery.data?.totalElements,
 		sales: salesCountQuery.data?.totalElements,
@@ -89,8 +96,8 @@ export function ConsignmentHubShell({ children }: { children: ReactNode }) {
 			className={cn(
 				"grid grid-cols-1 gap-6 items-start transition-[grid-template-columns] duration-200",
 				collapsed
-					? "lg:grid-cols-[72px_minmax(0,1fr)]"
-					: "lg:grid-cols-[296px_minmax(0,1fr)]",
+					? "lg:grid-cols-[76px_minmax(0,1fr)]"
+					: "lg:grid-cols-[312px_minmax(0,1fr)]",
 			)}
 		>
 			<aside
@@ -110,7 +117,7 @@ export function ConsignmentHubShell({ children }: { children: ReactNode }) {
 						)}
 					>
 						<ActiveIcon className="size-4 shrink-0 text-brand lg:hidden" aria-hidden="true" />
-						<span className="truncate text-xs font-semibold uppercase tracking-wider text-text-muted">
+						<span className="truncate text-[13px] font-semibold uppercase tracking-wider text-text-muted">
 							<span className="lg:hidden">{activeItem.label}</span>
 							<span className="hidden lg:inline">Danh mục cá nhân</span>
 						</span>
@@ -122,7 +129,7 @@ export function ConsignmentHubShell({ children }: { children: ReactNode }) {
 						aria-label={collapsed ? "Mở rộng danh mục ký gửi" : "Thu gọn danh mục ký gửi"}
 						title={collapsed ? "Mở rộng danh mục" : "Thu gọn danh mục"}
 						onClick={() => writeHubSidebarCollapsed(!collapsed)}
-						className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border bg-surface-muted px-2.5 text-xs font-medium text-text-secondary transition-colors hover:border-brand/50 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+						className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border bg-surface-muted px-2.5 text-[13px] font-medium text-text-secondary transition-colors hover:border-brand/50 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
 					>
 						<span className="hidden lg:inline-flex items-center gap-1">
 							{collapsed ? (
@@ -166,7 +173,7 @@ export function ConsignmentHubShell({ children }: { children: ReactNode }) {
 							)}
 						>
 							{!collapsed ? (
-								<p className="px-2.5 pb-1 text-[11px] font-semibold uppercase tracking-wider text-text-muted">
+								<p className="px-2.5 pb-1 text-xs font-semibold uppercase tracking-wider text-text-muted">
 									{group.title}
 								</p>
 							) : null}
@@ -182,10 +189,10 @@ export function ConsignmentHubShell({ children }: { children: ReactNode }) {
 										title={item.label}
 										aria-current={isActive ? "page" : undefined}
 										className={cn(
-											"relative flex items-center rounded-lg text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+											"relative flex items-center rounded-lg text-[15px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
 											collapsed
-												? "lg:h-11 lg:w-full lg:justify-center lg:px-0 gap-2.5 px-2.5 py-2"
-												: "justify-between gap-2.5 px-2.5 py-2",
+												? "lg:h-11 lg:w-full lg:justify-center lg:px-0 gap-2.5 px-2.5 py-2.5"
+												: "justify-between gap-2.5 px-3 py-2.5",
 											isActive
 												? "bg-brand-soft text-brand font-semibold"
 												: "text-text-secondary hover:bg-surface-muted hover:text-foreground font-medium",
@@ -197,7 +204,7 @@ export function ConsignmentHubShell({ children }: { children: ReactNode }) {
 												collapsed ? "lg:justify-center" : "",
 											)}
 										>
-											<Icon className="size-4 shrink-0" aria-hidden="true" />
+											<Icon className="size-[18px] shrink-0" aria-hidden="true" />
 											<span className={cn("truncate", collapsed ? "lg:sr-only" : "")}>
 												{item.label}
 											</span>
@@ -206,13 +213,15 @@ export function ConsignmentHubShell({ children }: { children: ReactNode }) {
 										{item.hasCount && typeof count === "number" ? (
 											<span
 												className={cn(
-													"inline-flex min-w-5 items-center justify-center rounded-full px-1.5 py-0.5 text-[11px] font-semibold tabular-nums",
+													"inline-flex min-w-5 items-center justify-center rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums",
 													collapsed
 														? "lg:absolute lg:top-1 lg:right-1 lg:min-w-4 lg:h-4 lg:px-1 lg:text-[10px]"
 														: "",
 													isActive
 														? "bg-brand text-brand-foreground"
-														: "bg-surface-muted text-text-secondary",
+														: item.id === "offers" && count > 0
+															? "bg-amber-500/15 text-amber-800 dark:text-amber-200"
+															: "bg-surface-muted text-text-secondary",
 												)}
 											>
 												{count}
@@ -226,7 +235,7 @@ export function ConsignmentHubShell({ children }: { children: ReactNode }) {
 				</nav>
 			</aside>
 
-			<div className="min-w-0 rounded-xl border border-border bg-surface p-5 sm:p-6">
+			<div className="min-w-0 rounded-xl border border-border bg-surface p-5 sm:p-7">
 				{children}
 			</div>
 		</div>
