@@ -10,7 +10,7 @@ export function MarketplaceTopBar({
 	activeView: "catalog" | "hub";
 }) {
 	return (
-		<div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+		<div className="mt-2 sm:mt-0 mb-6 flex flex-wrap items-center justify-between gap-3">
 			<nav
 				aria-label="Điều hướng chợ ký gửi"
 				className="inline-flex w-full sm:w-auto items-center gap-1 rounded-full border border-border bg-surface-muted p-1"
