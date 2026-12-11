@@ -230,7 +230,7 @@ function PrintPricesEditor({
 											</InlineMessage>
 										) : null}
 										{row.tiers.map((tier, index) => (
-											<div key={index} className="grid items-end gap-2 sm:grid-cols-[1fr_1fr_auto]">
+											<div key={index} className="grid items-end gap-2 pb-5 sm:grid-cols-2">
 												<label className={styles.fieldLabel}>
 													Từ số lượng (1–500 tấm)
 													<input
@@ -245,7 +245,7 @@ function PrintPricesEditor({
 														}))}
 													/>
 												</label>
-												<label className={styles.fieldLabel}>
+												<label className={`${styles.fieldLabel} relative`}>
 													Đơn giá / tấm (VND)
 													<input
 														className={styles.field}
@@ -258,20 +258,8 @@ function PrintPricesEditor({
 															tiers: cur.tiers.map((item, idx) => (idx === index ? { ...item, unitPriceVnd: event.target.value } : item)),
 														}))}
 													/>
-													{Number(tier.unitPriceVnd) > 0 ? <small className="text-muted-foreground">{formatMoney(Number(tier.unitPriceVnd))}</small> : null}
+													{Number(tier.unitPriceVnd) > 0 ? <small className="absolute left-0 top-full mt-1 text-muted-foreground">{formatMoney(Number(tier.unitPriceVnd))}</small> : null}
 												</label>
-												<Button
-													type="button"
-													size="sm"
-													variant="ghost"
-													disabled={row.tiers.length <= 1}
-													onClick={() => updateRow(row.printSizeId, (cur) => ({
-														...cur,
-														tiers: cur.tiers.filter((_, idx) => idx !== index),
-													}))}
-												>
-													Xóa bậc
-												</Button>
 											</div>
 										))}
 									</div>
