@@ -1211,7 +1211,6 @@ button.community-feed-action:hover, button.community-feed-action:focus-visible {
 .order-scan-link { min-height: 2.75rem; font-size: 0.875rem; }
 .order-scan-link:focus-visible, .archive-card:focus-visible, .archive-preview:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 
-.archive-actions { display: flex; flex-wrap: wrap; gap: 0.6rem; }
 .archive-card span, .archive-card small { font-size: 0.8125rem; }
 .archive-card strong { font-size: 0.9375rem; }
 .archive-card:hover { border-color: var(--brand); }

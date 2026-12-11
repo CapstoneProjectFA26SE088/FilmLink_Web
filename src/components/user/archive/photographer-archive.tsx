@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { ArrowLeft, Copy, Download, Images } from "lucide-react";
+import { ArrowLeft, Images } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { InlineMessage } from "@/components/shared/feedback/inline-message";
 import { StatePanel } from "@/components/shared/feedback/state-panel";
@@ -13,7 +13,6 @@ import { useUserWorkspace } from "../user-workspace";
 import {
 	errorMessage,
 	isPhotographerRole,
-	isSafeHttpUrl,
 	photographerApi,
 	type ArchiveRoll,
 	type ArchiveSummary,
@@ -67,7 +66,7 @@ export function PhotographerArchive() {
 			<div className="subpage-title-row">
 				<div>
 					<h1>Kho ảnh số</h1>
-					<p>Các cuộn phim đã bàn giao scan cùng metadata và link tải file gốc.</p>
+					<p>Các cuộn phim đã bàn giao scan cùng metadata và ảnh xem trước.</p>
 				</div>
 				<span className="service-total">{total} cuộn</span>
 			</div>
@@ -92,7 +91,7 @@ export function PhotographerArchive() {
 					variant="empty"
 					icon={Images}
 					title="Chưa có cuộn phim nào trong kho ảnh"
-					description="Ảnh xem trước và link file gốc sẽ xuất hiện sau khi Film Lab giao scan."
+					description="Ảnh xem trước sẽ xuất hiện sau khi Film Lab giao scan."
 				/>
 			)}
 
@@ -147,7 +146,6 @@ export function PhotographerArchiveDetail({ archiveRollId }: { archiveRollId: nu
 	const [roll, setRoll] = useState<ArchiveRoll | null>(null);
 	const [loading, setLoading] = useState(true);
 	const [error, setError] = useState<string | null>(null);
-	const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
 	const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
 
 	const load = useCallback(async () => {
@@ -169,15 +167,6 @@ export function PhotographerArchiveDetail({ archiveRollId }: { archiveRollId: nu
 		}, 0);
 		return () => clearTimeout(timer);
 	}, [load]);
-
-	async function copyFullResolutionLink(link: string) {
-		try {
-			await navigator.clipboard.writeText(link);
-			setCopyState("copied");
-		} catch {
-			setCopyState("failed");
-		}
-	}
 
 	if (!accountLoaded) {
 		return <StatePanel variant="loading" label="Đang tải thông tin tài khoản…" />;
@@ -217,8 +206,6 @@ export function PhotographerArchiveDetail({ archiveRollId }: { archiveRollId: nu
 		);
 	}
 
-	const fullResolutionLink = isSafeHttpUrl(roll.fullResolutionLink) ? roll.fullResolutionLink : null;
-
 	return (
 		<section className="subpage-section">
 			{backLink}
@@ -232,36 +219,8 @@ export function PhotographerArchiveDetail({ archiveRollId }: { archiveRollId: nu
 						{roll.filmFormatName || "Khổ phim chưa xác định"} · {roll.exposureCount} kiểu · {roll.labName}
 					</p>
 				</div>
-				{fullResolutionLink ? (
-					<div className="archive-actions">
-						<a
-							className={buttonVariants()}
-							href={fullResolutionLink}
-							target="_blank"
-							rel="noopener noreferrer"
-						>
-							<Download aria-hidden="true" /> Mở file gốc
-							<span className="sr-only"> (mở trong tab mới)</span>
-						</a>
-						<Button type="button" variant="outline" onClick={() => void copyFullResolutionLink(fullResolutionLink)}>
-							<Copy data-icon="inline-start" /> Sao chép liên kết
-						</Button>
-					</div>
-				) : (
-					<span className="service-total">Chưa có link file gốc hợp lệ</span>
-				)}
 			</div>
 
-			{copyState === "copied" ? (
-				<InlineMessage tone="success" className="photographer-message">
-					Đã sao chép liên kết file gốc.
-				</InlineMessage>
-			) : null}
-			{copyState === "failed" ? (
-				<InlineMessage tone="error" className="photographer-message">
-					Không thể sao chép liên kết. Hãy dùng nút “Mở file gốc” và sao chép từ thanh địa chỉ.
-				</InlineMessage>
-			) : null}
 			{error ? (
 				<InlineMessage tone="error" className="photographer-message">
 					{error}
