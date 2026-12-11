@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { FilePicker } from "@/components/shared/feedback/file-picker";
@@ -9,6 +9,7 @@ import { StatePanel } from "@/components/shared/feedback/state-panel";
 import { payoutItemKindLabel, recipientTypeLabel } from "@/components/shared/status/labels";
 import { EnumStatusBadge } from "@/components/shared/status/status-badge";
 import { formatDate, formatMoney } from "@/lib/format";
+import { isAllowedReceiptFile } from "@/lib/consignment-api";
 import { labOwnerApi, safeHttpUrl } from "@/lib/lab-owner-api";
 import { FINANCE_PAYOUT_STATUS_MAP } from "./finance-labels";
 
@@ -21,7 +22,10 @@ type PayoutDetail = {
 };
 
 const MAX_RECEIPT_BYTES = 10 * 1024 * 1024;
-const RECEIPT_TYPES = ["image/jpeg", "image/png", "application/pdf"];
+
+function fetchPayoutDetail(id: number, signal?: AbortSignal): Promise<PayoutDetail> {
+	return labOwnerApi<PayoutDetail>(`admin/payouts/${id}`, { signal });
+}
 
 async function uploadReceipt(id: number, file: File): Promise<PayoutDetail> {
 	const form = new FormData();
@@ -53,44 +57,55 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
 type Props = { payoutId: number | null; onClose: () => void; onChanged: () => void };
 
 export function PayoutDetailDialog({ payoutId, onClose, onChanged }: Props) {
+	const [syncedPayoutId, setSyncedPayoutId] = useState<number | null>(payoutId);
 	const [payout, setPayout] = useState<PayoutDetail | null>(null);
 	const [error, setError] = useState("");
-	const [loading, setLoading] = useState(false);
 	const [file, setFile] = useState<File | null>(null);
 	const [formError, setFormError] = useState("");
 	const [success, setSuccess] = useState("");
 	const [pending, setPending] = useState(false);
 
-	const load = useCallback(async (id: number, signal?: AbortSignal) => {
-		setLoading(true);
-		setError("");
-		try {
-			const data = await labOwnerApi<PayoutDetail>(`admin/payouts/${id}`, { signal });
-			if (!signal?.aborted) setPayout(data);
-		} catch (cause) {
-			if (!signal?.aborted) setError(cause instanceof Error ? cause.message : "Không thể tải khoản chi trả.");
-		} finally {
-			if (!signal?.aborted) setLoading(false);
-		}
-	}, []);
-
-	useEffect(() => {
+	if (payoutId !== syncedPayoutId) {
+		setSyncedPayoutId(payoutId);
 		setPayout(null);
+		setError("");
 		setFile(null);
 		setFormError("");
 		setSuccess("");
+	}
+
+	const loading = payoutId !== null && !payout && !error;
+
+	function reloadPayout(id: number) {
+		setError("");
+		void fetchPayoutDetail(id).then(
+			(data) => setPayout(data),
+			(cause: unknown) => setError(cause instanceof Error ? cause.message : "Không thể tải khoản chi trả."),
+		);
+	}
+
+	useEffect(() => {
 		if (payoutId === null) return;
 		const request = new AbortController();
-		void load(payoutId, request.signal);
+		void fetchPayoutDetail(payoutId, request.signal).then(
+			(data) => {
+				if (!request.signal.aborted) setPayout(data);
+			},
+			(cause: unknown) => {
+				if (!request.signal.aborted) {
+					setError(cause instanceof Error ? cause.message : "Không thể tải khoản chi trả.");
+				}
+			},
+		);
 		return () => request.abort();
-	}, [payoutId, load]);
+	}, [payoutId]);
 
 	async function submit(event: FormEvent<HTMLFormElement>) {
 		event.preventDefault();
 		if (!payout || pending) return;
 		setFormError("");
 		if (!file) return setFormError("Vui lòng chọn tệp biên lai chi trả.");
-		if (!RECEIPT_TYPES.includes(file.type)) return setFormError("Biên lai chỉ nhận tệp JPG, PNG hoặc PDF.");
+		if (!isAllowedReceiptFile(file)) return setFormError("Biên lai chỉ nhận tệp JPG, PNG hoặc PDF.");
 		if (file.size > MAX_RECEIPT_BYTES) return setFormError("Biên lai không được vượt quá 10 MB.");
 		setPending(true);
 		try {
@@ -115,7 +130,14 @@ export function PayoutDetailDialog({ payoutId, onClose, onChanged }: Props) {
 					<DialogDescription>Thông tin người nhận, các mục chi và biên lai.</DialogDescription>
 				</DialogHeader>
 				{error ? (
-					<StatePanel variant="error" title="Không tải được khoản chi trả" description={error} onRetry={() => payoutId !== null && void load(payoutId)} />
+					<StatePanel
+						variant="error"
+						title="Không tải được khoản chi trả"
+						description={error}
+						onRetry={() => {
+							if (payoutId !== null) reloadPayout(payoutId);
+						}}
+					/>
 				) : loading || !payout ? (
 					<StatePanel variant="loading" rows={4} label="Đang tải khoản chi trả…" />
 				) : (

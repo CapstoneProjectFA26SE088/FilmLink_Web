@@ -157,7 +157,7 @@ export function MasterDataPage() {
 	}
 
 	return <div className={styles.page}>
-		<header className={styles.heading}><div><p className={styles.eyebrow}>MD-01 · MD-02 · UC53</p><h1>Master Data</h1><p>Quản lý các thông số kỹ thuật dùng chung trên FilmLink.</p></div><Button disabled={loading || saving} onClick={() => openDialog()}>Thêm {activeType.singular}</Button></header>
+		<header className={styles.heading}><div><p className={styles.eyebrow}>QUẢN TRỊ · DANH MỤC KỸ THUẬT</p><h1>Master Data</h1><p>Quản lý các thông số kỹ thuật dùng chung trên FilmLink.</p></div><Button disabled={loading || saving} onClick={() => openDialog()}>Thêm {activeType.singular}</Button></header>
 		<div className={styles.metrics}><div className={styles.metric}><span>Tổng bản ghi</span><strong>{items.length}</strong></div><div className={styles.metric}><span>Đang hoạt động</span><strong>{activeCount}</strong></div><div className={styles.metric}><span>Nhóm danh mục</span><strong>{catalogTypes.length}</strong></div><div className={styles.metric}><span>Quyền thao tác</span><strong>ADMIN</strong></div></div>
 		<section className={styles.panel}>
 			<div className={styles.tabs} role="tablist" aria-label="Nhóm Master Data">{catalogTypes.map((item) => <button key={item.id} type="button" role="tab" aria-selected={type === item.id} className={`${styles.tab} ${type === item.id ? styles.tabActive : ""}`} onClick={() => { setType(item.id); setQuery(""); setNotice(""); }}>{item.title}</button>)}</div>

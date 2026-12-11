@@ -452,19 +452,31 @@ export const ArchiveSummarySchema = z
 
 export const ArchiveSummaryPageSchema = createPageResponseSchema(ArchiveSummarySchema);
 
-export const ArchiveRollSchema = ArchiveSummarySchema.extend({
-  exposureCount: z.number().int().positive(),
-  fullResolutionLink: z.string().nullable().optional().default(null),
-  linkVerifiedAt: z.string().nullable().optional().default(null),
-  camera: z.string().nullable().optional().default(null),
-  lens: z.string().nullable().optional().default(null),
-  shotOn: z.string().nullable().optional().default(null),
-  location: z.string().nullable().optional().default(null),
-  note: z.string().nullable().optional().default(null),
-  frameCountDiscrepancyNote: z.string().nullable().optional().default(null),
-  previews: z.array(
-    z
-      .object({
+export const ArchiveRollSchema = z
+  .object({
+    archiveRollId: PositiveIdSchema,
+    filmRollId: PositiveIdSchema,
+    rollSequence: z.number().int().positive(),
+    serviceOrderId: PositiveIdSchema,
+    orderCode: z.string().min(1),
+    filmLabId: PositiveIdSchema,
+    labName: z.string().min(1),
+    filmStockId: PositiveIdSchema.nullable().optional().default(null),
+    filmStockName: z.string().nullable().optional().default(null),
+    filmFormatId: PositiveIdSchema.nullable().optional().default(null),
+    filmFormatName: z.string().nullable().optional().default(null),
+    exposureCount: z.number().int().positive(),
+    fullResolutionLink: z.string().nullable().optional().default(null),
+    linkVerifiedAt: z.string().nullable().optional().default(null),
+    deliveredAt: z.string().min(1),
+    camera: z.string().nullable().optional().default(null),
+    lens: z.string().nullable().optional().default(null),
+    shotOn: z.string().nullable().optional().default(null),
+    location: z.string().nullable().optional().default(null),
+    note: z.string().nullable().optional().default(null),
+    frameCountDiscrepancyNote: z.string().nullable().optional().default(null),
+    previews: z.array(
+      z.object({
         id: PositiveIdSchema,
         frameNumber: z.number().int().positive(),
         widthPx: z.number().int().positive(),
@@ -474,8 +486,8 @@ export const ArchiveRollSchema = ArchiveSummarySchema.extend({
         url: z.string().min(1),
         createdAt: z.string().min(1),
       }),
-  ),
-});
+    ),
+  });
 
 export const ChatCitationSchema = z
   .object({
@@ -832,6 +844,8 @@ export const ConsignmentItemOverviewSchema = z.object({
   grade: z.string().nullable().optional().default(null),
   desiredPriceVnd: z.number().int().nonnegative().nullable().optional().default(null),
   agreedPriceVnd: z.number().int().nonnegative().nullable().optional().default(null),
+  priceAgreedAt: z.string().nullable().optional().default(null),
+  collectionDueAt: z.string().nullable().optional().default(null),
   pendingOffer: PendingOfferSchema.nullable().optional().default(null),
   listing: ListingBriefSchema.nullable().optional().default(null),
   listingId: PositiveIdSchema.nullable().optional().default(null),

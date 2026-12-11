@@ -1,20 +1,33 @@
 "use client";
 
+import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { ExternalLink } from "lucide-react";
+import { ConsignmentOfferTimeline } from "@/components/shared/consignment/consignment-offer-timeline";
 import { FilePicker } from "@/components/shared/feedback/file-picker";
 import { InlineMessage } from "@/components/shared/feedback/inline-message";
+import { ResizableSideSheet } from "@/components/shared/feedback/resizable-side-sheet";
 import { StatePanel } from "@/components/shared/feedback/state-panel";
+import { MediaLightboxDialog } from "@/components/shared/media/media-lightbox-dialog";
 import { SignedMediaImage } from "@/components/shared/media/signed-media-image";
-import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
 	CONDITION_CHECK_LABELS,
+	CONDITION_CONCLUSION_LABELS,
 	CONDITION_RESULT_LABELS,
+	CONSIGNMENT_CLOSING_REASON_LABELS,
+	CONSIGNMENT_GRADE_LABELS,
 	CONSIGNMENT_ITEM_STATUS_LABELS,
 	CONSIGNMENT_ITEM_TYPE_LABELS,
+	CONSIGNMENT_LISTING_STATUS_LABELS,
+	CONSIGNMENT_SALE_STATUS_LABELS,
+	computeConsignmentSplitPreview,
+	mapConsignmentErrorMessage,
+	validateConsignmentImages,
 } from "@/lib/consignment-api";
+import { formatDateOnly } from "@/lib/format";
 import {
 	createLabInitialOffer,
 	fetchLabConsignmentItem,
@@ -32,29 +45,6 @@ const CHECK_CODES_BY_TYPE: Record<string, readonly string[]> = {
 	LENS: ["FUNGUS", "SCRATCHES", "HAZE", "APERTURE", "FOCUS_RING", "MOUNT"],
 	FILM: ["EXPIRY_DATE", "STORAGE_CONDITIONS", "FACTORY_SEAL"],
 };
-
-const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
-const ALLOWED_IMAGE_MIME = new Set(["image/jpeg", "image/jpg", "image/png"]);
-
-function validateUploadedImages(files: File[], minCount: number, maxCount: number): string | null {
-	if (files.length < minCount || files.length > maxCount) {
-		return minCount > 0
-			? `Vui lòng chọn từ ${minCount} đến ${maxCount} ảnh JPG/PNG, tối đa 10 MB mỗi ảnh.`
-			: `Chỉ được đính kèm tối đa ${maxCount} ảnh JPG/PNG, tối đa 10 MB mỗi ảnh.`;
-	}
-	for (const file of files) {
-		const mime = file.type.split(";", 1)[0].trim().toLowerCase();
-		const lowerName = file.name.toLowerCase();
-		const extValid = lowerName.endsWith(".jpg") || lowerName.endsWith(".jpeg") || lowerName.endsWith(".png");
-		if (!((mime && ALLOWED_IMAGE_MIME.has(mime)) || (!mime && extValid))) {
-			return `Tệp "${file.name}" không phải ảnh JPG hoặc PNG hợp lệ.`;
-		}
-		if (file.size === 0 || file.size > MAX_IMAGE_BYTES) {
-			return `Ảnh "${file.name}" phải lớn hơn 0 B và không vượt quá 10 MB.`;
-		}
-	}
-	return null;
-}
 
 function ConditionReportForm({
 	detail,
@@ -84,7 +74,7 @@ function ConditionReportForm({
 	function handleSubmit(event: FormEvent<HTMLFormElement>) {
 		event.preventDefault();
 		setValidationError(null);
-		const photoError = validateUploadedImages(photos, conclusion === "ACCEPTED" ? 4 : 0, 20);
+		const photoError = validateConsignmentImages(photos, conclusion === "ACCEPTED" ? 4 : 0, 20);
 		if (photoError) {
 			setValidationError(photoError);
 			return;
@@ -238,7 +228,7 @@ function ConditionReportForm({
 			{validationError ? <InlineMessage tone="error">{validationError}</InlineMessage> : null}
 			{mutation.error ? (
 				<InlineMessage tone="error">
-					{mutation.error instanceof Error ? mutation.error.message : "Không thể lưu biên bản kiểm định."}
+					{mapConsignmentErrorMessage(mutation.error)}
 				</InlineMessage>
 			) : null}
 			<div className="flex justify-end">
@@ -253,10 +243,12 @@ function ConditionReportForm({
 function CreateOfferForm({
 	itemId,
 	suggestedPriceVnd,
+	labFeeRate,
 	onSuccess,
 }: {
 	itemId: number;
 	suggestedPriceVnd: number;
+	labFeeRate: number;
 	onSuccess: () => void;
 }) {
 	const [priceVnd, setPriceVnd] = useState(String(suggestedPriceVnd || 1_000_000));
@@ -269,6 +261,11 @@ function CreateOfferForm({
 			}),
 		onSuccess,
 	});
+	const numericPrice = Number(priceVnd);
+	const splitPreview =
+		Number.isFinite(numericPrice) && numericPrice > 0
+			? computeConsignmentSplitPreview(numericPrice, labFeeRate)
+			: null;
 
 	return (
 		<form
@@ -290,6 +287,22 @@ function CreateOfferForm({
 					onChange={(event) => setPriceVnd(event.target.value)}
 				/>
 			</label>
+			{splitPreview ? (
+				<div className="grid gap-1.5 rounded-md border border-border bg-surface-muted p-2.5 text-xs sm:grid-cols-3">
+					<div>
+						<span className="text-muted-foreground">Phí ký gửi Lab ({splitPreview.labFeeRatePct}%)</span>
+						<p className="font-medium text-foreground">{formatMoney(splitPreview.labFeeVnd)}</p>
+					</div>
+					<div>
+						<span className="text-muted-foreground">Hoa hồng nền tảng ({splitPreview.commissionRatePct}%)</span>
+						<p className="font-medium text-foreground">{formatMoney(splitPreview.platformCommissionVnd)}</p>
+					</div>
+					<div>
+						<span className="text-muted-foreground">Người bán thực nhận dự kiến</span>
+						<p className="font-semibold text-foreground">{formatMoney(splitPreview.sellerNetVnd)}</p>
+					</div>
+				</div>
+			) : null}
 			<label className="grid gap-1">
 				<span>Lập luận định giá (tối thiểu 20 ký tự)</span>
 				<textarea
@@ -304,7 +317,7 @@ function CreateOfferForm({
 			</label>
 			{mutation.error ? (
 				<InlineMessage tone="error">
-					{mutation.error instanceof Error ? mutation.error.message : "Không thể gửi đề xuất giá."}
+					{mapConsignmentErrorMessage(mutation.error)}
 				</InlineMessage>
 			) : null}
 			<div className="flex justify-end">
@@ -330,7 +343,7 @@ function PublishListingForm({
 	const [title, setTitle] = useState(defaultTitle);
 	const [description, setDescription] = useState(defaultDescription);
 	const [isPickupAtLab, setIsPickupAtLab] = useState(true);
-	const [isDeliveryAvailable, setIsDeliveryAvailable] = useState(true);
+	const [isDeliveryAvailable, setIsDeliveryAvailable] = useState(false);
 
 	const mutation = useMutation({
 		mutationFn: () =>
@@ -373,32 +386,38 @@ function PublishListingForm({
 					onChange={(event) => setDescription(event.target.value)}
 				/>
 			</label>
-			<div className="flex flex-wrap gap-4">
-				<label className="flex items-center gap-2">
-					<input
-						type="checkbox"
-						checked={isPickupAtLab}
-						onChange={(event) => setIsPickupAtLab(event.target.checked)}
-					/>
-					<span>Cho phép nhận tại Lab</span>
-				</label>
-				<label className="flex items-center gap-2">
-					<input
-						type="checkbox"
-						checked={isDeliveryAvailable}
-						onChange={(event) => setIsDeliveryAvailable(event.target.checked)}
-					/>
-					<span>Hỗ trợ giao hàng</span>
-				</label>
+			<div className="grid gap-2">
+				<div className="flex flex-wrap gap-4">
+					<label className="flex items-center gap-2">
+						<input
+							type="checkbox"
+							checked={isPickupAtLab}
+							onChange={(event) => setIsPickupAtLab(event.target.checked)}
+						/>
+						<span>Cho phép nhận tại Lab</span>
+					</label>
+					<label className="flex items-center gap-2 text-muted-foreground">
+						<input
+							type="checkbox"
+							disabled
+							checked={isDeliveryAvailable}
+							onChange={(event) => setIsDeliveryAvailable(event.target.checked)}
+						/>
+						<span>Giao hàng tận nơi (tạm khóa)</span>
+					</label>
+				</div>
+				<p className="m-0 text-xs text-muted-foreground">
+					Hiện tại sàn ký gửi chỉ mở bàn giao trực tiếp tại quầy Film Lab; tùy chọn giao hàng tận nơi sẽ được kích hoạt trong bản cập nhật tiếp theo.
+				</p>
 			</div>
 			{mutation.error ? (
 				<InlineMessage tone="error">
-					{mutation.error instanceof Error ? mutation.error.message : "Không thể đăng bán sản phẩm."}
+					{mapConsignmentErrorMessage(mutation.error)}
 				</InlineMessage>
 			) : null}
 			{!isPickupAtLab && !isDeliveryAvailable ? (
 				<InlineMessage tone="warning">
-					Vui lòng chọn ít nhất một hình thức bàn giao (nhận tại Lab hoặc giao hàng) để mở bán.
+					Vui lòng chọn nhận tại Lab để mở bán thiết bị.
 				</InlineMessage>
 			) : null}
 			<div className="flex justify-end">
@@ -412,12 +431,15 @@ function PublishListingForm({
 
 export function LabConsignmentItemDialog({
 	itemId,
+	labFeeRate = 10,
 	onClose,
 }: {
 	itemId: number | null;
+	labFeeRate?: number;
 	onClose: () => void;
 }) {
 	const queryClient = useQueryClient();
+	const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
 	const detailQuery = useQuery({
 		queryKey: ["lab", "consignments", "item", itemId],
 		queryFn: () => fetchLabConsignmentItem(itemId ?? 0),
@@ -438,15 +460,50 @@ export function LabConsignmentItemDialog({
 		detail.conditionReport?.conclusion === "ACCEPTED" &&
 		detail.offers.length === 0;
 	const canPublish = detail?.item.status === "READY_TO_LIST";
+	const conditionPhotos = [...(detail?.conditionReport?.photos ?? [])].sort(
+		(a, b) => a.displayOrder - b.displayOrder,
+	);
+	const lightboxItems = conditionPhotos.map((photo, index) => ({
+		src: photo.downloadUrl ?? null,
+		alt: `Ảnh kiểm định ${index + 1}`,
+		title: detail?.conditionReport?.correctedItemName ?? detail?.item.itemName ?? "Biên bản kiểm định",
+		meta: `Ảnh ${index + 1}/${conditionPhotos.length}`,
+	}));
+
+	const itemStatusLabel = detail
+		? CONSIGNMENT_ITEM_STATUS_LABELS[detail.item.status] ?? detail.item.status
+		: null;
+	const correctedItemName =
+		detail?.conditionReport?.correctedItemName &&
+		detail.conditionReport.correctedItemName.trim() !== detail.item.itemName.trim()
+			? detail.conditionReport.correctedItemName
+			: null;
+	const effectiveGrade = detail?.conditionReport?.overallGrade ?? detail?.item.grade ?? null;
+	const listingStatus = detail?.item.listingStatus ?? detail?.item.listing?.status ?? null;
+	const sellerCounterPending = detail?.offers.some(
+		(offer) => offer.offeredByParty === "SELLER" && offer.status === "PENDING",
+	);
 
 	return (
-		<Dialog open={itemId !== null} onOpenChange={(open) => { if (!open) onClose(); }}>
-			<DialogContent className="max-h-[90vh] max-w-3xl overflow-y-auto">
-				<DialogHeader>
-					<DialogTitle>
-						{detail ? `${detail.item.itemName} (#${detail.item.id})` : "Chi tiết thiết bị ký gửi"}
-					</DialogTitle>
-				</DialogHeader>
+		<ResizableSideSheet
+			open={itemId !== null}
+			onOpenChange={(open) => {
+				if (!open) onClose();
+			}}
+			title={detail ? `${detail.item.itemName} (#${detail.item.id})` : "Chi tiết thiết bị ký gửi"}
+			description={
+				detail
+					? `${CONSIGNMENT_ITEM_TYPE_LABELS[detail.item.itemType] ?? detail.item.itemType} · Người gửi: ${detail.sellerName ?? `#${detail.item.sellerAccountId ?? "—"}`}`
+					: "Kiểm định thiết bị, thương lượng giá và xuất bản tin đăng ký gửi."
+			}
+			headerBadge={
+				itemStatusLabel ? (
+					<span className="inline-flex items-center rounded-full border border-brand/25 bg-brand-soft px-2.5 py-0.5 text-xs font-medium text-brand">
+						{itemStatusLabel}
+					</span>
+				) : undefined
+			}
+		>
 
 				{detailQuery.isLoading ? (
 					<StatePanel variant="loading" rows={4} label="Đang tải thông tin kiểm định…" />
@@ -465,23 +522,82 @@ export function LabConsignmentItemDialog({
 								</p>
 							</div>
 							<div>
-								<span className="text-xs text-muted-foreground">Loại &amp; Trạng thái</span>
+								<span className="text-xs text-muted-foreground">Loại, hạng &amp; Trạng thái</span>
 								<p className="font-medium">
-									{CONSIGNMENT_ITEM_TYPE_LABELS[detail.item.itemType] ?? detail.item.itemType} ·{" "}
+									{CONSIGNMENT_ITEM_TYPE_LABELS[detail.item.itemType] ?? detail.item.itemType}
+									{effectiveGrade ? ` · Hạng ${effectiveGrade}` : ""} ·{" "}
 									{CONSIGNMENT_ITEM_STATUS_LABELS[detail.item.status] ?? detail.item.status}
 								</p>
 							</div>
+							{correctedItemName ? (
+								<div className="sm:col-span-2">
+									<span className="text-xs text-muted-foreground">Tên thiết bị sau kiểm định</span>
+									<p className="font-medium text-brand">{correctedItemName}</p>
+								</div>
+							) : null}
 							<div>
 								<span className="text-xs text-muted-foreground">Giá mong muốn</span>
-								<p className="font-medium">{formatMoney(detail.item.desiredPriceVnd)}</p>
-							</div>
-							<div>
-								<span className="text-xs text-muted-foreground">Giá thống nhất</span>
-								<p className="font-medium">
-									{detail.item.agreedPriceVnd ? formatMoney(detail.item.agreedPriceVnd) : "Chưa thống nhất"}
+								<p className="font-medium whitespace-nowrap tabular-nums">
+									{formatMoney(detail.item.desiredPriceVnd)}
 								</p>
 							</div>
+							<div>
+								<span className="text-xs text-muted-foreground">Giá chốt / Chi trả seller</span>
+								<p className="font-medium whitespace-nowrap tabular-nums">
+									{detail.item.agreedPriceVnd ? formatMoney(detail.item.agreedPriceVnd) : "Chưa thống nhất"}
+									{detail.item.sellerPayoutVnd !== null
+										? ` · Chi trả ${formatMoney(detail.item.sellerPayoutVnd)}`
+										: ""}
+								</p>
+							</div>
+							{listingStatus || detail.item.listingId || detail.item.saleStatus ? (
+								<div className="sm:col-span-2 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-2 text-xs">
+									<span className="text-muted-foreground">
+										Tin đăng:{" "}
+										<strong className="text-foreground">
+											{listingStatus
+												? (CONSIGNMENT_LISTING_STATUS_LABELS[listingStatus] ?? listingStatus)
+												: "Chưa đăng"}
+										</strong>
+										{detail.item.saleStatus
+											? ` · Đơn bán: ${CONSIGNMENT_SALE_STATUS_LABELS[detail.item.saleStatus] ?? detail.item.saleStatus}`
+											: ""}
+									</span>
+									{detail.item.listingId ? (
+										<Link
+											href={`/marketplace/${detail.item.listingId}`}
+											target="_blank"
+											rel="noopener noreferrer"
+											className={buttonVariants({ variant: "outline", size: "sm" })}
+										>
+											<ExternalLink className="size-3.5" aria-hidden="true" />
+											<span>Xem tin công khai #{detail.item.listingId}</span>
+										</Link>
+									) : null}
+								</div>
+							) : null}
+							{detail.item.collectionDueAt ? (
+								<div className="sm:col-span-2 text-xs text-amber-700 dark:text-amber-300 tabular-nums">
+									Hạn nhận lại thiết bị: {formatDate(detail.item.collectionDueAt)}
+								</div>
+							) : null}
 						</div>
+
+						{detail.item.closingReason ? (
+							<InlineMessage tone="warning">
+								Lý do đóng hồ sơ:{" "}
+								<strong>
+									{CONSIGNMENT_CLOSING_REASON_LABELS[detail.item.closingReason] ??
+										detail.item.closingReason}
+								</strong>
+							</InlineMessage>
+						) : null}
+
+						{(detail.item.status === "NEGOTIATING" || sellerCounterPending) ? (
+							<InlineMessage tone="info">
+								Hồ sơ đang ở trạng thái thương lượng giá ({CONSIGNMENT_ITEM_STATUS_LABELS[detail.item.status] ?? detail.item.status}). Theo dõi từng vòng đề xuất bên dưới; phản hồi tiếp theo của người gửi/Lab sẽ cập nhật tại đây khi backend mở API tương ứng.
+							</InlineMessage>
+						) : null}
 
 						{detail.sellerDescription ? (
 							<p className="rounded-lg border border-border p-3 text-xs text-muted-foreground">
@@ -494,6 +610,7 @@ export function LabConsignmentItemDialog({
 							<CreateOfferForm
 								itemId={detail.item.id}
 								suggestedPriceVnd={detail.item.desiredPriceVnd ?? 0}
+								labFeeRate={labFeeRate}
 								onSuccess={refresh}
 							/>
 						) : null}
@@ -510,28 +627,72 @@ export function LabConsignmentItemDialog({
 							/>
 						) : null}
 
+						<ConsignmentOfferTimeline
+							desiredPriceVnd={detail.item.desiredPriceVnd}
+							agreedPriceVnd={detail.item.agreedPriceVnd}
+							sellerPayoutVnd={detail.item.sellerPayoutVnd}
+							pendingOfferPriceVnd={detail.item.pendingOffer?.priceVnd ?? null}
+							offers={detail.offers}
+						/>
+
 						{detail.conditionReport ? (
-							<div className="grid gap-2 rounded-lg border border-border p-3">
-								<div className="flex items-center justify-between">
-									<strong>Biên bản kiểm định · {detail.conditionReport.conclusion}</strong>
-									<span className="text-xs text-muted-foreground">
-										{formatDate(detail.conditionReport.inspectedAt)}
-									</span>
+							<div className="grid gap-2.5 rounded-lg border border-border p-3">
+								<div className="flex flex-wrap items-center justify-between gap-2">
+									<div>
+										<strong>
+											Biên bản kiểm định ·{" "}
+											{CONDITION_CONCLUSION_LABELS[detail.conditionReport.conclusion] ??
+												detail.conditionReport.conclusion}
+										</strong>
+										<p className="text-xs text-muted-foreground tabular-nums">
+											Kiểm định lúc: {formatDate(detail.conditionReport.inspectedAt)}
+											{detail.conditionReport.filmExpiryDate
+												? ` · Hạn phim: ${formatDateOnly(detail.conditionReport.filmExpiryDate)}`
+												: ""}
+										</p>
+									</div>
+									{detail.conditionReport.overallGrade ? (
+										<span className="inline-flex items-center rounded-full border border-brand/30 bg-brand-soft px-2.5 py-0.5 text-xs font-semibold text-brand">
+											{CONSIGNMENT_GRADE_LABELS[detail.conditionReport.overallGrade] ??
+												`Hạng ${detail.conditionReport.overallGrade}`}
+										</span>
+									) : null}
 								</div>
+								{detail.conditionReport.declineReason ? (
+									<InlineMessage tone="warning">
+										Lý do từ chối nhận: {detail.conditionReport.declineReason}
+									</InlineMessage>
+								) : null}
+								{detail.conditionReport.discrepancyNote ? (
+									<InlineMessage tone="info">
+										Ghi chú chênh lệch tình trạng: {detail.conditionReport.discrepancyNote}
+									</InlineMessage>
+								) : null}
 								{detail.conditionReport.checks.length ? (
 									<ul className="grid gap-1.5 sm:grid-cols-2">
 										{detail.conditionReport.checks.map((check) => (
-											<li key={check.checkCode} className="flex justify-between rounded border border-border px-2 py-1 text-xs">
-												<span>{CONDITION_CHECK_LABELS[check.checkCode] ?? check.checkCode}</span>
-												<strong>{CONDITION_RESULT_LABELS[check.result] ?? check.result}</strong>
+											<li key={check.checkCode} className="grid gap-0.5 rounded border border-border px-2.5 py-1.5 text-xs">
+												<div className="flex justify-between gap-2">
+													<span>{CONDITION_CHECK_LABELS[check.checkCode] ?? check.checkCode}</span>
+													<strong>{CONDITION_RESULT_LABELS[check.result] ?? check.result}</strong>
+												</div>
+												{check.note ? (
+													<span className="text-[11px] text-muted-foreground">{check.note}</span>
+												) : null}
 											</li>
 										))}
 									</ul>
 								) : null}
-								{detail.conditionReport.photos.length ? (
+								{conditionPhotos.length ? (
 									<div className="grid grid-cols-4 gap-2">
-										{detail.conditionReport.photos.map((photo) => (
-											<div key={photo.id} className="relative aspect-square overflow-hidden rounded border border-border">
+										{conditionPhotos.map((photo, index) => (
+											<button
+												type="button"
+												key={photo.id}
+												onClick={() => setLightboxIndex(index)}
+												className="relative aspect-square overflow-hidden rounded border border-border focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+												aria-label={`Phóng to ảnh kiểm định ${index + 1}`}
+											>
 												<SignedMediaImage
 													src={photo.downloadUrl}
 													alt={`Ảnh ${photo.displayOrder}`}
@@ -539,7 +700,7 @@ export function LabConsignmentItemDialog({
 													sizes="100px"
 													onRefreshUrl={() => void detailQuery.refetch()}
 												/>
-											</div>
+											</button>
 										))}
 									</div>
 								) : null}
@@ -547,8 +708,15 @@ export function LabConsignmentItemDialog({
 						) : null}
 					</div>
 				) : null}
-			</DialogContent>
-		</Dialog>
+			<MediaLightboxDialog
+				items={lightboxItems}
+				activeIndex={lightboxIndex}
+				fallbackTitle={detail?.item.itemName ?? "Biên bản kiểm định"}
+				onIndexChange={setLightboxIndex}
+				onClose={() => setLightboxIndex(null)}
+				onRefreshUrl={() => void detailQuery.refetch()}
+			/>
+		</ResizableSideSheet>
 	);
 }
 
@@ -560,7 +728,7 @@ export function LabSaleHandoverDialog({
 	onClose: () => void;
 }) {
 	const queryClient = useQueryClient();
-	const [saleCode, setSaleCode] = useState(sale?.saleCode ?? "");
+	const [saleCode, setSaleCode] = useState("");
 	const [note, setNote] = useState("");
 	const [photos, setPhotos] = useState<File[]>([]);
 	const [validationError, setValidationError] = useState<string | null>(null);
@@ -576,7 +744,16 @@ export function LabSaleHandoverDialog({
 	function handleSubmit(event: FormEvent<HTMLFormElement>) {
 		event.preventDefault();
 		if (!sale) return;
-		const photoError = validateUploadedImages(photos, 1, 10);
+		const normalizedCode = saleCode.trim();
+		if (!normalizedCode) {
+			setValidationError("Vui lòng nhập mã đối chiếu đơn bán do người mua cung cấp tại quầy.");
+			return;
+		}
+		if (normalizedCode.toLowerCase() !== sale.saleCode.trim().toLowerCase()) {
+			setValidationError("Mã đối chiếu đơn bán không khớp với đơn hàng hiện tại.");
+			return;
+		}
+		const photoError = validateConsignmentImages(photos, 2, 10);
 		if (photoError) {
 			setValidationError(photoError);
 			return;
@@ -584,7 +761,7 @@ export function LabSaleHandoverDialog({
 		setValidationError(null);
 		const formData = new FormData();
 		const payload = {
-			saleCode: saleCode.trim() || undefined,
+			saleCode: normalizedCode,
 			note: note.trim() || undefined,
 		};
 		formData.append("data", new File([JSON.stringify(payload)], "data.json", { type: "application/json" }));
@@ -595,23 +772,39 @@ export function LabSaleHandoverDialog({
 	}
 
 	return (
-		<Dialog open={sale !== null} onOpenChange={(open) => { if (!open) onClose(); }}>
-			<DialogContent className="max-w-lg">
-				<DialogHeader>
-					<DialogTitle>{sale ? `Bàn giao đơn ${sale.saleCode}` : "Xác nhận bàn giao"}</DialogTitle>
-				</DialogHeader>
-				{sale ? (
-					<form onSubmit={handleSubmit} className="grid gap-3 text-sm">
-						<p className="text-xs text-muted-foreground">
-							Thiết bị: <strong>{sale.itemName ?? "Thiết bị ký gửi"}</strong> · Người mua: <strong>{sale.buyerName ?? `#${sale.buyerAccountId}`}</strong> ·{" "}
-							{formatMoney(sale.totalVnd)}
-						</p>
+		<ResizableSideSheet
+			open={sale !== null}
+			onOpenChange={(open) => {
+				if (!open) onClose();
+			}}
+			title={sale ? `Bàn giao đơn ${sale.saleCode}` : "Xác nhận bàn giao"}
+			description={
+				sale
+					? `${sale.itemName ?? "Thiết bị ký gửi"} · Người mua: ${sale.buyerName ?? `#${sale.buyerAccountId}`}`
+					: "Đối chiếu mã đơn bán và tải ảnh bàn giao thiết bị tại quầy."
+			}
+			headerBadge={
+				sale ? (
+					<span className="inline-flex items-center rounded-full border border-border bg-surface-muted px-2.5 py-0.5 text-xs font-semibold text-foreground">
+						{formatMoney(sale.totalVnd)}
+					</span>
+				) : undefined
+			}
+		>
+			{sale ? (
+				<form onSubmit={handleSubmit} className="grid gap-3 text-sm">
+					<p className="text-xs text-muted-foreground">
+						Thiết bị: <strong>{sale.itemName ?? "Thiết bị ký gửi"}</strong> · Người mua: <strong>{sale.buyerName ?? `#${sale.buyerAccountId}`}</strong> ·{" "}
+						{formatMoney(sale.totalVnd)}
+					</p>
 						<label className="grid gap-1">
-							<span>Mã đối chiếu đơn bán (Sale Code)</span>
+							<span>Mã đối chiếu đơn bán (người mua cung cấp tại quầy)</span>
 							<Input
+								required
 								maxLength={20}
 								value={saleCode}
 								onChange={(event) => setSaleCode(event.target.value)}
+								placeholder="Nhập mã đơn bán để xác nhận người nhận"
 							/>
 						</label>
 						<label className="grid gap-1">
@@ -624,7 +817,7 @@ export function LabSaleHandoverDialog({
 							/>
 						</label>
 						<label className="grid gap-1">
-							<span>Ảnh bàn giao tại quầy (1–10 ảnh JPG/PNG)</span>
+							<span>Ảnh bàn giao tại quầy (2–10 ảnh JPG/PNG, tối đa 50 MB tổng)</span>
 							<FilePicker
 								name="photos"
 								multiple
@@ -635,7 +828,7 @@ export function LabSaleHandoverDialog({
 						{validationError ? <InlineMessage tone="error">{validationError}</InlineMessage> : null}
 						{mutation.error ? (
 							<InlineMessage tone="error">
-								{mutation.error instanceof Error ? mutation.error.message : "Không thể ghi nhận bàn giao."}
+								{mapConsignmentErrorMessage(mutation.error)}
 							</InlineMessage>
 						) : null}
 						<div className="flex justify-end gap-2">
@@ -647,8 +840,7 @@ export function LabSaleHandoverDialog({
 							</Button>
 						</div>
 					</form>
-				) : null}
-			</DialogContent>
-		</Dialog>
+			) : null}
+		</ResizableSideSheet>
 	);
 }
