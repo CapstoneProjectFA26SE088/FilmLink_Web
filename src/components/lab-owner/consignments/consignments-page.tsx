@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { InlineMessage } from "@/components/shared/feedback/inline-message";
@@ -9,14 +10,23 @@ import { handoverMethodLabel, paymentMethodLabel } from "@/components/shared/sta
 import { Button } from "@/components/ui/button";
 import {
 	CONSIGNMENT_BOOKING_STATUS_LABELS,
+	CONSIGNMENT_CLOSING_REASON_LABELS,
 	CONSIGNMENT_ITEM_STATUS_LABELS,
 	CONSIGNMENT_ITEM_TYPE_LABELS,
+	CONSIGNMENT_LISTING_STATUS_LABELS,
 	CONSIGNMENT_SALE_STATUS_LABELS,
+	mapConsignmentErrorMessage,
 } from "@/lib/consignment-api";
+import {
+	CONSIGNMENT_LIFECYCLE_GROUPS,
+	getGroupStatuses,
+	type ConsignmentLifecycleGroup,
+} from "@/lib/consignment-hub";
 import {
 	checkInLabConsignmentBooking,
 	fetchLabConsignmentBookings,
 	fetchLabConsignmentItems,
+	fetchLabConsignmentItemsByStatuses,
 	fetchLabConsignmentSales,
 	fetchLabConsignmentSettings,
 	formatDate,
@@ -25,6 +35,8 @@ import {
 	type LabConsignmentSettings,
 	type LabSaleSummary,
 } from "@/lib/lab-owner-api";
+import { formatDateOnly } from "@/lib/format";
+import { cn } from "@/lib/utils";
 import styles from "../lab-owner-pages.module.css";
 import { LabConsignmentItemDialog, LabSaleHandoverDialog } from "./consignment-dialogs";
 
@@ -38,7 +50,7 @@ function ConsignmentSettingsPanel({
 	onSaved: (next: LabConsignmentSettings) => void;
 }) {
 	const [accepting, setAccepting] = useState(settings.isAcceptingConsignments);
-	const [feeRate, setFeeRate] = useState(String(settings.consignmentFeeRate ?? 5));
+	const [feeRate, setFeeRate] = useState(String(settings.consignmentFeeRate ?? 10));
 	const [slotMinutes, setSlotMinutes] = useState(String(settings.slotMinutes));
 	const [capacity, setCapacity] = useState(String(settings.appointmentsPerSlot));
 	const [isDirty, setIsDirty] = useState(false);
@@ -48,7 +60,7 @@ function ConsignmentSettingsPanel({
 		setSyncedUpdatedAt(settings.updatedAt);
 		if (!isDirty) {
 			setAccepting(settings.isAcceptingConsignments);
-			setFeeRate(String(settings.consignmentFeeRate ?? 5));
+			setFeeRate(String(settings.consignmentFeeRate ?? 10));
 			setSlotMinutes(String(settings.slotMinutes));
 			setCapacity(String(settings.appointmentsPerSlot));
 		}
@@ -139,7 +151,7 @@ function ConsignmentSettingsPanel({
 			</div>
 			{mutation.error ? (
 				<InlineMessage tone="error">
-					{mutation.error instanceof Error ? mutation.error.message : "Không thể cập nhật cấu hình ký gửi."}
+					{mapConsignmentErrorMessage(mutation.error)}
 				</InlineMessage>
 			) : null}
 			{mutation.isSuccess ? (
@@ -159,12 +171,16 @@ export function ConsignmentsPage() {
 	const [tab, setTab] = useState<LabConsignmentTab>("bookings");
 	const [bookingDate, setBookingDate] = useState("");
 	const [bookingStatus, setBookingStatus] = useState("");
+	const [itemGroup, setItemGroup] = useState<ConsignmentLifecycleGroup>("ALL");
 	const [itemStatus, setItemStatus] = useState("");
 	const [itemPage, setItemPage] = useState(0);
 	const [saleStatus, setSaleStatus] = useState("");
 	const [salePage, setSalePage] = useState(0);
 	const [selectedItemId, setSelectedItemId] = useState<number | null>(null);
 	const [handoverSale, setHandoverSale] = useState<LabSaleSummary | null>(null);
+
+	const activeGroupStatuses = getGroupStatuses(itemGroup, "lab");
+	const isGroupedMultiQuery = itemGroup !== "ALL" && itemStatus === "";
 
 	const bookingsQuery = useQuery({
 		queryKey: ["lab", "consignments", "bookings", bookingDate, bookingStatus],
@@ -173,6 +189,12 @@ export function ConsignmentsPage() {
 	const itemsQuery = useQuery({
 		queryKey: ["lab", "consignments", "items", itemStatus, itemPage],
 		queryFn: () => fetchLabConsignmentItems(itemStatus || undefined, itemPage, 20),
+		enabled: !isGroupedMultiQuery,
+	});
+	const groupedItemsQuery = useQuery({
+		queryKey: ["lab", "consignments", "items-group", itemGroup, ...activeGroupStatuses],
+		queryFn: () => fetchLabConsignmentItemsByStatuses(activeGroupStatuses, 50),
+		enabled: isGroupedMultiQuery,
 	});
 	const salesQuery = useQuery({
 		queryKey: ["lab", "consignments", "sales", saleStatus, salePage],
@@ -191,7 +213,12 @@ export function ConsignmentsPage() {
 	});
 
 	const bookings = bookingsQuery.data ?? [];
-	const items = itemsQuery.data?.content ?? [];
+	const items = isGroupedMultiQuery
+		? (groupedItemsQuery.data ?? [])
+		: (itemsQuery.data?.content ?? []);
+	const itemsTotalCount = isGroupedMultiQuery
+		? items.length
+		: (itemsQuery.data?.totalElements ?? items.length);
 	const sales = salesQuery.data?.content ?? [];
 
 	return (
@@ -211,7 +238,7 @@ export function ConsignmentsPage() {
 				</div>
 				<div className={styles.stat}>
 					<span>Thiết bị đang quản lý</span>
-					<strong>{itemsQuery.data?.totalElements ?? items.length}</strong>
+					<strong>{itemsTotalCount}</strong>
 				</div>
 				<div className={styles.stat}>
 					<span>Đơn bán ký gửi</span>
@@ -267,7 +294,7 @@ export function ConsignmentsPage() {
 					</div>
 					{checkInMutation.error ? (
 						<InlineMessage tone="error">
-							{checkInMutation.error instanceof Error ? checkInMutation.error.message : "Không thể check-in lịch hẹn."}
+							{mapConsignmentErrorMessage(checkInMutation.error)}
 						</InlineMessage>
 					) : null}
 					{bookingsQuery.isLoading ? (
@@ -325,7 +352,33 @@ export function ConsignmentsPage() {
 							<p>Chọn thiết bị để lập biên bản kiểm định, gửi đề xuất giá hoặc đăng bán công khai.</p>
 						</div>
 					</div>
-					<div className={styles.tools}>
+					<div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+						<div className="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="Nhóm quy trình kho ký gửi">
+							{CONSIGNMENT_LIFECYCLE_GROUPS.map((group) => {
+								const active = itemGroup === group.id;
+								return (
+									<button
+										key={group.id}
+										type="button"
+										role="tab"
+										aria-selected={active}
+										onClick={() => {
+											setItemGroup(group.id);
+											setItemStatus("");
+											setItemPage(0);
+										}}
+										className={cn(
+											"rounded-full border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+											active
+												? "border-brand bg-brand text-brand-foreground"
+												: "border-border bg-surface-muted/60 text-text-secondary hover:text-foreground",
+										)}
+									>
+										{group.labLabel}
+									</button>
+								);
+							})}
+						</div>
 						<select
 							className={styles.select}
 							aria-label="Lọc trạng thái thiết bị"
@@ -335,16 +388,33 @@ export function ConsignmentsPage() {
 								setItemPage(0);
 							}}
 						>
-							<option value="">Tất cả trạng thái</option>
-							{Object.entries(CONSIGNMENT_ITEM_STATUS_LABELS).map(([value, label]) => (
+							<option value="">
+								{itemGroup === "ALL" ? "Tất cả trạng thái" : "Tất cả trạng thái trong nhóm"}
+							</option>
+							{(itemGroup === "ALL"
+								? Object.entries(CONSIGNMENT_ITEM_STATUS_LABELS)
+								: activeGroupStatuses.map((status): [string, string] => [
+										status,
+										CONSIGNMENT_ITEM_STATUS_LABELS[status] ?? status,
+									])
+							).map(([value, label]) => (
 								<option key={value} value={value}>{label}</option>
 							))}
 						</select>
 					</div>
-					{itemsQuery.isLoading ? (
+					{(isGroupedMultiQuery ? groupedItemsQuery.isLoading : itemsQuery.isLoading) ? (
 						<StatePanel variant="loading" rows={3} label="Đang tải danh sách thiết bị…" />
-					) : itemsQuery.error ? (
-						<StatePanel variant="error" title="Không tải được kho thiết bị" description="Vui lòng thử lại." onRetry={() => void itemsQuery.refetch()} />
+					) : (isGroupedMultiQuery ? groupedItemsQuery.error : itemsQuery.error) ? (
+						<StatePanel
+							variant="error"
+							title="Không tải được kho thiết bị"
+							description="Vui lòng thử lại."
+							onRetry={() =>
+								void (isGroupedMultiQuery
+									? groupedItemsQuery.refetch()
+									: itemsQuery.refetch())
+							}
+						/>
 					) : (
 						<div className={styles.tableWrap}>
 							<table className={styles.table}>
@@ -356,19 +426,65 @@ export function ConsignmentsPage() {
 										<tr key={item.id}>
 											<td>
 												<strong>{item.itemName}</strong>
-												<small>{CONSIGNMENT_ITEM_TYPE_LABELS[item.itemType] ?? item.itemType}</small>
+												<small>
+													{CONSIGNMENT_ITEM_TYPE_LABELS[item.itemType] ?? item.itemType}
+													{item.listingId ? (
+														<>
+															{" · "}
+															<Link
+																href={`/marketplace/${item.listingId}`}
+																target="_blank"
+																rel="noopener noreferrer"
+																className="text-brand underline"
+															>
+																Xem tin #{item.listingId}
+															</Link>
+														</>
+													) : null}
+												</small>
 											</td>
 											<td>{item.sellerName ?? `#${item.sellerAccountId ?? "—"}`}</td>
-											<td>{formatMoney(item.agreedPriceVnd ?? item.desiredPriceVnd)}</td>
+											<td className="tabular-nums">
+												<span className="whitespace-nowrap">
+													{formatMoney(item.agreedPriceVnd ?? item.desiredPriceVnd)}
+												</span>
+												{item.pendingOffer ? (
+													<small className="block text-brand whitespace-nowrap">
+														Đề xuất #{item.pendingOffer.roundNumber}:{" "}
+														{formatMoney(item.pendingOffer.priceVnd)} · Hạn{" "}
+														{formatDateOnly(item.pendingOffer.responseDueAt)}
+													</small>
+												) : null}
+												{item.sellerPayoutVnd !== null ? (
+													<small className="block text-emerald-700 dark:text-emerald-300 whitespace-nowrap">
+														Chi trả seller: {formatMoney(item.sellerPayoutVnd)}
+													</small>
+												) : null}
+											</td>
 											<td>{item.grade ? `Hạng ${item.grade}` : "—"}</td>
 											<td>
 												<span className={styles.badge}>
 													{CONSIGNMENT_ITEM_STATUS_LABELS[item.status] ?? item.status}
 												</span>
+												{item.listingStatus ? (
+													<small className="block">
+														Tin: {CONSIGNMENT_LISTING_STATUS_LABELS[item.listingStatus] ?? item.listingStatus}
+													</small>
+												) : null}
+												{item.closingReason ? (
+													<small className="block">
+														{CONSIGNMENT_CLOSING_REASON_LABELS[item.closingReason] ?? item.closingReason}
+													</small>
+												) : null}
 											</td>
 											<td>
-												<Button size="sm" variant="outline" onClick={() => setSelectedItemId(item.id)}>
-													Chi tiết &amp; Xử lý
+												<Button
+													size="sm"
+													variant={selectedItemId === item.id ? "default" : "outline"}
+													aria-pressed={selectedItemId === item.id}
+													onClick={() => setSelectedItemId(item.id)}
+												>
+													{selectedItemId === item.id ? "Đang xử lý" : "Chi tiết & Xử lý"}
 												</Button>
 											</td>
 										</tr>
@@ -378,12 +494,14 @@ export function ConsignmentsPage() {
 									) : null}
 								</tbody>
 							</table>
-							<TablePagination
-								page={itemPage}
-								totalPages={itemsQuery.data?.totalPages ?? 0}
-								hasNext={Boolean(itemsQuery.data?.hasNext)}
-								onPageChange={setItemPage}
-							/>
+							{!isGroupedMultiQuery && itemsQuery.data ? (
+								<TablePagination
+									page={itemPage}
+									totalPages={itemsQuery.data.totalPages}
+									hasNext={Boolean(itemsQuery.data.hasNext)}
+									onPageChange={setItemPage}
+								/>
+							) : null}
 						</div>
 					)}
 				</section>
@@ -441,8 +559,13 @@ export function ConsignmentsPage() {
 											</td>
 											<td>
 												{sale.status === "AWAITING_HANDOVER" ? (
-													<Button size="sm" onClick={() => setHandoverSale(sale)}>
-														Bàn giao thiết bị
+													<Button
+														size="sm"
+														variant={handoverSale?.id === sale.id ? "secondary" : "default"}
+														aria-pressed={handoverSale?.id === sale.id}
+														onClick={() => setHandoverSale(sale)}
+													>
+														{handoverSale?.id === sale.id ? "Đang bàn giao" : "Bàn giao thiết bị"}
 													</Button>
 												) : (
 													"—"
@@ -485,7 +608,12 @@ export function ConsignmentsPage() {
 				)}
 			</section>
 
-			<LabConsignmentItemDialog key={`item-${selectedItemId ?? "none"}`} itemId={selectedItemId} onClose={() => setSelectedItemId(null)} />
+			<LabConsignmentItemDialog
+				key={`item-${selectedItemId ?? "none"}`}
+				itemId={selectedItemId}
+				labFeeRate={settingsQuery.data?.consignmentFeeRate ?? 10}
+				onClose={() => setSelectedItemId(null)}
+			/>
 			<LabSaleHandoverDialog
 				key={`handover-${handoverSale?.id ?? "none"}`}
 				sale={handoverSale}

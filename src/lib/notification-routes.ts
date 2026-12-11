@@ -102,7 +102,7 @@ export function resolveNotificationHref(
 	}
 
 	if (targetType.startsWith("CONSIGNMENT")) {
-		return isLabOwner ? "/lab-owner/consignments" : "/marketplace";
+		return isLabOwner ? "/lab-owner/consignments" : isAdmin ? "/admin/marketplace" : "/marketplace?tab=mine";
 	}
 
 	if (targetType === "ARCHIVE_ROLL") {
@@ -114,7 +114,7 @@ export function resolveNotificationHref(
 	}
 
 	if (targetType === "PAYOUT" || targetType === "COMMISSION_DEBT") {
-		return isLabOwner ? "/lab-owner/settlements" : isAdmin ? "/admin/payments" : "/marketplace";
+		return isLabOwner ? "/lab-owner/settlements" : isAdmin ? "/admin/payments" : "/marketplace?tab=mine";
 	}
 
 	if (targetType === "PAYMENT") {

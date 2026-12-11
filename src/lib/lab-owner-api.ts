@@ -12,6 +12,7 @@ import {
 	ScanPrintProfileRangesResponseSchema,
 } from "@/lib/api-schemas";
 import { buildQuery } from "@/lib/format";
+import { mergeConsignmentItemPages } from "@/lib/consignment-hub";
 import type { ScheduleChange } from "@/lib/schedule-change";
 import type { PaperSurface, ProfileSource, ScanPrintProfile, ScanPrintProfileRanges } from "@/lib/scan-print-profile";
 export class LabOwnerApiError extends Error {
@@ -93,6 +94,19 @@ export function fetchLabConsignmentItems(status?: string, page = 0, size = 20) {
 		{},
 		ConsignmentItemOverviewPageSchema,
 	);
+}
+export async function fetchLabConsignmentItemsByStatuses(
+	statuses: readonly string[],
+	size = 50,
+): Promise<LabConsignmentItemOverview[]> {
+	if (statuses.length === 0) {
+		const page = await fetchLabConsignmentItems(undefined, 0, size);
+		return mergeConsignmentItemPages([page]);
+	}
+	const pages = await Promise.all(
+		statuses.map((status) => fetchLabConsignmentItems(status, 0, size)),
+	);
+	return mergeConsignmentItemPages(pages);
 }
 export function fetchLabConsignmentItem(itemId: number) {
 	return labOwnerApi<LabConsignmentItemDetail>(

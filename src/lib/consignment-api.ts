@@ -1,5 +1,13 @@
 import { z } from "zod";
+import { mergeConsignmentItemPages } from "@/lib/consignment-hub";
 import { buildQuery } from "@/lib/format";
+import {
+  CONSIGNMENT_ERROR_MESSAGES_BY_CODE,
+  computeConsignmentSplitPreview,
+  isAllowedReceiptFile,
+  validateConsignmentImages,
+  type ConsignmentSplitPreview,
+} from "@/lib/consignment-helpers";
 import {
   BuyerSalePageSchema,
   BuyerSaleResponseSchema,
@@ -149,6 +157,54 @@ export const CONSIGNMENT_SALE_STATUS_LABELS: Record<string, string> = {
   RETURNED: "Đã hoàn trả",
 };
 
+export const PRICE_OFFER_STATUS_LABELS: Record<string, string> = {
+  PENDING: "Chờ phản hồi",
+  ACCEPTED: "Đã chấp nhận",
+  COUNTERED: "Đã đề xuất lại",
+  REJECTED: "Đã từ chối",
+  EXPIRED: "Đã hết hạn",
+  WITHDRAWN: "Đã rút đề xuất",
+};
+
+export const PRICE_OFFER_PARTY_LABELS: Record<string, string> = {
+  LAB: "Film Lab",
+  SELLER: "Người gửi",
+};
+
+export const PRICE_OFFER_PURPOSE_LABELS: Record<string, string> = {
+  INITIAL: "Đề xuất ban đầu",
+  PRICE_REDUCTION: "Điều chỉnh giảm giá",
+  EXPIRY_REDUCTION: "Giảm giá cuối kỳ",
+};
+
+export const CONDITION_CONCLUSION_LABELS: Record<string, string> = {
+  ACCEPTED: "Đạt kiểm định",
+  DECLINED: "Từ chối nhận",
+};
+
+export const CONSIGNMENT_LISTING_STATUS_LABELS: Record<string, string> = {
+  DRAFT: "Bản nháp",
+  ON_SALE: "Đang mở bán",
+  LOCKED: "Đang giữ chỗ",
+  SOLD: "Đã bán",
+  HIDDEN: "Đang ẩn",
+  AWAITING_COLLECTION: "Chờ nhận lại",
+  REMOVED: "Đã gỡ tin",
+};
+
+export const CONSIGNMENT_CLOSING_REASON_LABELS: Record<string, string> = {
+  DECLINED_AT_INSPECTION: "Từ chối khi kiểm định",
+  GRADE_DISPUTED: "Chưa thống nhất phân hạng",
+  NEGOTIATION_FAILED: "Thương lượng giá không thành công",
+  WITHDRAWN_BY_SELLER: "Người gửi rút thiết bị",
+  EXPIRED_NO_RESPONSE: "Hết hạn phản hồi đề xuất giá",
+  TAKEN_BACK_AT_EXPIRY: "Nhận lại khi hết hạn ký gửi",
+  REMOVED_BY_MODERATOR: "Đã gỡ bởi quản trị viên",
+  BOOKING_MISSED: "Lịch hẹn bị trễ",
+  RETURNED_BY_BUYER: "Người mua hoàn trả thiết bị",
+  LOST_OR_DAMAGED_AT_LAB: "Thất lạc hoặc hư hỏng tại Lab",
+};
+
 export const consignmentQueryKeys = {
   listings: (params: Record<string, string | number | null | undefined>) =>
     ["consignment-listings", params] as const,
@@ -162,6 +218,9 @@ export const consignmentQueryKeys = {
     ["consignments", "seller-bookings", params] as const,
   sellerItems: (params: Record<string, string | number | null | undefined>) =>
     ["consignments", "seller-items", params] as const,
+  sellerItemsGroup: (group: string, statuses: readonly string[]) =>
+    ["consignments", "seller-items-group", group, ...statuses] as const,
+  sellerPendingOffers: ["consignments", "seller-pending-offers"] as const,
   sellerItemDetail: (id: number) => ["consignments", "seller-item", id] as const,
   sellerSales: (page = 0) => ["consignments", "seller-sales", page] as const,
   buyerSales: (page = 0) => ["consignment-sales", "buyer", page] as const,
@@ -208,31 +267,45 @@ export function filterConsignmentListings(
   });
 }
 
-export function mapConsignmentErrorMessage(error: unknown): string {
+export {
+  computeConsignmentSplitPreview,
+  isAllowedReceiptFile,
+  validateConsignmentImages,
+  type ConsignmentSplitPreview,
+};
+
+function extractErrorCodeAndDetail(error: unknown): { code?: string; message?: string } {
   if (error instanceof PhotographerApiError) {
-    switch (error.code) {
-      case "CONSIGNMENT_NOT_ACCEPTING":
-        return "Film Lab này hiện chưa mở nhận ký gửi.";
-      case "CONSIGNMENT_SLOT_FULL":
-        return "Khung giờ này đã kín lịch. Hãy chọn khung giờ khác.";
-      case "CONSIGNMENT_BOOKING_LIMIT_EXCEEDED":
-        return "Bạn đã đạt giới hạn lịch hẹn ký gửi đang chờ xử lý.";
-      case "CONSIGNMENT_SELF_PURCHASE_FORBIDDEN":
-        return "Bạn không thể tự mua sản phẩm ký gửi của chính mình.";
-      case "CONSIGNMENT_LISTING_UNAVAILABLE":
-      case "CONSIGNMENT_LISTING_NOT_FOUND":
-        return "Sản phẩm vừa có người đặt mua hoặc đã ngừng bán.";
-      case "CONSIGNMENT_OFFER_NOT_FOUND":
-        return "Không tìm thấy đề nghị giá với mã vừa nhập.";
-      case "CONSIGNMENT_STATUS_CONFLICT":
-        return "Trạng thái ký gửi vừa thay đổi. Vui lòng kiểm tra lại.";
-      case "PAYOUT_ACCOUNT_REQUIRED":
-        return "Vui lòng cập nhật tài khoản ngân hàng nhận tiền trước khi chấp nhận ký gửi.";
-      default:
-        return error.message;
+    return { code: error.code, message: error.message };
+  }
+  if (error && typeof error === "object" && "details" in error) {
+    const details = (error as { details?: unknown }).details;
+    if (details && typeof details === "object") {
+      const rec = details as Record<string, unknown>;
+      const code = typeof rec.errorCode === "string" ? rec.errorCode : undefined;
+      const msg =
+        typeof rec.detail === "string" && rec.detail.trim()
+          ? rec.detail
+          : typeof rec.message === "string" && rec.message.trim()
+            ? rec.message
+            : error instanceof Error
+              ? error.message
+              : undefined;
+      return { code, message: msg };
     }
   }
-  return "Không thể kết nối máy chủ ký gửi. Vui lòng thử lại.";
+  if (error instanceof Error) {
+    return { message: error.message };
+  }
+  return {};
+}
+
+export function mapConsignmentErrorMessage(error: unknown): string {
+  const { code, message } = extractErrorCodeAndDetail(error);
+  if (code && code in CONSIGNMENT_ERROR_MESSAGES_BY_CODE) {
+    return CONSIGNMENT_ERROR_MESSAGES_BY_CODE[code];
+  }
+  return message || "Không thể kết nối máy chủ ký gửi. Vui lòng thử lại.";
 }
 
 export const consignmentApi = {
@@ -301,3 +374,17 @@ export const consignmentApi = {
   updatePayoutAccount: (payload: UpdatePayoutAccountInput) =>
     requestAuth("me/payout-account", PayoutAccountSchema, jsonInit("PUT", payload)),
 };
+
+export async function fetchSellerItemsByStatuses(
+  statuses: readonly string[],
+  size = 50,
+): Promise<ConsignmentItemOverview[]> {
+  if (statuses.length === 0) {
+    const page = await consignmentApi.sellerItems({ page: 0, size });
+    return mergeConsignmentItemPages([page]);
+  }
+  const pages = await Promise.all(
+    statuses.map((status) => consignmentApi.sellerItems({ status, page: 0, size })),
+  );
+  return mergeConsignmentItemPages(pages);
+}

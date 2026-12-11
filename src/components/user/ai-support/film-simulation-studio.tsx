@@ -290,7 +290,7 @@ export function FilmSimulationStudio() {
 			<div className="rounded-xl border border-border bg-surface p-5">
 				<div className="mb-4 flex flex-wrap items-start justify-between gap-3">
 					<div>
-						<p className="eyebrow">GIẢ LẬP MÀU FILM (F-25 · BR-70)</p>
+						<p className="eyebrow">GIẢ LẬP MÀU FILM</p>
 						<h2 className="mt-1 text-xl font-semibold">Phòng thử màu phim tất định</h2>
 						<p className="mt-1 text-sm text-muted-foreground">
 							Tải ảnh JPG/PNG (tối đa 10 MB) để xem trước màu sắc, đường cong tông, hạt và khung crop theo dòng

@@ -2,17 +2,11 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { ArrowLeft, ChevronLeft, ChevronRight, Copy, Download, ExternalLink, Images } from "lucide-react";
+import { ArrowLeft, Copy, Download, Images } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
-import {
-	Dialog,
-	DialogContent,
-	DialogDescription,
-	DialogHeader,
-	DialogTitle,
-} from "@/components/ui/dialog";
 import { InlineMessage } from "@/components/shared/feedback/inline-message";
 import { StatePanel } from "@/components/shared/feedback/state-panel";
+import { MediaLightboxDialog } from "@/components/shared/media/media-lightbox-dialog";
 import { SignedMediaImage } from "@/components/shared/media/signed-media-image";
 import { formatDate, formatFileSize, shortSha256 } from "@/lib/format";
 import { useUserWorkspace } from "../user-workspace";
@@ -224,10 +218,6 @@ export function PhotographerArchiveDetail({ archiveRollId }: { archiveRollId: nu
 	}
 
 	const fullResolutionLink = isSafeHttpUrl(roll.fullResolutionLink) ? roll.fullResolutionLink : null;
-	const activePreview =
-		lightboxIndex !== null && lightboxIndex >= 0 && lightboxIndex < roll.previews.length
-			? roll.previews[lightboxIndex]
-			: null;
 
 	return (
 		<section className="subpage-section">
@@ -354,82 +344,21 @@ export function PhotographerArchiveDetail({ archiveRollId }: { archiveRollId: nu
 				/>
 			)}
 
-			<Dialog
-				open={activePreview !== null}
-				onOpenChange={(open) => {
-					if (!open) setLightboxIndex(null);
-				}}
-			>
-				<DialogContent className="sm:max-w-3xl">
-					<DialogHeader>
-						<DialogTitle>
-							{activePreview
-								? `Khung ${activePreview.frameNumber} · ${roll.filmStockName || "Cuộn phim"}`
-								: "Ảnh xem trước"}
-						</DialogTitle>
-						<DialogDescription>
-							{activePreview
-								? `${activePreview.widthPx}×${activePreview.heightPx} px · ${formatFileSize(activePreview.sizeBytes)} · SHA-256 ${shortSha256(activePreview.checksumSha256)} · ${roll.orderCode}`
-								: ""}
-						</DialogDescription>
-					</DialogHeader>
-					{activePreview ? (
-						<div className="flex flex-col gap-3">
-							<div className="relative h-80 w-full overflow-hidden rounded-lg border border-border bg-surface-muted sm:h-96">
-								<SignedMediaImage
-									src={activePreview.url}
-									alt={`Ảnh khung ${activePreview.frameNumber}`}
-									className="absolute inset-0"
-									imgClassName="object-contain"
-									sizes="(max-width: 760px) 100vw, 760px"
-									fallback={
-										<div className="flex h-full items-center justify-center text-muted-foreground">
-											<Images className="size-8" aria-hidden="true" />
-										</div>
-									}
-									onRefreshUrl={load}
-								/>
-							</div>
-							<div className="flex flex-wrap items-center justify-between gap-2">
-								<div className="flex items-center gap-2">
-									<Button
-										type="button"
-										variant="outline"
-										size="sm"
-										disabled={lightboxIndex === 0}
-										onClick={() => setLightboxIndex((idx) => (idx && idx > 0 ? idx - 1 : 0))}
-									>
-										<ChevronLeft className="size-4" /> Khung trước
-									</Button>
-									<Button
-										type="button"
-										variant="outline"
-										size="sm"
-										disabled={lightboxIndex === null || lightboxIndex + 1 >= roll.previews.length}
-										onClick={() =>
-											setLightboxIndex((idx) =>
-												idx !== null && idx + 1 < roll.previews.length ? idx + 1 : idx,
-											)
-										}
-									>
-										Khung sau <ChevronRight className="size-4" />
-									</Button>
-								</div>
-								{isSafeHttpUrl(activePreview.url) ? (
-									<a
-										href={activePreview.url}
-										target="_blank"
-										rel="noopener noreferrer"
-										className={buttonVariants({ size: "sm", variant: "outline" })}
-									>
-										<ExternalLink className="size-4" aria-hidden="true" /> Mở tab mới
-									</a>
-								) : null}
-							</div>
-						</div>
-					) : null}
-				</DialogContent>
-			</Dialog>
+			<MediaLightboxDialog
+				items={roll.previews.map((preview) => ({
+					src: preview.url,
+					alt: `Ảnh khung ${preview.frameNumber}`,
+					title: `Khung ${preview.frameNumber} · ${roll.filmStockName || "Cuộn phim"}`,
+					meta: `${preview.widthPx}×${preview.heightPx} px · ${formatFileSize(preview.sizeBytes)} · SHA-256 ${shortSha256(preview.checksumSha256)} · ${roll.orderCode}`,
+				}))}
+				activeIndex={lightboxIndex}
+				fallbackTitle="Ảnh xem trước"
+				prevLabel="Khung trước"
+				nextLabel="Khung sau"
+				onIndexChange={setLightboxIndex}
+				onClose={() => setLightboxIndex(null)}
+				onRefreshUrl={load}
+			/>
 		</section>
 	);
 }

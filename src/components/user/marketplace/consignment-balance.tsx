@@ -2,7 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Building2, CheckCircle2, CircleDollarSign } from "lucide-react";
+import { Building2, CheckCircle2, CircleDollarSign } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -25,8 +25,12 @@ function PayoutAccountEditor({
 	onSaved: (saved: PayoutAccount) => void;
 }) {
 	const [bankName, setBankName] = useState(initialAccount?.bankName ?? "");
-	const [bankAccountNumber, setBankAccountNumber] = useState(initialAccount?.bankAccountNumber ?? "");
-	const [accountHolderName, setAccountHolderName] = useState(initialAccount?.accountHolderName ?? "");
+	const [bankAccountNumber, setBankAccountNumber] = useState(
+		initialAccount?.bankAccountNumber ?? "",
+	);
+	const [accountHolderName, setAccountHolderName] = useState(
+		initialAccount?.accountHolderName ?? "",
+	);
 	const [saving, setSaving] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 	const [savedNotice, setSavedNotice] = useState<string | null>(null);
@@ -70,21 +74,9 @@ function PayoutAccountEditor({
 	}
 
 	return (
-		<form onSubmit={(event) => void handleSubmit(event)} className="mt-4 grid gap-4 rounded-xl border border-border bg-surface p-5">
-			<div className="flex items-center justify-between gap-2">
-				<div className="flex items-center gap-2 font-semibold">
-					<Building2 className="size-4 text-brand" aria-hidden="true" />
-					<span>{initialAccount ? "Cập nhật tài khoản nhận tiền" : "Thiết lập tài khoản nhận tiền"}</span>
-				</div>
-				{initialAccount?.updatedAt ? (
-					<small className="text-xs text-muted-foreground">
-						Cập nhật: {formatDate(initialAccount.updatedAt)}
-					</small>
-				) : null}
-			</div>
-
-			<div className="grid gap-3 sm:grid-cols-2">
-				<label className="grid gap-1 text-sm">
+		<form onSubmit={(event) => void handleSubmit(event)} className="grid gap-4">
+			<div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+				<label className="grid gap-1.5 text-sm font-medium text-foreground">
 					<span>Tên ngân hàng</span>
 					<Input
 						required
@@ -92,9 +84,10 @@ function PayoutAccountEditor({
 						value={bankName}
 						onChange={(event) => setBankName(event.target.value)}
 						placeholder="Ví dụ: Vietcombank, Techcombank..."
+						className="h-11"
 					/>
 				</label>
-				<label className="grid gap-1 text-sm">
+				<label className="grid gap-1.5 text-sm font-medium text-foreground">
 					<span>Số tài khoản</span>
 					<Input
 						required
@@ -104,9 +97,10 @@ function PayoutAccountEditor({
 						value={bankAccountNumber}
 						onChange={(event) => setBankAccountNumber(event.target.value)}
 						placeholder="0123456789"
+						className="h-11 tabular-nums"
 					/>
 				</label>
-				<label className="grid gap-1 text-sm sm:col-span-2">
+				<label className="grid gap-1.5 text-sm font-medium text-foreground sm:col-span-2">
 					<span>Tên chủ tài khoản</span>
 					<Input
 						required
@@ -115,6 +109,7 @@ function PayoutAccountEditor({
 						value={accountHolderName}
 						onChange={(event) => setAccountHolderName(event.target.value)}
 						placeholder="NGUYEN VAN AN"
+						className="h-11"
 					/>
 				</label>
 			</div>
@@ -123,13 +118,14 @@ function PayoutAccountEditor({
 			{savedNotice ? (
 				<InlineMessage tone="success">
 					<span className="inline-flex items-center gap-1.5">
-						<CheckCircle2 className="size-4" aria-hidden="true" /> {savedNotice}
+						<CheckCircle2 className="size-4 shrink-0" aria-hidden="true" />{" "}
+						{savedNotice}
 					</span>
 				</InlineMessage>
 			) : null}
 
-			<div className="flex justify-end">
-				<Button type="submit" disabled={saving}>
+			<div className="flex justify-end border-t border-border pt-4">
+				<Button type="submit" disabled={saving} className="rounded-full px-5">
 					{saving ? "Đang lưu…" : "Lưu tài khoản ngân hàng"}
 				</Button>
 			</div>
@@ -137,7 +133,7 @@ function PayoutAccountEditor({
 	);
 }
 
-export function ConsignmentBalance({ onBack }: { onBack: () => void }) {
+export function ConsignmentBalance() {
 	const queryClient = useQueryClient();
 	const payoutQuery = useQuery({
 		queryKey: consignmentQueryKeys.payoutAccount,
@@ -145,32 +141,46 @@ export function ConsignmentBalance({ onBack }: { onBack: () => void }) {
 	});
 
 	return (
-		<section className="subpage-section marketplace-section">
-			<p className="eyebrow">CHỢ KÝ GỬI · THANH TOÁN CHO NGƯỜI BÁN</p>
-			<div className="subpage-title-row">
-				<div>
-					<h1>Tài khoản nhận tiền ký gửi</h1>
-					<p>Thông tin ngân hàng dùng để FilmLink chi trả sau khi đơn hàng bán thành công.</p>
+		<section className="flex flex-col gap-5">
+			<div className="flex flex-wrap items-start justify-between gap-3 border-b border-border pb-4">
+				<div className="flex items-start gap-3">
+					<span className="inline-flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-brand">
+						<Building2 className="size-5" aria-hidden="true" />
+					</span>
+					<div>
+						<h2 className="text-lg font-semibold text-foreground">
+							Tài khoản nhận tiền ký gửi
+						</h2>
+						<p className="mt-0.5 text-sm text-text-secondary">
+							Thông tin ngân hàng dùng để FilmLink chi trả sau khi đơn hàng bán thành công.
+						</p>
+					</div>
 				</div>
-				<Button type="button" variant="outline" onClick={onBack}>
-					<ArrowLeft data-icon="inline-start" /> Quay lại
-				</Button>
+				{payoutQuery.data?.updatedAt ? (
+					<small className="text-xs text-text-muted tabular-nums">
+						Cập nhật: {formatDate(payoutQuery.data.updatedAt)}
+					</small>
+				) : null}
 			</div>
 
-			<div className="marketplace-balance-note">
-				<CircleDollarSign aria-hidden="true" />
+			<div className="flex items-start gap-3 rounded-xl border border-border bg-surface-muted p-4 text-sm">
+				<CircleDollarSign className="mt-0.5 size-5 shrink-0 text-brand" aria-hidden="true" />
 				<div>
-					<strong>Quy tắc chi trả tiền ký gửi</strong>
-					<p>Tiền bán hàng được đối soát và chuyển khoản sau khi kết thúc thời hạn kiểm tra/hoàn trả 7 ngày.</p>
+					<strong className="font-semibold text-foreground">
+						Quy tắc chi trả tiền ký gửi
+					</strong>
+					<p className="mt-0.5 text-xs leading-relaxed text-text-secondary">
+						Tiền bán hàng được đối soát và chuyển khoản sau khi kết thúc thời hạn kiểm tra/hoàn trả 7 ngày.
+					</p>
 				</div>
 			</div>
 
 			{payoutQuery.isLoading ? (
-				<div className="mt-4 space-y-3">
+				<div className="space-y-3">
 					<Skeleton className="h-44 w-full rounded-xl" />
 				</div>
 			) : payoutQuery.isError ? (
-				<InlineMessage tone="error" className="mt-4">
+				<InlineMessage tone="error">
 					{mapConsignmentErrorMessage(payoutQuery.error)}
 				</InlineMessage>
 			) : (
