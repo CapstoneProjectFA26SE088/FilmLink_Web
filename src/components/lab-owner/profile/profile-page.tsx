@@ -1,5 +1,6 @@
 "use client";
 
+import { MediaThumbnailGallery } from "@/components/shared/media/media-thumbnail-gallery";
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
@@ -213,17 +214,18 @@ export function ProfilePage() {
 		</section>
 		<section className={styles.panel}><div className={styles.panelHeader}><div><h2>Ảnh mẫu</h2><p>JPG hoặc PNG, tối đa 10 MB mỗi ảnh và tối đa 20 ảnh.</p></div><span>{lab?.images?.length ?? 0}/20 ảnh</span></div><div className={styles.detailBody}>
 			<form className={styles.fieldGrid} onSubmit={uploadImage}><label className={styles.fieldLabel}>Chọn ảnh<input className={styles.field} name="file" type="file" accept="image/jpeg,image/png" required disabled={!lab || imageBusy || (lab?.images?.length ?? 0) >= 20} /></label><div className={styles.dialogActions}><Button type="submit" disabled={!lab || imageBusy || (lab?.images?.length ?? 0) >= 20}>{imageBusy ? "Đang xử lý…" : "Tải ảnh lên"}</Button></div></form>
-			{lab?.images?.length ? <div className="mt-5 grid grid-cols-2 gap-4 md:grid-cols-3">
-				{lab.images.map((image) => <figure key={image.id} className="overflow-hidden rounded-xl border">
-					<a href={image.url} target="_blank" rel="noreferrer" aria-label={`Mở ảnh mẫu ${image.displayOrder} ở kích thước đầy đủ`}>
-						{/* eslint-disable-next-line @next/next/no-img-element -- lab images come from arbitrary backend URLs */}
-						<img src={image.url} alt={`Ảnh mẫu ${image.displayOrder} của ${lab.labName ?? "Film Lab"}`} className="aspect-[4/3] w-full object-cover" />
-					</a>
-					<figcaption className="flex items-center justify-between p-3 text-sm">
-						<span>Ảnh {image.displayOrder}</span>
-						<Button type="button" variant="outline" size="sm" disabled={imageBusy} aria-label={`Xóa ảnh mẫu ${image.displayOrder}`} onClick={() => deleteImage(image.id)}>Xóa</Button>
-					</figcaption>
-				</figure>)}
+			{lab?.images?.length ? <div className="mt-5">
+				<MediaThumbnailGallery
+					className="grid-cols-2 gap-4 md:grid-cols-3"
+					items={lab.images.map((image) => ({
+						key: image.id,
+						src: image.url,
+						alt: `Ảnh mẫu ${image.displayOrder} của ${lab.labName ?? "Film Lab"}`,
+						title: `Ảnh mẫu ${image.displayOrder}`,
+						caption: `Ảnh ${image.displayOrder}`,
+						footer: <Button type="button" variant="outline" size="sm" disabled={imageBusy} aria-label={`Xóa ảnh mẫu ${image.displayOrder}`} onClick={() => deleteImage(image.id)}>Xóa</Button>,
+					}))}
+				/>
 			</div> : <StatePanel variant="empty" className="mt-5" title="Chưa có ảnh mẫu" description="Tải lên ảnh scan hoặc ảnh cơ sở để khách hình dung chất lượng dịch vụ của lab." />}
 		</div></section>
 		<DefaultProfilePanel enabled={Boolean(lab)} />

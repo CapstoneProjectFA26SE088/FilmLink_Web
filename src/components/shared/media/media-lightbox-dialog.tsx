@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect } from "react";
-import { ChevronLeft, ChevronRight, ExternalLink, Images } from "lucide-react";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { ChevronLeft, ChevronRight, Images } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import {
 	Dialog,
 	DialogContent,
@@ -11,13 +11,15 @@ import {
 	DialogTitle,
 } from "@/components/ui/dialog";
 import { SignedMediaImage } from "@/components/shared/media/signed-media-image";
-import { isSafeHttpUrl } from "@/lib/photographer-api";
+import { MediaDownloadButton } from "@/components/shared/media/media-download-button";
 
 export type MediaLightboxItem = {
 	src: string | null | undefined;
 	alt: string;
 	title?: string | null;
 	meta?: string | null;
+	/** Set only for files the signed-in user produced; enables in-app download. */
+	downloadName?: string | null;
 };
 
 type MediaLightboxDialogProps = {
@@ -63,8 +65,6 @@ export function MediaLightboxDialog({
 		window.addEventListener("keydown", handleKeyDown);
 		return () => window.removeEventListener("keydown", handleKeyDown);
 	}, [items.length, onIndexChange, safeIndex]);
-
-	const safeExternalUrl = activeItem && activeItem.src && isSafeHttpUrl(activeItem.src) ? activeItem.src : null;
 
 	return (
 		<Dialog
@@ -126,15 +126,12 @@ export function MediaLightboxDialog({
 									</>
 								) : null}
 							</div>
-							{safeExternalUrl ? (
-								<a
-									href={safeExternalUrl}
-									target="_blank"
-									rel="noopener noreferrer"
-									className={buttonVariants({ size: "sm", variant: "outline" })}
-								>
-									<ExternalLink className="size-4" aria-hidden="true" /> Mở tab mới
-								</a>
+							{activeItem.src && activeItem.downloadName ? (
+								<MediaDownloadButton
+									key={activeItem.src}
+									url={activeItem.src}
+									filename={activeItem.downloadName}
+								/>
 							) : null}
 						</div>
 					</div>

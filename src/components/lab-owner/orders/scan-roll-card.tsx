@@ -3,6 +3,7 @@
 import type { ChangeEvent } from "react";
 import { FilePicker } from "@/components/shared/feedback/file-picker";
 import { Button } from "@/components/ui/button";
+import { MediaThumbnailGallery } from "@/components/shared/media/media-thumbnail-gallery";
 import { RollStatusBadge } from "@/components/shared/status/status-badge";
 import { safeHttpUrl, type FilmRoll, type ScanFile } from "@/lib/lab-owner-api";
 import styles from "../lab-owner-pages.module.css";
@@ -39,19 +40,12 @@ export function ScanRollCard({ roll, filmName, disabled, busy, selectedCount, up
 				{uploaded?.length ? (
 					<div className={styles.notice}>
 						<span>{uploaded.length} ảnh xem trước hiện có:</span>
-						<div className="grid grid-cols-[repeat(auto-fill,minmax(7rem,1fr))] gap-2">
-							{uploaded.map((item) => {
-								const url = safeHttpUrl(item.url);
+						<MediaThumbnailGallery
+							items={uploaded.map((item) => {
 								const caption = `Khung ${item.frameNumber} (${item.widthPx}×${item.heightPx})`;
-								return url
-									? <a className={styles.inlineLink} key={item.id} href={url} target="_blank" rel="noreferrer" title={caption}>
-										{/* eslint-disable-next-line @next/next/no-img-element */}
-										<img src={url} alt={`Ảnh xem trước ${caption}`} loading="lazy" className="aspect-[3/2] w-full rounded-md border object-cover" />
-										<small>{caption}</small>
-									</a>
-									: <span key={item.id}>{caption}</span>;
+								return { key: item.id, src: safeHttpUrl(item.url), alt: `Ảnh xem trước ${caption}`, title: caption, caption };
 							})}
-						</div>
+						/>
 					</div>
 				) : (roll.previewScanCount ?? 0) > 0 ? (
 					<p role="status" className={styles.demoNote}>Đã lưu {roll.previewScanCount} ảnh. Hiện chưa thể tải lại danh sách ảnh trên màn hình này; bạn không cần tải lại các ảnh đã lưu.</p>

@@ -73,6 +73,7 @@ const contentSecurityPolicy = [
   `img-src ${Array.from(imgSources).join(" ")}`,
   "font-src 'self' data:",
   `connect-src ${Array.from(connectSources).join(" ")}`,
+  "frame-src 'self' blob:",
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",
