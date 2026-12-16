@@ -270,6 +270,11 @@ export function LabApplicationForm() {
 			filmProcessIds: form.getAll("filmProcessIds").map(Number),
 			filmFormatIds: form.getAll("filmFormatIds").map(Number),
 		}
+		if (!data.addressLine.trim() || !data.province || !data.district) {
+			setError("Vui lòng nhập số nhà, tên đường và chọn Tỉnh/Thành phố, Phường/Xã.")
+			setPending(false)
+			return
+		}
 		const missingGroups = [
 			!data.serviceTypeIds.length && "loại dịch vụ",
 			!data.filmProcessIds.length && "quy trình",
