@@ -11,6 +11,11 @@ import {
 	FilmLabSummaryPageSchema,
 	FilmStockSchema,
 	FilmSimulationResponseSchema,
+	FilmLabComparisonSchema,
+	GeocodeSchema,
+	LabRecommendationResponseSchema,
+	NegativeConversionPageSchema,
+	NegativeConversionSchema,
 	OrderDetailSchema,
 	OrderPaymentRecordSchema,
 	OrderQuoteSchema,
@@ -112,6 +117,11 @@ export type ArchiveRoll = z.infer<typeof ArchiveRollSchema>;
 export type SimulationFormatPreset = z.infer<typeof SimulationFormatPresetSchema>;
 export type SimulationFilmStock = z.infer<typeof SimulationFilmStockSchema>;
 export type FilmSimulation = z.infer<typeof FilmSimulationResponseSchema>;
+export type NegativeConversion = z.infer<typeof NegativeConversionSchema>;
+export type NegativeFilmType = NegativeConversion["filmType"];
+export type LabRecommendations = z.infer<typeof LabRecommendationResponseSchema>;
+export type FilmLabComparison = z.infer<typeof FilmLabComparisonSchema>;
+export type Geocode = z.infer<typeof GeocodeSchema>;
 export type Citation = { articleId: number; title: string };
 export type ChatMessage = z.infer<typeof ChatMessageSchema>;
 export type ChatAnswer = z.infer<typeof ChatAnswerSchema>;
@@ -224,6 +234,27 @@ export const photographerApi = {
 		});
 	},
 	simulation: (id: number) => request(`ai/simulations/${id}`, FilmSimulationResponseSchema),
+	negativeConversions: (page = 0) =>
+		request(`ai/negative-conversions${query({ page, size: 12 })}`, NegativeConversionPageSchema),
+	negativeConversion: (id: number) => request(`ai/negative-conversions/${id}`, NegativeConversionSchema),
+	createNegativeConversion: ({ file, filmType }: { file: File; filmType: NegativeFilmType }) => {
+		const formData = new FormData();
+		formData.append("filmType", filmType);
+		formData.append("file", file, file.name);
+		return request("ai/negative-conversions", NegativeConversionSchema, { method: "POST", body: formData });
+	},
+	saveNegativeConversion: (id: number, balance: { temperature: number; tint: number }) =>
+		request(`ai/negative-conversions/${id}/save`, NegativeConversionSchema, json(balance)),
+	labRecommendations: (params: Record<string, string | number | null | undefined>) =>
+		request(`ai/lab-recommendations${query(params)}`, LabRecommendationResponseSchema),
+	compareLabs: (ids: number[], coords?: { lat: number; lng: number } | null) =>
+		request(
+			`public/film-labs/compare${query({ ids: ids.join(","), lat: coords?.lat, lng: coords?.lng })}`,
+			FilmLabComparisonSchema,
+		),
+	geocodeForward: (address: string) => request(`delivery/geocoding/forward${query({ address })}`, GeocodeSchema),
+	geocodeReverse: (lat: number, lng: number) =>
+		request(`delivery/geocoding/reverse${query({ lat, lng })}`, GeocodeSchema),
 	labs: (params: Record<string, string | number | null | undefined>) =>
 		request(`public/film-labs${query(params)}`, FilmLabSummaryPageSchema),
 	lab: (id: number) => request(`public/film-labs/${id}`, FilmLabSchema),
