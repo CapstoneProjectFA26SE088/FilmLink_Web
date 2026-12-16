@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { matchProvince, matchWard, parseFormattedAddress } from "../src/lib/address.ts";
+import { addressKey, isInVietnam, matchProvince, matchWard, parseFormattedAddress } from "../src/lib/address.ts";
 
 const units = JSON.parse(readFileSync(new URL("../src/data/vn-admin-units.json", import.meta.url), "utf8"));
 
@@ -38,4 +38,17 @@ test("keeps unmatched parts in the street line for manual selection", () => {
 		province: "Hồ Chí Minh",
 	});
 	assert.deepEqual(parseFormattedAddress(units, "Somewhere"), { addressLine: "Somewhere", district: "", province: "" });
+});
+
+test("rejects coordinates outside Vietnam, including swapped values", () => {
+	assert.equal(isInVietnam(10.7769, 106.7009), true);
+	assert.equal(isInVietnam(8.64, 111.92), true);
+	assert.equal(isInVietnam(106.7009, 10.7769), false);
+	assert.equal(isInVietnam(35.68, 139.69), false);
+});
+
+test("an address key changes only when the address really changes", () => {
+	const address = { addressLine: "20 Lê Lợi", district: "Phường Sài Gòn", province: "Hồ Chí Minh" };
+	assert.equal(addressKey(address), addressKey({ ...address, addressLine: " 20  Lê Lợi " }));
+	assert.notEqual(addressKey(address), addressKey({ ...address, addressLine: "22 Lê Lợi" }));
 });

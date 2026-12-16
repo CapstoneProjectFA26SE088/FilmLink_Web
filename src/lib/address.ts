@@ -72,3 +72,13 @@ export function parseFormattedAddress(units: readonly ProvinceUnit[], formatted:
 	const addressLine = parts.slice(0, wardIndex >= 0 ? wardIndex : provinceIndex).join(", ");
 	return { addressLine, district: ward, province: province.name };
 }
+
+/** Identifies the address a pair of coordinates was taken for. */
+export function addressKey({ addressLine, district, province }: AddressValue) {
+	return [addressLine, district, province].map(canonical).join("|");
+}
+
+/** Includes the Hoàng Sa and Trường Sa special zones; still catches swapped latitude/longitude. */
+export function isInVietnam(latitude: number, longitude: number) {
+	return latitude >= 6 && latitude <= 24 && longitude >= 102 && longitude <= 118;
+}
