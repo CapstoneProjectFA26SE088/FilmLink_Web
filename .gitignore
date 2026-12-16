@@ -51,6 +51,7 @@ skills-lock.json
 /tests/*
 !/tests/film-stock-compatibility.test.mjs
 !/tests/schedule-change.test.mjs
+!/tests/address.test.mjs
 
 #artifacts
 /artifacts/

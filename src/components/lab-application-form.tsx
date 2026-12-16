@@ -1,5 +1,7 @@
 "use client"
 
+import { AddressFields } from "@/components/shared/address/address-fields"
+import type { AddressValue } from "@/lib/address"
 import Link from "next/link"
 import { useCallback, useEffect, useRef, useState, type FormEvent, type Ref } from "react"
 import { ArrowLeft, CheckCircle2, Copy, FileSearch, FlaskConical, Upload } from "lucide-react"
@@ -153,8 +155,19 @@ function ApplicationResult({ application, copyState, onCopy, resultRef }: Applic
 	)
 }
 
+const EMPTY_ADDRESS: AddressValue = { addressLine: "", district: "", province: "" }
+
 export function LabApplicationForm() {
 	const [mode, setMode] = useState<Mode>("apply")
+	const [address, setAddress] = useState<AddressValue>(EMPTY_ADDRESS)
+	const [signedIn, setSignedIn] = useState(false)
+
+	// Google address lookup requires a session; anonymous applicants pick from the lists.
+	useEffect(() => {
+		fetch("/api/auth/me", { cache: "no-store" })
+			.then((response) => setSignedIn(response.ok))
+			.catch(() => setSignedIn(false))
+	}, [])
 	const [selectedFiles, setSelectedFiles] = useState<string[]>([])
 	const [catalogs, setCatalogs] = useState<Catalogs>(EMPTY_CATALOGS)
 	const [catalogStatus, setCatalogStatus] = useState<CatalogStatus>("loading")
@@ -248,9 +261,9 @@ export function LabApplicationForm() {
 		const data = {
 			labName: form.get("labName"),
 			taxCode: form.get("taxCode"),
-			addressLine: form.get("addressLine"),
-			district: form.get("district"),
-			province: form.get("province"),
+			addressLine: address.addressLine,
+			district: address.district,
+			province: address.province,
 			contactEmail: form.get("contactEmail"),
 			contactPhone: form.get("contactPhone"),
 			serviceTypeIds: form.getAll("serviceTypeIds").map(Number),
@@ -282,6 +295,7 @@ export function LabApplicationForm() {
 			saveLastSubmit(Date.now())
 			showResult(created)
 			formElement.reset()
+			setAddress(EMPTY_ADDRESS)
 			setSelectedFiles([])
 		} catch (reason) {
 			setError(errorMessage(reason, "Không gửi được hồ sơ."))
@@ -341,9 +355,14 @@ export function LabApplicationForm() {
 								</label>
 								<label>Email liên hệ<Input name="contactEmail" type="email" maxLength={255} required /></label>
 								<label>Số điện thoại<Input name="contactPhone" type="tel" minLength={9} maxLength={15} required /></label>
-								<label className="wide">Địa chỉ<Input name="addressLine" maxLength={255} required /></label>
-								<label>Quận/Huyện<Input name="district" maxLength={100} required /></label>
-								<label>Tỉnh/Thành phố<Input name="province" maxLength={100} required /></label>
+								<AddressFields
+									idPrefix="lab-application-address"
+									value={address}
+									onChange={setAddress}
+									geocoding={signedIn}
+									labelClassName=""
+									wideClassName="wide"
+								/>
 							</div>
 						</section>
 
