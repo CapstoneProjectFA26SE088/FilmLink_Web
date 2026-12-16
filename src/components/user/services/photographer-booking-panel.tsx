@@ -613,6 +613,7 @@ export function PhotographerBookingPanel({
 									idPrefix="pickup-address"
 									required={false}
 									labelClassName="service-order-field"
+									wideClassName="col-span-full"
 									value={{ addressLine: pickup.address, district: pickup.district, province: pickup.province }}
 									onChange={(next) =>
 										setPickup((current) => ({

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ChangeEvent } from "react";
 import { LoaderCircle, LocateFixed, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -121,16 +121,20 @@ export function AddressFields({
 		<>
 			<label className={`${labelClassName} ${wideClassName}`} htmlFor={`${idPrefix}-line`}>
 				Số nhà, tên đường
-				<Input
-					id={`${idPrefix}-line`}
-					className={inputClassName}
-					autoComplete="street-address"
-					maxLength={255}
-					required={required}
-					disabled={disabled}
-					value={value.addressLine}
-					onChange={(event) => onChange({ ...value, addressLine: event.target.value })}
-				/>
+				{(() => {
+					const props = {
+						id: `${idPrefix}-line`,
+						className: inputClassName,
+						autoComplete: "street-address",
+						maxLength: 255,
+						required,
+						disabled,
+						value: value.addressLine,
+						onChange: (event: ChangeEvent<HTMLInputElement>) => onChange({ ...value, addressLine: event.target.value }),
+					};
+					// A form that styles its own fields gets a plain input so all of them match.
+					return inputClassName ? <input {...props} /> : <Input {...props} />;
+				})()}
 			</label>
 			{geocoding ? (
 				<div className={`flex flex-wrap items-center gap-2 ${wideClassName}`} style={{ gridColumn: "1 / -1" }}>
