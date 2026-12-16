@@ -3,9 +3,11 @@
 import Image from "next/image";
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Columns2, ExternalLink, Film, LoaderCircle, RefreshCw, Sparkles, Upload } from "lucide-react";
+import { Columns2, Film, LoaderCircle, RefreshCw, Sparkles, Upload } from "lucide-react";
 import { InlineMessage } from "@/components/shared/feedback/inline-message";
 import { FilePicker } from "@/components/shared/feedback/file-picker";
+import { MediaDownloadButton } from "@/components/shared/media/media-download-button";
+import { MediaLightboxDialog } from "@/components/shared/media/media-lightbox-dialog";
 import { SignedMediaImage } from "@/components/shared/media/signed-media-image";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -75,6 +77,7 @@ function SimulationResultCard({
 	onPinCompare,
 }: SimulationCardProps) {
 	const { simulation, signedUrlExpiresAt } = entry;
+	const [zoomIndex, setZoomIndex] = useState<number | null>(null);
 	return (
 		<article className="flex flex-col gap-3 rounded-xl border border-border bg-surface p-4">
 			<div className="flex flex-wrap items-center justify-between gap-2">
@@ -88,7 +91,11 @@ function SimulationResultCard({
 				</div>
 			</div>
 
-			<div className="relative h-72 w-full overflow-hidden rounded-lg border border-border bg-[var(--surface-muted)]">
+			<button
+				type="button"
+				onClick={() => setZoomIndex(0)}
+				aria-label={`Xem lớn ảnh giả lập ${simulation.filmStockName}`}
+				className="relative block h-72 w-full cursor-zoom-in overflow-hidden rounded-lg border border-border bg-[var(--surface-muted)]">
 				<SignedMediaImage
 					src={simulation.previewUrl}
 					alt={`Ảnh giả lập ${simulation.filmStockName}`}
@@ -104,7 +111,15 @@ function SimulationResultCard({
 						</div>
 					}
 				/>
-			</div>
+			</button>
+
+			<MediaLightboxDialog
+				items={[{ src: simulation.previewUrl, alt: `Ảnh giả lập ${simulation.filmStockName}`, title: simulation.filmStockName, downloadName: `filmlink-gia-lap-${simulation.id}` }]}
+				activeIndex={zoomIndex}
+				onIndexChange={setZoomIndex}
+				onClose={() => setZoomIndex(null)}
+				onRefreshUrl={onRefresh}
+			/>
 
 			<InlineMessage tone="info" className="text-xs">
 				{simulation.notice}
@@ -135,14 +150,7 @@ function SimulationResultCard({
 					Làm mới link 24h
 				</Button>
 				{isSafeHttpUrl(simulation.previewUrl) ? (
-					<a
-						href={simulation.previewUrl}
-						target="_blank"
-						rel="noopener noreferrer"
-						className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border bg-background px-3 text-xs font-medium hover:bg-surface-hover"
-					>
-						<ExternalLink className="size-3.5" aria-hidden="true" /> Mở / Tải JPEG
-					</a>
+					<MediaDownloadButton url={simulation.previewUrl} filename={`filmlink-gia-lap-${simulation.id}`} label="Tải JPEG" />
 				) : null}
 				{onPinCompare ? (
 					<Button type="button" variant="secondary" size="sm" onClick={onPinCompare}>

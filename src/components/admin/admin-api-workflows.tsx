@@ -1,5 +1,6 @@
 "use client";
 
+import { SecureFileViewer } from "@/components/shared/media/secure-file-viewer";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import {
@@ -95,7 +96,7 @@ function LabApplicationDialog({
 							<div className={styles.detailLine} key={doc.id ?? index}>
 								<span>{documentTypeLabel(doc.documentType) ?? doc.fileName ?? `Tài liệu ${index + 1}`}</span>
 								<strong>
-									{href ? <a href={href} target="_blank" rel="noreferrer">Mở tài liệu</a> : "Không có liên kết tải"}
+									{href ? <SecureFileViewer url={href} title={doc.fileName ?? "Tài liệu hồ sơ"} label="Xem tài liệu" /> : "Không có liên kết tải"}
 								</strong>
 							</div>
 						);

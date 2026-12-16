@@ -966,3 +966,100 @@ export const MachineIncidentSchema = z.object({
   scheduleChanges: z.array(ScheduleChangeSchema).optional().default([]),
   createdAt: z.string().min(1),
 });
+
+// --- UC78: chuyển âm bản thành dương bản ---
+export const ColorBalanceSchema = z.object({
+  temperature: z.number().int(),
+  tint: z.number().int(),
+  explanation: z.string().nullish(),
+});
+
+export const NegativeFilmTypeSchema = z.enum(["C41", "BW"]);
+
+export const NegativeConversionSchema = z.object({
+  id: PositiveIdSchema,
+  filmType: NegativeFilmTypeSchema,
+  frameDetected: z.boolean(),
+  width: z.number().int().nullish(),
+  height: z.number().int().nullish(),
+  neutralUrl: z.string().nullish(),
+  suggestedUrl: z.string().nullish(),
+  invertedSha256: z.string().nullish(),
+  suggestedBalance: ColorBalanceSchema.nullish(),
+  balanceSource: z.string().nullish(),
+  messageCode: z.string().nullish(),
+  expiresAt: z.string().nullish(),
+  savedAt: z.string().nullish(),
+  savedUrl: z.string().nullish(),
+  savedSha256: z.string().nullish(),
+  savedBalance: ColorBalanceSchema.nullish(),
+});
+
+export const NegativeConversionPageSchema = createPageResponseSchema(NegativeConversionSchema);
+
+// --- UC18: AI gợi ý Film Lab ---
+export const LabRecommendationItemSchema = z.object({
+  labId: PositiveIdSchema,
+  name: z.string(),
+  address: z.string().nullish(),
+  distanceKm: z.number().nullish(),
+  score: z.number(),
+  reason: z.string().nullish(),
+  sponsored: z.boolean().nullish(),
+  averageRating: z.number().nullish(),
+  onTimeRate: z.number().nullish(),
+  minPriceVnd: z.number().nullish(),
+});
+
+export const LabRecommendationResponseSchema = z.object({
+  items: z.array(LabRecommendationItemSchema),
+  fallback: z.boolean().nullish(),
+  messageCode: z.string().nullish(),
+  coldStart: z.boolean().nullish(),
+  radiusKm: z.number().nullish(),
+  radiusExpandedTo: z.number().nullish(),
+  notice: z.string().nullish(),
+  generatedAt: z.string().nullish(),
+  cached: z.boolean().nullish(),
+});
+
+// --- UC17: so sánh Film Lab ---
+export const FilmLabOfferSchema = z.object({
+  filmFormat: CatalogRefSchema,
+  filmProcess: CatalogRefSchema,
+  minPriceVnd: z.number().nonnegative(),
+  minTurnaroundDays: z.number().int().nonnegative().nullish(),
+});
+
+export const FilmLabComparisonItemSchema = z.object({
+  id: PositiveIdSchema,
+  labName: z.string(),
+  addressLine: z.string().nullish(),
+  district: z.string().nullish(),
+  province: z.string().nullish(),
+  distanceKm: z.number().nullish(),
+  filmFormats: z.array(CatalogRefSchema).default([]),
+  filmProcesses: z.array(CatalogRefSchema).default([]),
+  offers: z.array(FilmLabOfferSchema).default([]),
+  printAvailable: z.boolean().nullish(),
+  standardTurnaroundDaysMin: z.number().int().nullish(),
+  standardTurnaroundDaysMax: z.number().int().nullish(),
+  expressCommitmentWorkingDays: z.number().int().nullish(),
+  averageRating: z.number().nullish(),
+  reviewCount: z.number().int().nullish(),
+  onTimeRate: z.number().nullish(),
+  acceptingOrders: z.boolean().nullish(),
+});
+
+export const FilmLabComparisonSchema = z.object({
+  labs: z.array(FilmLabComparisonItemSchema),
+});
+
+// --- Geocoding ---
+export const GeocodeSchema = z.object({
+  formattedAddress: z.string().min(1),
+  latitude: z.number(),
+  longitude: z.number(),
+  placeId: z.string().nullish(),
+});
+

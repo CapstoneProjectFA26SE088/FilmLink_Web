@@ -92,7 +92,8 @@ export function SignedMediaImage({
 
   return (
     <span
-      className={cn("relative block size-full overflow-hidden", className)}
+      className={cn("relative block size-full overflow-hidden select-none [-webkit-touch-callout:none]", className)}
+      onContextMenu={(event) => event.preventDefault()}
       data-slot="signed-media-image"
       data-near-expiry={nearExpiry ? "true" : undefined}
     >
@@ -101,6 +102,7 @@ export function SignedMediaImage({
         alt={decorative ? "" : alt}
         aria-hidden={decorative || undefined}
         fill
+        draggable={false}
         sizes={sizes}
         priority={priority}
         unoptimized={!isConfiguredNextImageHost(safeSrc)}

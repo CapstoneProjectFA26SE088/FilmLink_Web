@@ -1,5 +1,6 @@
 "use client";
 
+import { AddressFields } from "@/components/shared/address/address-fields";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, Clock3 } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -294,7 +295,7 @@ export function PhotographerBookingPanel({
 		}
 		if (handover === "PICKUP") {
 			if (!pickup.address.trim() || !pickup.district.trim() || !pickup.province.trim()) {
-				return "Yêu cầu lấy phim tận nơi cần đủ địa chỉ, quận/huyện và tỉnh/thành.";
+				return "Yêu cầu lấy phim tận nơi cần đủ địa chỉ, phường/xã và tỉnh/thành.";
 			}
 			if (pickup.phone.trim().length < 9 || pickup.phone.trim().length > 15) {
 				return "Số điện thoại nhận phim phải dài từ 9 đến 15 ký tự.";
@@ -608,20 +609,20 @@ export function PhotographerBookingPanel({
 						</div>
 						{handover === "PICKUP" ? (
 							<fieldset disabled={createAttempted} className="service-order-form-grid photographer-fieldset">
-								<BookingField
-									label="Địa chỉ"
-									value={pickup.address}
-									onChange={(value) => setPickup((current) => ({ ...current, address: value }))}
-								/>
-								<BookingField
-									label="Quận/huyện"
-									value={pickup.district}
-									onChange={(value) => setPickup((current) => ({ ...current, district: value }))}
-								/>
-								<BookingField
-									label="Tỉnh/thành"
-									value={pickup.province}
-									onChange={(value) => setPickup((current) => ({ ...current, province: value }))}
+								<AddressFields
+									idPrefix="pickup-address"
+									required={false}
+									labelClassName="service-order-field"
+									wideClassName="col-span-full"
+									value={{ addressLine: pickup.address, district: pickup.district, province: pickup.province }}
+									onChange={(next) =>
+										setPickup((current) => ({
+											...current,
+											address: next.addressLine,
+											district: next.district,
+											province: next.province,
+										}))
+									}
 								/>
 								<BookingField
 									label="Số điện thoại"

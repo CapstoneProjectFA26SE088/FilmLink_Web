@@ -22,6 +22,7 @@ import {
 } from "@/lib/lab-compare";
 import { useUserWorkspace } from "../user-workspace";
 import { LabCompareDialog } from "./lab-compare-dialog";
+import { LabRecommendationStrip } from "./lab-recommendation-strip";
 import {
 	errorMessage,
 	isPhotographerRole,
@@ -321,6 +322,18 @@ export function PhotographerServices({ initialCatalogs }: { initialCatalogs?: Ca
 				</InlineMessage>
 			) : null}
 
+			{!queryText.trim() && page === 0 ? (
+				<LabRecommendationStrip
+					coordinates={coordinates}
+					filmFormatId={parseOptionalPositiveId(filmFormatId)}
+					filmProcessId={parseOptionalPositiveId(filmProcessId)}
+					onOpenLab={(labId) => {
+						setBookingPackage(null);
+						updateSearchParams((next) => next.set("lab", String(labId)));
+					}}
+				/>
+			) : null}
+
 			<div className="photographer-list-region" aria-busy={loading}>
 				{error ? (
 					<StatePanel
@@ -482,6 +495,7 @@ export function PhotographerServices({ initialCatalogs }: { initialCatalogs?: Ca
 				open={compareOpen && compareIds.length >= MIN_COMPARE_LABS}
 				onOpenChange={setCompareOpen}
 				labIds={compareIds}
+				coordinates={coordinates}
 				summariesById={summariesById}
 				filterContext={{
 					serviceTypeId: parseOptionalPositiveId(serviceTypeId),

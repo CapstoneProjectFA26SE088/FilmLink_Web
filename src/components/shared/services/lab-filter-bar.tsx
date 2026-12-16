@@ -88,7 +88,7 @@ export function LabFilterBar({
 	submitDisabled = false,
 	searchValue,
 	onSearchChange,
-	searchPlaceholder = "Tìm tên Film Lab, địa chỉ, quận hoặc tỉnh/thành…",
+	searchPlaceholder = "Tìm tên Film Lab, địa chỉ, phường/xã hoặc tỉnh/thành…",
 	note,
 }: LabFilterBarProps) {
 	const hasSearch = typeof onSearchChange === "function";

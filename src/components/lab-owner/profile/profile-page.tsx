@@ -1,5 +1,8 @@
 "use client";
 
+import { AddressFields } from "@/components/shared/address/address-fields";
+import { addressKey, isInVietnam } from "@/lib/address";
+import { MediaThumbnailGallery } from "@/components/shared/media/media-thumbnail-gallery";
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
@@ -44,11 +47,16 @@ export function ProfilePage() {
 	const [saving, setSaving] = useState(false);
 	const [imageBusy, setImageBusy] = useState(false);
 
+	// Address the current coordinates belong to, so a later address edit can be flagged.
+	const [coordinatesFor, setCoordinatesFor] = useState("");
+	const coordinatesStale = Boolean(form.latitude && form.longitude) && addressKey(form) !== coordinatesFor;
+
 	// Sync the editable form whenever the loaded lab profile changes (adjust state during render).
 	const [syncedLab, setSyncedLab] = useState<typeof lab>(null);
 	if (lab !== syncedLab) {
 		setSyncedLab(lab);
 		if (lab) {
+			setCoordinatesFor(addressKey({ addressLine: lab.addressLine ?? "", district: lab.district ?? "", province: lab.province ?? "" }));
 			setForm({
 				labName: lab.labName ?? "", description: lab.description ?? "", addressLine: lab.addressLine ?? "",
 				district: lab.district ?? "", province: lab.province ?? "",
@@ -79,6 +87,9 @@ export function ProfilePage() {
 		try {
 			if (Boolean(form.latitude.trim()) !== Boolean(form.longitude.trim())) {
 				throw new Error("Vui lòng điền cả vĩ độ và kinh độ, hoặc để trống cả hai.");
+			}
+			if (form.latitude.trim() && !isInVietnam(Number(form.latitude), Number(form.longitude))) {
+				throw new Error("Toạ độ nằm ngoài Việt Nam. Hãy kiểm tra lại, có thể vĩ độ và kinh độ đang bị đảo.");
 			}
 			const saved = await request("/api/backend/film-labs/me", "PUT", {
 				labName: form.labName, description: form.description, addressLine: form.addressLine, district: form.district, province: form.province,
@@ -189,7 +200,7 @@ export function ProfilePage() {
 			Tài khoản này chưa được gắn với Film Lab đã duyệt nên chưa thể lưu thay đổi.{" "}
 			<Link href="/open-lab" className="font-medium underline underline-offset-2">Đăng ký hoặc tra cứu hồ sơ mở Film Lab</Link>
 		</InlineMessage> : null}
-		<form className={styles.panel} onSubmit={saveProfile}><div className={styles.panelHeader}><div><h2>Thông tin lab</h2><p>Thông tin liên hệ được quản lý bởi tài khoản.</p></div></div><div className={styles.detailBody}><div className={styles.fieldGrid}><label className={styles.fieldLabel}>Tên lab<input className={styles.field} required minLength={2} maxLength={150} value={form.labName} onChange={(event) => setField("labName", event.target.value)} /></label><label className={styles.fieldLabel}>Email liên hệ<input className={styles.field} value={lab?.contactEmail ?? ""} readOnly /></label><label className={styles.fieldLabel}>Số điện thoại liên hệ<input className={styles.field} value={lab?.contactPhone ?? ""} readOnly /></label><label className={styles.fieldLabel}>Địa chỉ<input className={styles.field} required maxLength={255} value={form.addressLine} onChange={(event) => setField("addressLine", event.target.value)} /></label><label className={styles.fieldLabel}>Quận / huyện<input className={styles.field} required maxLength={100} value={form.district} onChange={(event) => setField("district", event.target.value)} /></label><label className={styles.fieldLabel}>Tỉnh / thành phố<input className={styles.field} required maxLength={100} value={form.province} onChange={(event) => setField("province", event.target.value)} /></label><label className={styles.fieldLabel}>Vĩ độ<input className={styles.field} type="number" step="0.000001" min={-90} max={90} value={form.latitude} onChange={(event) => setField("latitude", event.target.value)} /></label><label className={styles.fieldLabel}>Kinh độ<input className={styles.field} type="number" step="0.000001" min={-180} max={180} value={form.longitude} onChange={(event) => setField("longitude", event.target.value)} /></label><label className={styles.fieldLabel}>Giờ đệm kiểm tra chất lượng<input className={styles.field} type="number" min="0" max="48" value={form.qcBufferHours} onChange={(event) => setField("qcBufferHours", event.target.value)} /></label><label className={styles.fieldLabel}>Giới hạn đơn express (%)<input className={styles.field} type="number" min="1" max="100" value={form.expressDailyCapPercent} onChange={(event) => setField("expressDailyCapPercent", event.target.value)} placeholder="Không giới hạn" /></label></div><label className={styles.fieldLabel}>Giới thiệu<textarea className={styles.field} required minLength={50} maxLength={2000} rows={4} value={form.description} onChange={(event) => setField("description", event.target.value)} placeholder="Giới thiệu lab, quy trình và dịch vụ nổi bật" /></label><div className={styles.dialogActions}><Button type="submit" disabled={!lab || saving}>{saving ? "Đang lưu…" : "Lưu hồ sơ"}</Button></div></div></form>
+		<form className={styles.panel} onSubmit={saveProfile}><div className={styles.panelHeader}><div><h2>Thông tin lab</h2><p>Thông tin liên hệ được quản lý bởi tài khoản.</p></div></div><div className={styles.detailBody}><div className={styles.fieldGrid}><label className={styles.fieldLabel}>Tên lab<input className={styles.field} required minLength={2} maxLength={150} value={form.labName} onChange={(event) => setField("labName", event.target.value)} /></label><label className={styles.fieldLabel}>Email liên hệ<input className={styles.field} value={lab?.contactEmail ?? ""} readOnly /></label><label className={styles.fieldLabel}>Số điện thoại liên hệ<input className={styles.field} value={lab?.contactPhone ?? ""} readOnly /></label><AddressFields idPrefix="lab-profile-address" value={{ addressLine: form.addressLine, district: form.district, province: form.province }} onChange={(address) => setForm((current) => ({ ...current, ...address }))} onCoordinates={(latitude, longitude) => setForm((current) => { const next = { ...current, latitude: latitude.toFixed(6), longitude: longitude.toFixed(6) }; setCoordinatesFor(addressKey(next)); return next; })} labelClassName={styles.fieldLabel} inputClassName={styles.field} wideClassName="col-span-full" /><label className={styles.fieldLabel}>Vĩ độ<input className={styles.field} type="number" step="0.000001" min={-90} max={90} value={form.latitude} onChange={(event) => { setField("latitude", event.target.value); setCoordinatesFor(addressKey(form)); }} /></label><label className={styles.fieldLabel}>Kinh độ<input className={styles.field} type="number" step="0.000001" min={-180} max={180} value={form.longitude} onChange={(event) => { setField("longitude", event.target.value); setCoordinatesFor(addressKey(form)); }} /></label>{coordinatesStale && <p role="status" className="col-span-full m-0 text-sm text-destructive">Địa chỉ đã đổi nhưng toạ độ vẫn theo địa chỉ cũ. Hãy bấm “Tìm trên Google” hoặc sửa lại toạ độ.</p>}<label className={styles.fieldLabel}>Giờ đệm kiểm tra chất lượng<input className={styles.field} type="number" min="0" max="48" value={form.qcBufferHours} onChange={(event) => setField("qcBufferHours", event.target.value)} /></label><label className={styles.fieldLabel}>Giới hạn đơn express (%)<input className={styles.field} type="number" min="1" max="100" value={form.expressDailyCapPercent} onChange={(event) => setField("expressDailyCapPercent", event.target.value)} placeholder="Không giới hạn" /></label></div><label className={styles.fieldLabel}>Giới thiệu<textarea className={styles.field} required minLength={50} maxLength={2000} rows={4} value={form.description} onChange={(event) => setField("description", event.target.value)} placeholder="Giới thiệu lab, quy trình và dịch vụ nổi bật" /></label><div className={styles.dialogActions}><Button type="submit" disabled={!lab || saving}>{saving ? "Đang lưu…" : "Lưu hồ sơ"}</Button></div></div></form>
 		<section className={styles.panel}>
 			<div className={styles.panelHeader}>
 				<div><h2>Lịch mở cửa</h2><p>Lịch tuần theo từng ngày. Mỗi ngày cấu hình một khoảng hoạt động.</p></div>
@@ -213,17 +224,18 @@ export function ProfilePage() {
 		</section>
 		<section className={styles.panel}><div className={styles.panelHeader}><div><h2>Ảnh mẫu</h2><p>JPG hoặc PNG, tối đa 10 MB mỗi ảnh và tối đa 20 ảnh.</p></div><span>{lab?.images?.length ?? 0}/20 ảnh</span></div><div className={styles.detailBody}>
 			<form className={styles.fieldGrid} onSubmit={uploadImage}><label className={styles.fieldLabel}>Chọn ảnh<input className={styles.field} name="file" type="file" accept="image/jpeg,image/png" required disabled={!lab || imageBusy || (lab?.images?.length ?? 0) >= 20} /></label><div className={styles.dialogActions}><Button type="submit" disabled={!lab || imageBusy || (lab?.images?.length ?? 0) >= 20}>{imageBusy ? "Đang xử lý…" : "Tải ảnh lên"}</Button></div></form>
-			{lab?.images?.length ? <div className="mt-5 grid grid-cols-2 gap-4 md:grid-cols-3">
-				{lab.images.map((image) => <figure key={image.id} className="overflow-hidden rounded-xl border">
-					<a href={image.url} target="_blank" rel="noreferrer" aria-label={`Mở ảnh mẫu ${image.displayOrder} ở kích thước đầy đủ`}>
-						{/* eslint-disable-next-line @next/next/no-img-element -- lab images come from arbitrary backend URLs */}
-						<img src={image.url} alt={`Ảnh mẫu ${image.displayOrder} của ${lab.labName ?? "Film Lab"}`} className="aspect-[4/3] w-full object-cover" />
-					</a>
-					<figcaption className="flex items-center justify-between p-3 text-sm">
-						<span>Ảnh {image.displayOrder}</span>
-						<Button type="button" variant="outline" size="sm" disabled={imageBusy} aria-label={`Xóa ảnh mẫu ${image.displayOrder}`} onClick={() => deleteImage(image.id)}>Xóa</Button>
-					</figcaption>
-				</figure>)}
+			{lab?.images?.length ? <div className="mt-5">
+				<MediaThumbnailGallery
+					className="grid-cols-2 gap-4 md:grid-cols-3"
+					items={lab.images.map((image) => ({
+						key: image.id,
+						src: image.url,
+						alt: `Ảnh mẫu ${image.displayOrder} của ${lab.labName ?? "Film Lab"}`,
+						title: `Ảnh mẫu ${image.displayOrder}`,
+						caption: `Ảnh ${image.displayOrder}`,
+						footer: <Button type="button" variant="outline" size="sm" disabled={imageBusy} aria-label={`Xóa ảnh mẫu ${image.displayOrder}`} onClick={() => deleteImage(image.id)}>Xóa</Button>,
+					}))}
+				/>
 			</div> : <StatePanel variant="empty" className="mt-5" title="Chưa có ảnh mẫu" description="Tải lên ảnh scan hoặc ảnh cơ sở để khách hình dung chất lượng dịch vụ của lab." />}
 		</div></section>
 		<DefaultProfilePanel enabled={Boolean(lab)} />

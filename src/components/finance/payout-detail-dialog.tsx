@@ -1,5 +1,6 @@
 "use client";
 
+import { SecureFileViewer } from "@/components/shared/media/secure-file-viewer";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -160,7 +161,7 @@ export function PayoutDetailDialog({ payoutId, onClose, onChanged }: Props) {
 							{payout.failureReason ? <Field label="Lý do thất bại">{payout.failureReason}</Field> : null}
 							<Field label="Biên lai">
 								{receiptHref ? (
-									<a className="text-link" href={receiptHref} target="_blank" rel="noopener noreferrer">Mở biên lai</a>
+									<SecureFileViewer url={receiptHref} title={`Biên lai ${payout.payoutCode}`} label="Xem biên lai" />
 								) : payout.receiptBlobKey ? "Đã có biên lai nhưng chưa có đường dẫn xem." : "Chưa có biên lai"}
 							</Field>
 						</dl>

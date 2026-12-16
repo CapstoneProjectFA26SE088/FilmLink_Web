@@ -1,5 +1,6 @@
 "use client";
 
+import { SecureFileViewer } from "@/components/shared/media/secure-file-viewer";
 import Link from "next/link";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -835,15 +836,7 @@ export function ConsignmentTrackingPanel({
 											<td data-label="Biên lai">
 												{payout.status === "PAID" &&
 												isSafeHttpUrl(payout.receiptUrl) ? (
-													<a
-														className="inline-flex items-center gap-1 text-link hover:underline"
-														href={payout.receiptUrl}
-														target="_blank"
-														rel="noopener noreferrer"
-													>
-														<span>Xem biên lai</span>
-														<ExternalLink className="size-3.5" aria-hidden="true" />
-													</a>
+													<SecureFileViewer url={payout.receiptUrl} title="Biên lai chi trả" label="Xem biên lai" />
 												) : payout.status === "PAID" ? (
 													"Đang cập nhật"
 												) : (

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Film, History, LoaderCircle, MessageSquarePlus, Send, Sparkles } from "lucide-react";
+import { Film, History, LoaderCircle, MessageSquarePlus, Send, Sparkles, Wand2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { InlineMessage } from "@/components/shared/feedback/inline-message";
 import { Input } from "@/components/ui/input";
@@ -24,6 +24,7 @@ import {
 	useSidebar,
 } from "@/components/ui/sidebar";
 import { FilmSimulationStudio } from "./film-simulation-studio";
+import { NegativeConversionStudio } from "./negative-conversion-studio";
 import {
 	CHAT_SUGGESTED_PROMPTS,
 	loadChatHistory,
@@ -36,13 +37,24 @@ import { formatDate } from "@/lib/format";
 import { useUserWorkspace } from "../user-workspace";
 import { errorMessage, isPhotographerRole, photographerApi, type ChatMessage, type Citation } from "@/lib/photographer-api";
 
+type AssistantTab = "chat" | "simulation" | "negative";
+
+const TAB_TITLES: Record<AssistantTab, string> = {
+	chat: "Trợ lý hỏi đáp AI",
+	simulation: "Giả lập màu Film",
+	negative: "Chuyển âm bản",
+};
+
 type DisplayMessage = Omit<ChatMessage, "id"> & { id: number | string; fallback?: boolean };
 
 export function PhotographerAssistant() {
 	const router = useRouter();
 	const searchParams = useSearchParams();
 	const { account, accountLoaded } = useUserWorkspace();
-	const activeTab = searchParams.get("tab") === "simulation" ? "simulation" : "chat";
+	const tabParam = searchParams.get("tab");
+	const activeTab: AssistantTab = tabParam === "simulation" || tabParam === "negative" ? tabParam : "chat";
+	const rawConversion = searchParams.get("id");
+	const conversionId = rawConversion && /^[1-9]\d*$/.test(rawConversion) ? Number(rawConversion) : null;
 	const rawSession = searchParams.get("session");
 	const initialSession = rawSession && /^\d+$/.test(rawSession) && Number(rawSession) > 0 ? Number(rawSession) : null;
 	const accountKey = toChatAccountKey(account?.id ?? account?.email);
@@ -139,9 +151,9 @@ export function PhotographerAssistant() {
 		router.replace(`/ai-support?session=${id}`, { scroll: false });
 	}
 
-	function switchMode(mode: "chat" | "simulation") {
-		if (mode === "simulation") {
-			router.replace("/ai-support?tab=simulation", { scroll: false });
+	function switchMode(mode: AssistantTab) {
+		if (mode !== "chat") {
+			router.replace(`/ai-support?tab=${mode}`, { scroll: false });
 			return;
 		}
 		router.replace(sessionId ? `/ai-support?session=${sessionId}` : "/ai-support", { scroll: false });
@@ -241,7 +253,7 @@ export function PhotographerAssistant() {
 							aria-label="Mở hoặc thu gọn thanh tính năng & lịch sử AI"
 						/>
 						<span className="text-sm font-medium text-foreground">
-							{activeTab === "simulation" ? "Giả lập màu Film" : "Trợ lý hỏi đáp AI"}
+							{TAB_TITLES[activeTab]}
 						</span>
 						<span className="hidden text-xs text-muted-foreground sm:inline">
 							· Chế độ &amp; lịch sử ở thanh bên
@@ -256,9 +268,13 @@ export function PhotographerAssistant() {
 					) : null}
 				</header>
 
-				{activeTab === "simulation" ? (
+				{activeTab !== "chat" ? (
 					<div className="p-4 md:p-6">
-						<FilmSimulationStudio />
+						{activeTab === "simulation" ? (
+							<FilmSimulationStudio />
+						) : (
+							<NegativeConversionStudio key={conversionId ?? "new"} initialId={conversionId} />
+						)}
 					</div>
 				) : (
 					<div className="flex min-h-[calc(100svh-12rem)] flex-col px-4 pt-5 md:px-6">
@@ -373,10 +389,10 @@ function AssistantSidebar({
 	onStartNewSession,
 	onSelectSession,
 }: {
-	activeTab: "chat" | "simulation";
+	activeTab: AssistantTab;
 	sessionId: number | null;
 	sessions: ChatSessionHistoryItem[];
-	onSwitchMode: (mode: "chat" | "simulation") => void;
+	onSwitchMode: (mode: AssistantTab) => void;
 	onStartNewSession: () => void;
 	onSelectSession: (id: number) => void;
 }) {
@@ -446,6 +462,21 @@ function AssistantSidebar({
 								>
 									<Film aria-hidden="true" />
 									<span>Giả lập màu Film</span>
+								</SidebarMenuButton>
+							</SidebarMenuItem>
+							<SidebarMenuItem>
+								<SidebarMenuButton
+									role="tab"
+									aria-selected={activeTab === "negative"}
+									isActive={activeTab === "negative"}
+									tooltip="Chuyển âm bản"
+									onClick={() => {
+										onSwitchMode("negative");
+										setOpenMobile(false);
+									}}
+								>
+									<Wand2 aria-hidden="true" />
+									<span>Chuyển âm bản</span>
 								</SidebarMenuButton>
 							</SidebarMenuItem>
 						</SidebarMenu>

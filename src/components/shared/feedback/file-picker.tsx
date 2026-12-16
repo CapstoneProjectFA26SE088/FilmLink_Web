@@ -43,7 +43,7 @@ export function FilePicker({
 	return (
 		<span
 			className={cn(
-				"relative flex min-h-11 w-full flex-wrap items-center gap-3 rounded-[var(--radius-control)] border border-dashed border-border bg-[var(--surface-muted)] px-3 py-2 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[var(--brand)]",
+				"relative !box-border flex min-h-11 w-full flex-wrap items-center gap-3 rounded-[var(--radius-control)] border border-dashed border-border bg-[var(--surface-muted)] px-3 py-2 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[var(--brand)]",
 				disabled && "opacity-60",
 				className,
 			)}
