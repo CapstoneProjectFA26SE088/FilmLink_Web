@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
-import { useQueries } from "@tanstack/react-query";
+import { useQueries, useQuery } from "@tanstack/react-query";
 import { ArrowRight, CheckCircle2, Clock3, MapPin, RefreshCw, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -33,7 +33,9 @@ import {
 import {
 	errorMessage,
 	photographerApi,
+	PhotographerApiError,
 	type FilmLab,
+	type FilmLabComparison,
 	type FilmLabSummary,
 	type ServicePackage,
 } from "@/lib/photographer-api";
@@ -42,10 +44,35 @@ const LABEL_CELL_CLASS =
 	"!px-4 !py-4 !pl-0 !align-top !whitespace-nowrap font-medium text-sm text-muted-foreground";
 const DATA_CELL_CLASS = "!px-4 !py-4 !align-top !whitespace-normal text-sm text-foreground";
 
+type LabStats = FilmLabComparison["labs"][number];
+
+const STAT_ROWS: { label: string; value: (lab: LabStats) => string }[] = [
+	{ label: "In ảnh", value: (lab) => (lab.printAvailable ? "Có" : "Không") },
+	{
+		label: "Trả Standard",
+		value: ({ standardTurnaroundDaysMin: min, standardTurnaroundDaysMax: max }) =>
+			min == null || max == null ? "—" : min === max ? `${min} ngày` : `${min}–${max} ngày`,
+	},
+	{
+		label: "Cam kết Express",
+		value: (lab) => (lab.expressCommitmentWorkingDays == null ? "—" : `${lab.expressCommitmentWorkingDays} ngày làm việc`),
+	},
+	{
+		label: "Đánh giá",
+		value: (lab) => (lab.averageRating == null ? "Chưa có đánh giá" : `${lab.averageRating.toFixed(1)} ★ (${lab.reviewCount ?? 0})`),
+	},
+	{
+		label: "Đúng hạn (90 ngày)",
+		value: (lab) => (lab.onTimeRate == null ? "Chưa đủ dữ liệu" : `${Math.round(lab.onTimeRate * 100)}%`),
+	},
+	{ label: "Nhận đơn", value: (lab) => (lab.acceptingOrders ? "Đang nhận" : "Tạm ngưng") },
+];
+
 export function LabCompareDialog({
 	open,
 	onOpenChange,
 	labIds,
+	coordinates,
 	summariesById,
 	filterContext,
 	onRemoveLab,
@@ -55,6 +82,7 @@ export function LabCompareDialog({
 	open: boolean;
 	onOpenChange: (open: boolean) => void;
 	labIds: readonly number[];
+	coordinates: { lat: number; lng: number } | null;
 	summariesById: ReadonlyMap<number, FilmLabSummary>;
 	filterContext: CompareFilterContext;
 	onRemoveLab: (labId: number) => void;
@@ -68,6 +96,18 @@ export function LabCompareDialog({
 			enabled: open && id > 0,
 		})),
 	});
+
+	// Criteria the detail endpoint does not provide: print, turnaround, express, rating, on-time.
+	const statsQuery = useQuery({
+		queryKey: ["photographer", "lab-compare", labIds, coordinates],
+		queryFn: () => photographerApi.compareLabs([...labIds], coordinates),
+		enabled: open && labIds.length >= 2,
+		retry: false,
+	});
+	const statsById = useMemo(
+		() => new Map((statsQuery.data?.labs ?? []).map((lab) => [lab.id, lab])),
+		[statsQuery.data],
+	);
 
 	const comparison = useMemo(() => {
 		const inputs = labIds.map((labId, index) => {
@@ -149,6 +189,19 @@ export function LabCompareDialog({
 								<RefreshCw className="size-3.5" aria-hidden="true" />
 								Thử lại
 							</Button>
+						</div>
+					</InlineMessage>
+				) : null}
+
+				{statsQuery.isError ? (
+					<InlineMessage tone="error" className="rounded-xl px-4 py-3">
+						<div className="flex flex-wrap items-center justify-between gap-3">
+							<span>
+								{statsQuery.error instanceof PhotographerApiError && statsQuery.error.code === "LAB_NOT_FOUND"
+									? "Một lab không còn hiển thị, vui lòng bỏ chọn."
+									: errorMessage(statsQuery.error)}
+							</span>
+							<Button type="button" variant="outline" size="sm" onClick={() => void statsQuery.refetch()}>Thử lại</Button>
 						</div>
 					</InlineMessage>
 				) : null}
@@ -373,6 +426,20 @@ export function LabCompareDialog({
 								</TableCell>
 							))}
 						</TableRow>
+
+						{STAT_ROWS.map((row) => (
+							<TableRow key={row.label} className="hover:bg-transparent">
+								<TableCell className={LABEL_CELL_CLASS}>{row.label}</TableCell>
+								{comparison.columns.map((col) => {
+									const stats = statsById.get(col.labId);
+									return (
+										<TableCell key={col.labId} className={`${DATA_CELL_CLASS} tabular-nums`}>
+											{statsQuery.isLoading ? <Skeleton className="h-5 w-20" /> : stats ? row.value(stats) : "—"}
+										</TableCell>
+									);
+								})}
+							</TableRow>
+						))}
 
 						<TableRow className="hover:bg-transparent">
 							<TableCell className={LABEL_CELL_CLASS}>Hành động</TableCell>
