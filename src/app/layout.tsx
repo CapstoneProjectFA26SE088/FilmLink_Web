@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Script from "next/script";
 import "./fonts/geist.css";
+import "./fonts/plus-jakarta.css";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { AppQueryProvider } from "@/lib/query-provider";
 import "./globals.css";

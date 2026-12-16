@@ -3,6 +3,8 @@ import {
 	ChevronRight,
 	Film,
 	LogOut,
+	PanelLeftClose,
+	PanelLeftOpen,
 	UserRound,
 	UsersRound,
 	X,
@@ -51,6 +53,8 @@ export function WorkspaceSidebar({
 	onLogout,
 	logoutPending = false,
 	logoutError,
+	collapsed = false,
+	onToggleCollapsed,
 }: {
 	active: string;
 	account: Account | null;
@@ -68,6 +72,8 @@ export function WorkspaceSidebar({
 	onLogout?: () => void;
 	logoutPending?: boolean;
 	logoutError?: string | null;
+	collapsed?: boolean;
+	onToggleCollapsed?: () => void;
 }) {
 	const items = navigationItems ?? navigation.filter(({ id }) => marketplaceEnabled || id !== "marketplace");
 	return (
@@ -86,6 +92,18 @@ export function WorkspaceSidebar({
 						Film<span>Link</span>
 					</span>
 				</Link>
+				{onToggleCollapsed && (
+					<button
+						type="button"
+						className="sidebar-toggle"
+						onClick={onToggleCollapsed}
+						aria-expanded={!collapsed}
+						aria-label={collapsed ? "Mở rộng thanh bên" : "Thu gọn thanh bên"}
+						title={collapsed ? "Mở rộng thanh bên" : "Thu gọn thanh bên"}
+					>
+						{collapsed ? <PanelLeftOpen aria-hidden="true" /> : <PanelLeftClose aria-hidden="true" />}
+					</button>
+				)}
 			</div>
 			<nav className="sidebar-nav" aria-label="Điều hướng chính">
 				{items.map(({ id, label, icon: Icon }) => (
@@ -94,6 +112,7 @@ export function WorkspaceSidebar({
 						type="button"
 						className={`nav-item${active === id ? " nav-item--active" : ""}`}
 						aria-current={active === id ? "page" : undefined}
+						title={collapsed ? label : undefined}
 						onClick={() => {
 							onNavigate(id);
 							onClose?.();

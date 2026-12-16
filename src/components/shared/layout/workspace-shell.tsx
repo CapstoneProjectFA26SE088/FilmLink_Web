@@ -9,6 +9,7 @@ import { OfflineBanner } from "../feedback/offline-banner";
 import { navigation, type Account, type Section } from "../model";
 import { WorkspaceNotifications } from "./workspace-notifications";
 import { WorkspaceSidebar } from "./workspace-sidebar";
+import { useSidebarCollapsed } from "./use-sidebar-collapsed";
 
 type NavigationItem = { id: string; label: string; icon: LucideIcon };
 
@@ -41,6 +42,7 @@ export function WorkspaceShell<T extends string = Section>({
 }) {
 	const [communityNoteVisible, setCommunityNoteVisible] = useState(true);
 	const [mobileMenu, setMobileMenu] = useState(false);
+	const [collapsed, toggleCollapsed] = useSidebarCollapsed();
 	const [logoutPending, setLogoutPending] = useState(false);
 	const [logoutError, setLogoutError] = useState<string | null>(null);
 
@@ -69,7 +71,7 @@ export function WorkspaceShell<T extends string = Section>({
 		return () => desktop.removeEventListener("change", closeOnDesktop);
 	}, [mobileMenu]);
 
-	function sidebar(onClose?: () => void) {
+	function sidebar(onClose?: () => void, desktopToggle?: { collapsed: boolean; onToggle: () => void }) {
 		return (
 			<WorkspaceSidebar
 				active={active}
@@ -85,6 +87,8 @@ export function WorkspaceShell<T extends string = Section>({
 				logoutError={logoutError}
 				marketplaceEnabled={mode === "user" || mode === "expert"}
 				onClose={onClose}
+				collapsed={desktopToggle?.collapsed}
+				onToggleCollapsed={desktopToggle?.onToggle}
 				onNavigate={(section) => onNavigate(section as T)}
 				onDismissCommunityNote={() => setCommunityNoteVisible(false)}
 				communityNoteVisible={communityNote && communityNoteVisible}
@@ -93,9 +97,9 @@ export function WorkspaceShell<T extends string = Section>({
 	}
 
 	return (
-		<div className="user-app">
+		<div className={collapsed ? "user-app user-app--collapsed" : "user-app"}>
 			<a href="#workspace-content" className="workspace-skip">Đi đến nội dung chính</a>
-			<aside className="user-sidebar">{sidebar()}</aside>
+			<aside className="user-sidebar">{sidebar(undefined, { collapsed, onToggle: toggleCollapsed })}</aside>
 
 			<main className="user-main">
 				<header className="user-topbar">
