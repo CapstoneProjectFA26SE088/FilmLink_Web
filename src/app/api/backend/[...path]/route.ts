@@ -31,6 +31,8 @@ const MAX_ORDER_MULTIPART_BYTES = 50 * 1024 * 1024
 const HANDOVER_IMAGE_TYPES = new Set(["image/jpeg", "image/png"])
 const LAB_GALLERY_IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/webp"])
 const SCAN_IMAGE_TYPES = new Set(["image/jpeg"])
+const NEGATIVE_IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/tiff"])
+const MAX_NEGATIVE_BYTES = 20 * 1024 * 1024
 const PAYOUT_RECEIPT_TYPES = new Set(["image/jpeg", "image/png", "application/pdf"])
 
 type RefreshResult =
@@ -267,6 +269,35 @@ async function prepareSimulationMultipart(request: NextRequest) {
   return outgoing
 }
 
+async function prepareNegativeConversionMultipart(request: NextRequest) {
+  const incoming = await readBoundedFormData(
+    request,
+    MAX_NEGATIVE_BYTES + 64 * 1024,
+    "Yêu cầu chuyển âm bản phải dùng multipart/form-data.",
+    "Ảnh âm bản không được vượt quá 20 MB.",
+    "Dữ liệu tải ảnh âm bản không hợp lệ."
+  )
+  if (incoming instanceof NextResponse) return incoming
+
+  const allowedKeys = new Set(["file", "filmType"])
+  if ([...incoming.keys()].some((key) => !allowedKeys.has(key)) || incoming.getAll("file").length !== 1) {
+    return uploadError("Dữ liệu biểu mẫu chuyển âm bản không hợp lệ.")
+  }
+  const filmType = incoming.get("filmType")
+  if (filmType !== "C41" && filmType !== "BW") {
+    return uploadError("Loại phim phải là C41 hoặc BW.")
+  }
+  const file = incoming.get("file")
+  if (!(file instanceof File) || !(await isValidUploadedFile(file, MAX_NEGATIVE_BYTES, NEGATIVE_IMAGE_TYPES))) {
+    return uploadError("Vui lòng chọn một ảnh JPG, PNG hoặc TIFF hợp lệ tối đa 20 MB.")
+  }
+
+  const outgoing = new FormData()
+  outgoing.append("filmType", filmType)
+  outgoing.append("file", file, file.name)
+  return outgoing
+}
+
 async function callBackend(
   url: URL,
   method: string,
@@ -372,6 +403,10 @@ async function proxy(request: NextRequest, context: RouteContext) {
       body = outgoing
     } else if (method === "POST" && backendPath === "ai/simulations") {
       const prepared = await prepareSimulationMultipart(request)
+      if (prepared instanceof NextResponse) return prepared
+      body = prepared
+    } else if (method === "POST" && backendPath === "ai/negative-conversions") {
+      const prepared = await prepareNegativeConversionMultipart(request)
       if (prepared instanceof NextResponse) return prepared
       body = prepared
     } else if (method === "POST" && backendPath === "film-labs/me/images") {

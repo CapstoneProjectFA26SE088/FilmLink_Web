@@ -65,6 +65,12 @@ export function hasValidMagicBytes(bytes: Uint8Array, mimeType: string): boolean
         bytes[10] === 0x42 &&
         bytes[11] === 0x50
       )
+    case "image/tiff":
+      return (
+        bytes.length >= 4 &&
+        ((bytes[0] === 0x49 && bytes[1] === 0x49 && bytes[2] === 0x2a && bytes[3] === 0x00) ||
+          (bytes[0] === 0x4d && bytes[1] === 0x4d && bytes[2] === 0x00 && bytes[3] === 0x2a))
+      )
     case "application/pdf":
       return (
         bytes.length >= 5 &&
@@ -86,6 +92,7 @@ function inferUploadedMimeType(item: File): string {
   const name = item.name.trim().toLowerCase()
   if (name.endsWith(".jpg") || name.endsWith(".jpeg")) return "image/jpeg"
   if (name.endsWith(".png")) return "image/png"
+  if (name.endsWith(".tif") || name.endsWith(".tiff")) return "image/tiff"
   if (name.endsWith(".webp")) return "image/webp"
   if (name.endsWith(".pdf")) return "application/pdf"
   return raw

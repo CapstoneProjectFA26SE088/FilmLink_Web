@@ -10,6 +10,7 @@ import { MediaLightboxDialog } from "@/components/shared/media/media-lightbox-di
 import { SignedMediaImage } from "@/components/shared/media/signed-media-image";
 import { formatDate, formatFileSize, shortSha256 } from "@/lib/format";
 import { useUserWorkspace } from "../user-workspace";
+import { NegativeConversionArchive } from "./negative-conversion-archive";
 import {
 	errorMessage,
 	isPhotographerRole,
@@ -104,6 +105,8 @@ export function PhotographerArchive() {
 					Trang sau
 				</Button>
 			</div>
+
+			<NegativeConversionArchive />
 		</section>
 	);
 }
