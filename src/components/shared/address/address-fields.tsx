@@ -24,7 +24,7 @@ function geocodeError(error: unknown) {
 }
 
 /**
- * Street line + Tỉnh/Thành → Phường/Xã lists, with optional Google lookup.
+ * Tỉnh/Thành → Phường/Xã → street line, with optional Google lookup.
  * Renders a fragment so the three fields follow the parent form's grid.
  */
 export function AddressFields({
@@ -76,7 +76,7 @@ export function AddressFields({
 	async function search() {
 		const query = [value.addressLine, value.district, value.province].filter(Boolean).join(", ").trim();
 		if (!query) {
-			setMessage("Hãy nhập số nhà, tên đường trước.");
+			setMessage("Hãy chọn địa phương hoặc nhập số nhà, tên đường trước.");
 			return;
 		}
 		setBusy("search");
@@ -119,36 +119,7 @@ export function AddressFields({
 
 	return (
 		<>
-			<label className={`${labelClassName} ${wideClassName}`} htmlFor={`${idPrefix}-line`}>
-				Số nhà, tên đường
-				{(() => {
-					const props = {
-						id: `${idPrefix}-line`,
-						className: inputClassName,
-						autoComplete: "street-address",
-						maxLength: 255,
-						required,
-						disabled,
-						value: value.addressLine,
-						onChange: (event: ChangeEvent<HTMLInputElement>) => onChange({ ...value, addressLine: event.target.value }),
-					};
-					// A form that styles its own fields gets a plain input so all of them match.
-					return inputClassName ? <input {...props} /> : <Input {...props} />;
-				})()}
-			</label>
-			{geocoding ? (
-				<div className={`flex flex-wrap items-center gap-2 ${wideClassName}`} style={{ gridColumn: "1 / -1" }}>
-					<Button type="button" variant="outline" size="sm" disabled={disabled || busy !== null || !units.length} onClick={() => void search()}>
-						{busy === "search" ? <LoaderCircle className="size-4 animate-spin" aria-hidden="true" /> : <Search className="size-4" aria-hidden="true" />}
-						Tìm trên Google
-					</Button>
-					<Button type="button" variant="outline" size="sm" disabled={disabled || busy !== null || !units.length} onClick={locate}>
-						{busy === "locate" ? <LoaderCircle className="size-4 animate-spin" aria-hidden="true" /> : <LocateFixed className="size-4" aria-hidden="true" />}
-						Dùng vị trí hiện tại
-					</Button>
-				</div>
-			) : null}
-			<label className={labelClassName} htmlFor={`${idPrefix}-province`}>
+			<label className={labelClassName} style={{ gridColumnStart: 1 }} htmlFor={`${idPrefix}-province`}>
 				Tỉnh/Thành phố
 				<select
 					id={`${idPrefix}-province`}
@@ -178,6 +149,35 @@ export function AddressFields({
 					{province?.wards.map((name) => <option key={name} value={name}>{name}</option>)}
 				</select>
 			</label>
+			<label className={`${labelClassName} ${wideClassName}`} htmlFor={`${idPrefix}-line`}>
+				Số nhà, tên đường
+				{(() => {
+					const props = {
+						id: `${idPrefix}-line`,
+						className: inputClassName,
+						autoComplete: "street-address",
+						maxLength: 255,
+						required,
+						disabled,
+						value: value.addressLine,
+						onChange: (event: ChangeEvent<HTMLInputElement>) => onChange({ ...value, addressLine: event.target.value }),
+					};
+					// A form that styles its own fields gets a plain input so all of them match.
+					return inputClassName ? <input {...props} /> : <Input {...props} />;
+				})()}
+			</label>
+			{geocoding ? (
+				<div className={`flex flex-wrap items-center gap-2 ${wideClassName}`} style={{ gridColumn: "1 / -1" }}>
+					<Button type="button" variant="outline" size="sm" disabled={disabled || busy !== null || !units.length} onClick={() => void search()}>
+						{busy === "search" ? <LoaderCircle className="size-4 animate-spin" aria-hidden="true" /> : <Search className="size-4" aria-hidden="true" />}
+						Tìm trên Google
+					</Button>
+					<Button type="button" variant="outline" size="sm" disabled={disabled || busy !== null || !units.length} onClick={locate}>
+						{busy === "locate" ? <LoaderCircle className="size-4 animate-spin" aria-hidden="true" /> : <LocateFixed className="size-4" aria-hidden="true" />}
+						Dùng vị trí hiện tại
+					</Button>
+				</div>
+			) : null}
 			{message || loadFailed ? (
 				<p role="alert" className={`m-0 text-sm text-destructive ${wideClassName}`} style={{ gridColumn: "1 / -1" }}>
 					{loadFailed ? "Không tải được danh sách địa giới, vui lòng tải lại trang." : message}
