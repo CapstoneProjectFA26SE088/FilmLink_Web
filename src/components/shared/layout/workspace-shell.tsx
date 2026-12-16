@@ -120,6 +120,11 @@ export function WorkspaceShell<T extends string = Section>({
 							</Dialog.Popup>
 						</Dialog.Portal>
 					</Dialog.Root>
+					{mode === "guest" && (
+						<Link href="/" className="topbar-brand" onClick={() => onNavigate("home" as T)}>
+							Film<span>Link</span>
+						</Link>
+					)}
 					{sectionLabel && <span className="workspace-location">{sectionLabel}</span>}
 					<div className="topbar-actions">
 						{account ? (
@@ -133,7 +138,9 @@ export function WorkspaceShell<T extends string = Section>({
 									Đăng nhập
 								</Link>
 								<Link className="topbar-signup" href="/register">
-									Tạo tài khoản <ArrowRight aria-hidden="true" />
+									<span className="topbar-signup__long">Tạo tài khoản</span>
+									<span className="topbar-signup__short">Đăng ký</span>
+									<ArrowRight aria-hidden="true" />
 								</Link>
 							</>
 						) : null}

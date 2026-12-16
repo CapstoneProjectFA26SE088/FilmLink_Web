@@ -157,7 +157,7 @@
 
 @media (max-width: 760px) {
   .home { --gutter: 1.25rem; }
-  :global(.user-main):has([data-landing]) :global(.user-topbar) { padding-left: 1.1rem; }
+  :global(.user-main):has([data-landing]) :global(.user-topbar) { margin: 0; padding: 0 4.25rem 0 1.1rem; }
   .band { padding-top: 3rem; padding-bottom: 3rem; }
   .hero { padding-top: 1.5rem; }
   .heroLead,

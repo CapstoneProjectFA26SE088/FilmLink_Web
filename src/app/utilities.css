@@ -166,6 +166,8 @@
 .topbar-signup { display: inline-flex; align-items: center; gap: 0.45rem; padding: 0.55rem 0.8rem; border: 1px solid var(--border); border-radius: 0.55rem; background: var(--surface); }
 .topbar-signup:hover { border-color: var(--brand); color: var(--brand); }
 .topbar-signup svg { width: 0.9rem; height: 0.9rem; }
+.topbar-signin, .topbar-signup { white-space: nowrap; }
+.topbar-brand, .topbar-signup__short { display: none; }
 .workspace-notifications-trigger { position: relative; display: grid; width: 2.25rem; height: 2.25rem; flex: 0 0 auto; place-items: center; padding: 0; border: 0; border-radius: 50%; color: var(--foreground); background: transparent; cursor: pointer; }
 .workspace-notifications-trigger:hover, .workspace-notifications-trigger[data-popup-open] { background: var(--surface-hover); }
 .workspace-notifications-trigger:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
@@ -920,14 +922,23 @@ button.community-feed-action:hover, button.community-feed-action:focus-visible {
   .user-app { display: block; height: auto; min-height: 100vh; overflow: visible; }
   .user-sidebar { display: none; }
   .user-main { height: auto; min-height: 100vh; margin-left: 0; overflow: visible; padding: 0 1.1rem 2rem; scrollbar-gutter: auto; }
-  .user-topbar { min-height: 3.8rem; justify-content: start; gap: 0.55rem; padding-right: 4.5rem; }
+  /* Cao 4.75rem để tâm thanh trùng tâm nút giao diện (ghim ở top: 1rem, cao 2.75rem). */
+  .user-topbar { position: sticky; z-index: 20; top: 0; min-height: 4.75rem; justify-content: start; gap: 0.6rem; margin: 0 -1.1rem; padding: 0 4.25rem 0 1.1rem; border-bottom: 1px solid var(--border); background: var(--background); }
+  .mobile-menu-trigger { flex: 0 0 auto; }
+  .user-topbar:has(.topbar-brand) .workspace-location { display: none; }
+  .topbar-brand { display: inline-block; color: var(--foreground); font-size: 1.05rem; font-weight: 800; letter-spacing: -0.035em; text-decoration: none; }
+  .topbar-brand span { color: var(--brand); }
   .mobile-menu-trigger { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 2.75rem; height: 2.75rem; padding: 0; border-radius: .65rem; color: var(--foreground); background: var(--surface-hover); }
   .mobile-menu-trigger svg { width: 1.15rem; height: 1.15rem; }
   .breadcrumbs { gap: 0.2rem; font-size: 0.72rem; }
   .topbar-actions { gap: 0.65rem; margin-left: auto; }
   span.topbar-signin { display: none; }
-  .topbar-signup { padding: 0.48rem 0.55rem; font-size: 0.7rem; }
-  .topbar-signup svg { width: 0.75rem; height: 0.75rem; }
+  .topbar-actions { flex: 0 0 auto; }
+  a.topbar-signin { padding: 0.55rem 0.25rem; font-size: 0.8rem; font-weight: 600; }
+  .topbar-signup { padding: 0.55rem 0.8rem; border-color: var(--brand); border-radius: 999px; color: var(--brand-foreground); background: var(--brand); font-size: 0.8rem; font-weight: 700; }
+  .topbar-signup:hover { color: var(--brand-foreground); }
+  .topbar-signup svg, .topbar-signup__long { display: none; }
+  .topbar-signup__short { display: inline; }
   .welcome-row { align-items: start; flex-direction: column; gap: 0.75rem; padding: 1rem 0 1.1rem; }
   .welcome-row h1 { font-size: 1.65rem; }
   .welcome-copy { font-size: 0.8rem; }
@@ -1063,8 +1074,9 @@ button.community-feed-action:hover, button.community-feed-action:focus-visible {
 
 @media (max-width: 380px) {
   .user-main { padding-right: 0.8rem; padding-left: 0.8rem; }
-  .user-topbar { padding-right: 3.5rem; }
-  .topbar-signup { font-size: 0.65rem; }
+  .user-topbar { margin: 0 -0.8rem; padding-right: 4rem; padding-left: 0.8rem; gap: 0.4rem; }
+  .topbar-actions { gap: 0.4rem; }
+  .topbar-signup { padding: 0.5rem 0.65rem; font-size: 0.74rem; }
   .breadcrumbs { font-size: 0.65rem; }
   .hero-kicker { max-width: calc(100% - 1.2rem); font-size: 0.53rem; }
   .film-hero__copy { padding-left: 0.8rem; }
@@ -1252,4 +1264,9 @@ button.community-feed-action:hover, button.community-feed-action:focus-visible {
   .order-payment-row__side { align-items: flex-start; text-align: left; }
   .order-payment-row__side p { justify-content: flex-start; }
   .photographer-pagination [data-slot="button"] { flex: 1 1 auto; }
+}
+
+/* Màn rất hẹp: bỏ logo chữ để các nút không bị ép. */
+@media (max-width: 350px) {
+  .topbar-brand { display: none; }
 }
