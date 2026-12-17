@@ -8,7 +8,7 @@ export default async function ChangePasswordPage() {
   if (!accessToken || !refreshToken) redirect("/login")
 
   return (
-    <AuthPageShell backHref="/login" backLabel="Đăng nhập tài khoản khác">
+    <AuthPageShell backHref="/login" backLabel="Đăng nhập tài khoản khác" scene="setup">
       <ForcedPasswordChange />
     </AuthPageShell>
   )

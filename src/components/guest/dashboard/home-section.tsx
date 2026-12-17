@@ -5,7 +5,9 @@ import {
 	ArrowRight,
 	ArrowUpRight,
 	Camera,
+	Check,
 	MapPin,
+	Plus,
 	RefreshCw,
 	Sparkles,
 	UsersRound,
@@ -17,6 +19,7 @@ import { useRef } from "react";
 import { SignedMediaImage } from "@/components/shared/media/signed-media-image";
 import type { Section } from "@/components/shared/model";
 import styles from "./home-section.module.css";
+import { VietnamFilmReel } from "./vietnam-film-reel";
 
 type PublicLabSummary = {
 	id: number;
@@ -79,19 +82,78 @@ const SERVICES = [
 
 const STEPS = [
 	{
-		title: "Chọn lab & gói tráng",
+		title: "Chọn lab và gói tráng",
 		description:
-			"So sánh giá, quy trình C-41/BW/ECN-2 và thời gian trả ảnh giữa các lab.",
+			"So sánh giá, quy trình C-41, đen trắng, ECN-2 và thời gian trả ảnh giữa các lab.",
 	},
 	{
-		title: "Gửi phim & theo dõi",
+		title: "Gửi phim và theo dõi",
 		description:
 			"Cập nhật từng chặng từ lúc lab nhận cuộn đến khi tráng và scan hoàn tất.",
 	},
 	{
-		title: "Nhận ảnh & lưu trữ",
+		title: "Nhận ảnh và lưu trữ",
 		description:
 			"Tải ảnh scan, lưu thông số cuộn phim và chia sẻ cùng cộng đồng.",
+	},
+];
+
+// Thẻ minh họa hành trình một cuộn phim (không phải dữ liệu thật).
+const TRACKING = [
+	{ label: "Đã gửi phim", done: true },
+	{ label: "Lab đã nhận cuộn", done: true },
+	{ label: "Đang tráng", done: true },
+	{ label: "Đang scan", current: true },
+	{ label: "Ảnh sẵn sàng để tải" },
+];
+
+const PROCESSES = [
+	{
+		code: "C-41",
+		name: "Phim màu âm bản",
+		description:
+			"Quy trình phổ biến nhất, dành cho phần lớn phim màu bạn mua ở tiệm. Gần như lab nào cũng nhận.",
+		examples: "Kodak Gold, Kodak Portra, Fujifilm 200",
+		tone: "marigold",
+	},
+	{
+		code: "B&W",
+		name: "Phim đen trắng",
+		description:
+			"Tráng bằng hóa chất riêng cho phim đen trắng. Nhiều lab tráng theo mẻ nên thời gian trả ảnh có thể lâu hơn.",
+		examples: "Ilford HP5 Plus, Kodak Tri-X",
+		tone: "ink",
+	},
+	{
+		code: "ECN-2",
+		name: "Phim điện ảnh",
+		description:
+			"Phim quay phim được cắt ra cuộn 35mm, cần tẩy lớp remjet trước khi tráng. Không phải lab nào cũng nhận.",
+		examples: "Kodak Vision3 250D, 500T",
+		tone: "persimmon",
+	},
+] as const;
+
+const FAQ = [
+	{
+		q: "Lần đầu gửi phim, tôi bắt đầu từ đâu?",
+		a: "Vào Đặt dịch vụ, chọn một lab gần bạn hoặc hợp giá, rồi chọn gói tráng và scan. Đơn hàng sẽ hướng dẫn cách gửi cuộn phim đến lab.",
+	},
+	{
+		q: "Bao lâu thì tôi nhận được ảnh?",
+		a: "Tùy lab và quy trình. Thời gian trả ảnh dự kiến hiện trong từng gói, nên bạn có thể so sánh trước khi đặt.",
+	},
+	{
+		q: "Ảnh scan nằm ở đâu?",
+		a: "Khi lab scan xong, ảnh nằm trong đơn hàng của bạn. Bạn tải về được và lưu lại thông số của cuộn phim đó.",
+	},
+	{
+		q: "Phim hết hạn có tráng được không?",
+		a: "Thường vẫn tráng được, nhưng màu và độ tương phản có thể lệch. Hỏi lab trước khi gửi để họ xử lý phù hợp.",
+	},
+	{
+		q: "Tôi có cần tài khoản không?",
+		a: "Xem lab và cộng đồng thì không cần. Đặt tráng phim, theo dõi đơn và dùng Trợ lý FilmLink AI thì cần đăng nhập.",
 	},
 ];
 
@@ -154,16 +216,12 @@ export function HomeSection({
 
 	return (
 		<div className={styles.home} data-landing>
-			<section className={`${styles.band} ${styles.cream} ${styles.hero}`} aria-labelledby="home-title">
+			{/* 1. Hero: tiêu đề + dải phim Việt Nam */}
+			<section className={`${styles.band} ${styles.hero}`} aria-labelledby="home-title">
 				<div className={styles.inner}>
 					<h1 id="home-title" className={styles.title}>
-						<span>
-							Tráng phim <i aria-hidden="true" className={styles.titlePill} />
-						</span>
-						<span className={styles.accent}>
-							Trọn kỷ niệm
-							<Sparkles aria-hidden="true" className={styles.spark} />
-						</span>
+						<span>Tráng phim,</span>
+						<span className={styles.accent}>trọn kỷ niệm</span>
 					</h1>
 					<div className={styles.heroLead}>
 						<p>
@@ -174,24 +232,17 @@ export function HomeSection({
 							Tìm dịch vụ tráng phim <ArrowUpRight aria-hidden="true" />
 						</button>
 					</div>
-					<div className={styles.collage}>
-						<div className={styles.collageSmall}>
-							<Image src="/images/home/film-rolls.jpg" alt="Các cuộn phim màu 35mm" fill sizes="(max-width: 760px) 50vw, 20vw" loading="eager" />
-						</div>
-						<div className={styles.collageSmall}>
-							<Image src="/images/home/film-camera.jpg" alt="Máy ảnh phim đặt trên bàn gỗ" fill sizes="(max-width: 760px) 50vw, 20vw" loading="eager" />
-						</div>
-						<div className={styles.collageLarge}>
-							<Image src="/images/home/negative-coil.jpg" alt="Cuộn phim âm bản sau khi tráng" fill sizes="(max-width: 760px) 100vw, 40vw" loading="eager" fetchPriority="high" />
-						</div>
-					</div>
 				</div>
+				<VietnamFilmReel onCta={() => onSelect("services")} />
 			</section>
 
-			<section className={`${styles.band} ${styles.blue}`} aria-labelledby="home-partners">
+			{/* 2. Lab trên nền tảng, xếp như khung trên dải phim */}
+			<section className={`${styles.band} ${styles.filmBand}`} aria-labelledby="home-partners">
 				<div className={styles.inner}>
 					<div className={styles.split}>
-						<h2 id="home-partners">Film Lab trên FilmLink</h2>
+						<h2 id="home-partners">
+							{totalLabs ? `${totalLabs} Film Lab đang nhận phim` : "Film Lab trên FilmLink"}
+						</h2>
 						<p>
 							Những lab đang nhận tráng và scan phim trên nền tảng. Chọn một lab
 							để xem gói dịch vụ và giá.
@@ -202,7 +253,8 @@ export function HomeSection({
 							{labs.map((lab) => (
 								<li key={lab.id}>
 									<button type="button" onClick={() => onSelect("services")}>
-										{lab.labName}
+										<strong>{lab.labName}</strong>
+										<small>{lab.province || "Đang cập nhật"}</small>
 									</button>
 								</li>
 							))}
@@ -211,11 +263,15 @@ export function HomeSection({
 				</div>
 			</section>
 
+			{/* 3. Giới thiệu */}
 			<section className={styles.band} aria-labelledby="home-about">
 				<div className={`${styles.inner} ${styles.media}`}>
-					<div className={styles.photo}>
-						<Image src="/images/home/negative-strips.jpg" alt="Các dải phim âm bản đặt trên bàn sáng" fill sizes="(max-width: 900px) 100vw, 40vw" />
-					</div>
+					<figure className={styles.print}>
+						<span className={styles.photo}>
+							<Image src="/images/home/negative-strips.jpg" alt="Các dải phim âm bản đặt trên bàn sáng" fill sizes="(max-width: 900px) 100vw, 40vw" />
+						</span>
+						<figcaption>cuộn vừa tráng xong, còn thơm mùi hóa chất</figcaption>
+					</figure>
 					<div>
 						<h2 id="home-about">Giữ trọn từng khung hình</h2>
 						<p>
@@ -229,37 +285,80 @@ export function HomeSection({
 				</div>
 			</section>
 
-			<section className={`${styles.band} ${styles.peach}`} aria-labelledby="home-steps">
-				<div className={styles.inner}>
-					<div className={styles.centered}>
-						<h2 id="home-steps">Cách FilmLink hoạt động</h2>
+			{/* 4. Các bước + thẻ theo dõi cuộn phim (minh họa) */}
+			<section className={`${styles.band} ${styles.tint}`} aria-labelledby="home-steps">
+				<div className={`${styles.inner} ${styles.media}`}>
+					<div>
+						<h2 id="home-steps">Biết cuộn phim đang ở đâu</h2>
 						<p>Ba bước từ cuộn phim đến bức ảnh.</p>
-					</div>
-					<div className={styles.media}>
 						<ol className={styles.steps}>
 							{STEPS.map((step, index) => (
 								<li key={step.title}>
-									<span className="tabular-nums">BƯỚC 0{index + 1}</span>
-									<h3>{step.title}</h3>
-									<p>{step.description}</p>
+									<span className="tabular-nums" aria-hidden="true">{index + 1}</span>
+									<div>
+										<h3>{step.title}</h3>
+										<p>{step.description}</p>
+									</div>
 								</li>
 							))}
 						</ol>
-						<div className={styles.photo}>
-							<Image src="/images/home/darkroom.jpg" alt="Kỹ thuật viên làm việc trong phòng tối" fill sizes="(max-width: 900px) 100vw, 40vw" />
-						</div>
 					</div>
+					<figure className={styles.tracker} aria-label="Minh họa theo dõi một cuộn phim">
+						<figcaption>
+							<small>Minh họa</small>
+							<strong>Kodak Gold 200, 36 kiểu</strong>
+							<span>Tráng C-41 và scan</span>
+						</figcaption>
+						<ol>
+							{TRACKING.map((stage) => (
+								<li
+									key={stage.label}
+									className={stage.done ? styles.done : stage.current ? styles.current : undefined}
+									aria-current={stage.current ? "step" : undefined}
+								>
+									<i aria-hidden="true">{stage.done && <Check />}</i>
+									{stage.label}
+								</li>
+							))}
+						</ol>
+					</figure>
 				</div>
 			</section>
 
-			<section className={`${styles.band} ${styles.violet}`} aria-labelledby="home-featured">
+			{/* 5. Quy trình tráng */}
+			<section className={styles.band} aria-labelledby="home-process">
+				<div className={styles.inner}>
+					<div className={styles.heading}>
+						<div>
+							<h2 id="home-process">Chọn quy trình tráng</h2>
+							<p>Mỗi loại phim cần một quy trình riêng. Xem tên in trên hộp phim của bạn.</p>
+						</div>
+						<button type="button" className={`${styles.pill} ${styles.outline}`} onClick={() => onSelect("services")}>
+							Tìm lab theo quy trình <ArrowUpRight aria-hidden="true" />
+						</button>
+					</div>
+					<ul className={styles.processes}>
+						{PROCESSES.map((process) => (
+							<li key={process.code} className={styles[process.tone]}>
+								<b>{process.code}</b>
+								<h3>{process.name}</h3>
+								<p>{process.description}</p>
+								<small>Ví dụ: {process.examples}</small>
+							</li>
+						))}
+					</ul>
+				</div>
+			</section>
+
+			{/* 6. Lab giá tốt: thẻ như ảnh in */}
+			<section className={`${styles.band} ${styles.tint}`} aria-labelledby="home-featured">
 				<div className={styles.inner}>
 					<div className={styles.heading}>
 						<div>
 							<h2 id="home-featured">Film Lab giá tốt</h2>
 							<p>Sắp xếp theo giá khởi điểm.</p>
 						</div>
-						<button type="button" className={`${styles.pill} ${styles.light}`} onClick={() => onSelect("services")}>
+						<button type="button" className={`${styles.pill} ${styles.outline}`} onClick={() => onSelect("services")}>
 							Xem tất cả <ArrowUpRight aria-hidden="true" />
 						</button>
 					</div>
@@ -297,6 +396,7 @@ export function HomeSection({
 				</div>
 			</section>
 
+			{/* 7. Dịch vụ */}
 			<section className={styles.band} aria-labelledby="home-services">
 				<div className={styles.inner}>
 					<div className={styles.centered}>
@@ -315,42 +415,46 @@ export function HomeSection({
 				</div>
 			</section>
 
-			<section className={`${styles.band} ${styles.sun}`} aria-labelledby="home-numbers">
-				<div className={`${styles.inner} ${styles.numbers}`}>
-					<h2 id="home-numbers">FilmLink qua vài con số</h2>
-					<dl>
-						<div>
-							<dt>Film Lab</dt>
-							<dd className="tabular-nums">{totalLabs ?? "—"}</dd>
-						</div>
-						<div>
-							<dt>Quy trình tráng</dt>
-							<dd>3</dd>
-						</div>
-						<div>
-							<dt>Bước để nhận ảnh</dt>
-							<dd>{STEPS.length}</dd>
-						</div>
-					</dl>
+			{/* 8. Hỏi đáp */}
+			<section className={`${styles.band} ${styles.tint}`} aria-labelledby="home-faq">
+				<div className={`${styles.inner} ${styles.faq}`}>
+					<div>
+						<h2 id="home-faq">Câu hỏi khi gửi cuộn đầu tiên</h2>
+						<p>Chưa thấy câu trả lời? Hỏi Trợ lý FilmLink AI sau khi đăng nhập.</p>
+					</div>
+					<div className={styles.faqList}>
+						{FAQ.map((item) => (
+							<details key={item.q}>
+								<summary>
+									{item.q}
+									<Plus aria-hidden="true" />
+								</summary>
+								<p>{item.a}</p>
+							</details>
+						))}
+					</div>
 				</div>
 			</section>
 
-			<section className={`${styles.band} ${styles.sky}`} aria-labelledby="home-owner">
+			{/* 9. Chủ lab */}
+			<section className={`${styles.band} ${styles.marigoldBand}`} aria-labelledby="home-owner">
 				<div className={`${styles.inner} ${styles.media}`}>
-					<div className={styles.photo}>
-						<Image src="/images/home/film-shelf.jpg" alt="Kệ trưng bày phim tại cửa hàng" fill sizes="(max-width: 900px) 100vw, 40vw" />
-					</div>
+					<figure className={`${styles.print} ${styles.tiltRight}`}>
+						<span className={styles.photo}>
+							<Image src="/images/home/film-shelf.jpg" alt="Kệ trưng bày phim tại cửa hàng" fill sizes="(max-width: 900px) 100vw, 40vw" />
+						</span>
+					</figure>
 					<div>
 						<h2 id="home-owner">Bạn đang vận hành Film Lab?</h2>
 						<p>Đăng ký trở thành đối tác để tiếp cận cộng đồng chụp phim analog.</p>
-						<Link href="/open-lab" className={`${styles.pill} ${styles.solid}`}>
+						<Link href="/open-lab" className={`${styles.pill} ${styles.inkPill}`}>
 							Mở Film Lab <ArrowUpRight aria-hidden="true" />
 						</Link>
 					</div>
 				</div>
 			</section>
 
-			<footer className={`${styles.band} ${styles.navy} ${styles.footer}`}>
+			<footer className={`${styles.band} ${styles.filmBand} ${styles.footer}`}>
 				<div className={styles.inner}>
 					<div className={styles.footerTop}>
 						<div>

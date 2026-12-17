@@ -26,6 +26,8 @@ import {
   FieldLabel,
 } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
+import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp"
+import { REGEXP_ONLY_DIGITS } from "input-otp"
 import { Checkbox } from "@/components/ui/checkbox"
 
 type ApiError = { message?: string; errorCode?: string }
@@ -185,13 +187,13 @@ export function RegisterForm({
 
   return (
     <div className={cn("flex flex-col gap-6", className)} {...props}>
-      <Card className="border-border/80 bg-surface shadow-sm">
+      <Card>
         <CardHeader>
           <CardTitle>{awaitingOtp ? "Xác thực email" : "Tạo tài khoản"}</CardTitle>
           <CardDescription>
             {awaitingOtp
               ? `Nhập mã xác thực đã gửi tới ${email}`
-              : "Nhập thông tin bên dưới để tạo tài khoản FilmLink của bạn."}
+              : "Chỉ mất một phút. Sau đó chọn lab và gửi cuộn phim đầu tiên."}
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -200,17 +202,21 @@ export function RegisterForm({
               <FieldGroup>
                 <Field>
                   <FieldLabel htmlFor="otp">Mã xác thực email</FieldLabel>
-                  <Input
+                  <InputOTP
                     id="otp"
                     name="otp"
-                    type="text"
                     inputMode="numeric"
                     autoComplete="one-time-code"
-                    pattern="[0-9]{6}"
+                    pattern={REGEXP_ONLY_DIGITS}
                     maxLength={6}
-                    placeholder="123456"
                     required
-                  />
+                  >
+                    <InputOTPGroup>
+                      {[0, 1, 2, 3, 4, 5].map((index) => (
+                        <InputOTPSlot key={index} index={index} />
+                      ))}
+                    </InputOTPGroup>
+                  </InputOTP>
                   <FieldDescription>
                     Mã gồm 6 chữ số ·{" "}
                     {otpSeconds > 0 ? (
@@ -288,6 +294,7 @@ export function RegisterForm({
                     Dùng để lab liên hệ khi lấy hoặc giao cuộn phim.
                   </FieldDescription>
                 </Field>
+                <div className="grid gap-4 sm:grid-cols-2">
                 <Field>
                   <FieldLabel htmlFor="password">Mật khẩu</FieldLabel>
                   <Input
@@ -299,9 +306,6 @@ export function RegisterForm({
                     maxLength={72}
                     required
                   />
-                  <FieldDescription>
-                    Dùng 8–72 ký tự, gồm ít nhất một chữ cái và một chữ số.
-                  </FieldDescription>
                 </Field>
                 <Field>
                   <FieldLabel htmlFor="confirm-password">Xác nhận mật khẩu</FieldLabel>
@@ -315,6 +319,10 @@ export function RegisterForm({
                     required
                   />
                 </Field>
+                </div>
+                <FieldDescription className="-mt-2">
+                  Mật khẩu dài 8–72 ký tự, gồm ít nhất một chữ cái và một chữ số.
+                </FieldDescription>
                 <Field orientation="horizontal">
                   <Checkbox
                     id="terms-accepted"
@@ -332,14 +340,6 @@ export function RegisterForm({
                 <Field>
                   <Button type="submit" disabled={!hydrated || pending}>
                     {pending ? "Đang tạo tài khoản…" : "Tạo tài khoản"}
-                  </Button>
-                  <Button
-                    variant="outline"
-                    type="button"
-                    disabled
-                    aria-label="Đăng ký bằng Google hiện chưa khả dụng"
-                  >
-                    Đăng ký bằng Google
                   </Button>
                   <FieldDescription className="text-center">
                     Đã có tài khoản?{" "}
