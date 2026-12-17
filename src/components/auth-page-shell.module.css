@@ -39,7 +39,7 @@
 .caption small { display: block; margin-top: 0.45rem; color: #5d5d5d; font-size: 0.86rem; line-height: 1.55; }
 
 /* Form dùng lại thành phần Card/Field/Input có sẵn; ở đây chỉ đổi giao diện. */
-.slot :global([data-slot="card"]) { gap: 0; padding: 0; border: 0; background: transparent; box-shadow: none; }
+.slot :global([data-slot="card"]) { overflow: visible; gap: 0; padding: 0; border: 0; background: transparent; box-shadow: none; }
 .slot :global([data-slot="card-header"]),
 .slot :global([data-slot="card-content"]) { padding: 0; }
 .slot :global([data-slot="card-header"]) { margin-bottom: 1.5rem; }
