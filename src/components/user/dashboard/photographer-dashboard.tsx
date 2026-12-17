@@ -5,7 +5,6 @@ import Image from "next/image";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { AlertCircle, ArrowUpRight, Check, MapPin, RefreshCw } from "lucide-react";
-import { useRouter } from "next/navigation";
 import { SiteOwner } from "@/components/guest/dashboard/site-owner";
 import { VietnamFilmReel } from "@/components/guest/dashboard/vietnam-film-reel";
 import home from "@/components/guest/dashboard/home-section.module.css";
@@ -63,7 +62,7 @@ const EXPLORE = [
 	},
 	{
 		href: "/ai-support",
-		title: "Trợ lý FilmLink AI",
+		title: "Trợ lý FPT-Film AI",
 		description: "Hỏi về loại phim, push/pull và cách chụp.",
 		image: "/images/auth/slides/red-pentax.jpg",
 		focus: "50% 38%",
@@ -77,7 +76,6 @@ const dueDate = (order: OrderSummary) => order.promisedReturnAt || order.expecte
 const orderPrice = (order: OrderSummary) => order.finalTotalVnd ?? order.estimatedTotalVnd;
 
 export function PhotographerDashboard() {
-	const router = useRouter();
 	const { account, accountLoaded } = useUserWorkspace();
 	const canAccess = accountLoaded && isPhotographerRole(account?.role);
 	const expert = isExpertRole(account?.role);
@@ -193,7 +191,7 @@ export function PhotographerDashboard() {
 							lúc đó, mời bạn xem một cuộn chụp khắp Việt Nam.
 						</p>
 					</div>
-					<VietnamFilmReel onCta={() => router.push("/services")} />
+					<VietnamFilmReel />
 				</section>
 			) : (
 				<section className={`${home.band} ${home.filmBand}`} aria-labelledby="dash-rolls">
@@ -343,7 +341,7 @@ export function PhotographerDashboard() {
 			{/* 5. Các khu vực khác */}
 			<section className={home.band} aria-labelledby="dash-explore">
 				<div className={home.inner}>
-					<h2 id="dash-explore">Khám phá FilmLink</h2>
+					<h2 id="dash-explore">Khám phá FPT-Film</h2>
 					<ul className={styles.explore}>
 						{EXPLORE.map((item) => (
 							<li key={item.href}>

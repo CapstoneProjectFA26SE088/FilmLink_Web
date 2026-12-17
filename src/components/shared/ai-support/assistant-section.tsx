@@ -23,7 +23,7 @@ export function AssistantSection({
 			<h1>
 				Chuyện phim ảnh,
 				<br />
-				cứ hỏi FilmLink.
+				cứ hỏi FPT-Film.
 			</h1>
 			<p className="assistant-intro">
 				Từ chọn cuộn phim đầu tiên đến tìm nơi tráng phù hợp, mình ở đây để giúp
@@ -45,7 +45,7 @@ export function AssistantSection({
 					value={prompt}
 					onChange={(event) => onPrompt(event.target.value)}
 					placeholder="Ví dụ: Máy ảnh của mình hợp với phim nào?"
-					aria-label="Nhập câu hỏi cho FilmLink AI"
+					aria-label="Nhập câu hỏi cho FPT-Film AI"
 				/>
 				<Button
 					type="submit"

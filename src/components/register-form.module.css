@@ -13,9 +13,6 @@
 .formSide { display: flex; min-width: 0; flex-direction: column; padding: 0 var(--gutter); }
 .bar { display: flex; min-height: 4.5rem; align-items: center; justify-content: space-between; gap: 1rem; }
 .brand, .back { display: inline-flex; min-height: 2.75rem; align-items: center; gap: 0.55rem; color: inherit; text-decoration: none; }
-.brand { font-size: 1.15rem; font-weight: 800; letter-spacing: -0.03em; }
-.brand span { display: grid; width: 2.1rem; height: 2.1rem; place-items: center; border-radius: 0.7rem; color: #fff; background: #d93d14; box-shadow: 0.12rem 0.15rem 0 var(--paper-ink); }
-.brand svg { width: 1.1rem; height: 1.1rem; }
 .back { font-size: 0.9rem; font-weight: 600; }
 .back:hover { text-decoration: underline; text-underline-offset: 0.2em; }
 .back svg { width: 1rem; height: 1rem; }

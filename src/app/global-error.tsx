@@ -35,7 +35,7 @@ export default function GlobalErrorPage({
 				<main>
 					<section role="alert">
 						<span className="mark" aria-hidden="true">!</span>
-						<h1>FilmLink đang gặp sự cố</h1>
+						<h1>FPT-Film đang gặp sự cố</h1>
 						<p>Không thể tải giao diện. Vui lòng thử lại.</p>
 						<button type="button" onClick={retry}>Thử lại</button>
 					</section>

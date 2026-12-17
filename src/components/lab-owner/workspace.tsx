@@ -135,7 +135,6 @@ export function LabOwnerWorkspace({ children }: { children: ReactNode }) {
 			accountRoleLabel="Chủ lab"
 			accountInitials={initials}
 			navigationItems={labOwnerNavigation}
-			communityNote={false}
 			onLogout={logout}
 			onNavigate={(section) => router.push(pathBySection[section as LabOwnerSection] ?? "/lab-owner")}
 		>

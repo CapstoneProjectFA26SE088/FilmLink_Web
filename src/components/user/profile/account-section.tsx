@@ -80,7 +80,7 @@ export function AccountSection({ account, loaded, onAccountChange }: {
 					</Setting>
 				)}
 				{seller && (
-					<Setting title="Nhận tiền ký gửi" description="FilmLink chuyển tiền bán đồ ký gửi vào tài khoản này.">
+					<Setting title="Nhận tiền ký gửi" description="FPT-Film chuyển tiền bán đồ ký gửi vào tài khoản này.">
 						<Payout />
 					</Setting>
 				)}
@@ -162,7 +162,7 @@ function Identity({ account, onAccountChange }: { account: Account; onAccountCha
 					<AlertDialogHeader>
 						<AlertDialogTitle>Gỡ ảnh đại diện?</AlertDialogTitle>
 						<AlertDialogDescription>
-							Ảnh sẽ bị xóa khỏi FilmLink. Chữ viết tắt tên bạn sẽ hiện thay cho đến khi bạn chọn ảnh mới.
+							Ảnh sẽ bị xóa khỏi FPT-Film. Chữ viết tắt tên bạn sẽ hiện thay cho đến khi bạn chọn ảnh mới.
 						</AlertDialogDescription>
 					</AlertDialogHeader>
 					{error && <InlineMessage tone="error">{error}</InlineMessage>}

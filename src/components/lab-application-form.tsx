@@ -5,7 +5,8 @@ import type { AddressValue } from "@/lib/address"
 import Image from "next/image"
 import Link from "next/link"
 import { useCallback, useEffect, useRef, useState, type FormEvent, type Ref } from "react"
-import { ArrowLeft, Check, Copy, FileText, Film, Upload } from "lucide-react"
+import { ArrowLeft, Check, Copy, FileText, Upload } from "lucide-react"
+import { BrandLogo } from "@/components/shared/brand/brand-logo"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
@@ -32,15 +33,15 @@ type CopyState = "idle" | "copied" | "failed"
 const EMPTY_CATALOGS: Catalogs = { types: [], processes: [], formats: [] }
 
 const STATUS_HINTS: Record<string, string> = {
-	PENDING_REVIEW: "Quản trị viên FilmLink đang xem xét hồ sơ. Kết quả sẽ được gửi tới email liên hệ.",
-	AWAITING_INFORMATION: "FilmLink cần bạn bổ sung thông tin. Hãy kiểm tra email liên hệ đã đăng ký.",
-	APPROVED: "FilmLink đã gửi mật khẩu tạm tới email của chủ lab. Đăng nhập bằng mật khẩu đó rồi đặt mật khẩu mới.",
+	PENDING_REVIEW: "Quản trị viên FPT-Film đang xem xét hồ sơ. Kết quả sẽ được gửi tới email liên hệ.",
+	AWAITING_INFORMATION: "FPT-Film cần bạn bổ sung thông tin. Hãy kiểm tra email liên hệ đã đăng ký.",
+	APPROVED: "FPT-Film đã gửi mật khẩu tạm tới email của chủ lab. Đăng nhập bằng mật khẩu đó rồi đặt mật khẩu mới.",
 	REJECTED: "Bạn có thể sửa theo lý do trên và nộp hồ sơ mới.",
 }
 
 const STEPS = [
 	{ title: "Gửi hồ sơ", description: "Mã hồ sơ hiện ngay trên trang này và được gửi tới email liên hệ." },
-	{ title: "FilmLink xét duyệt", description: "Quản trị viên đối chiếu thông tin lab với tài liệu bạn gửi." },
+	{ title: "FPT-Film xét duyệt", description: "Quản trị viên đối chiếu thông tin lab với tài liệu bạn gửi." },
 	{ title: "Nhận tài khoản chủ lab", description: "Khi được duyệt, bạn nhận mật khẩu tạm qua email và đổi lại ở lần đăng nhập đầu." },
 	{ title: "Thiết lập và nhận đơn", description: "Thêm gói dịch vụ, giá và giờ mở cửa, rồi bật nhận đơn." },
 ]
@@ -386,9 +387,8 @@ export function LabApplicationForm() {
 		<Tabs value={mode} onValueChange={(value) => changeMode(value as Mode)} className={styles.page}>
 			<header className={styles.cover}>
 				<div className={styles.bar}>
-					<Link href="/" className={styles.brand} aria-label="FilmLink, về trang chủ">
-						<span><Film aria-hidden="true" /></span>
-						FilmLink
+					<Link href="/" className={styles.brand} aria-label="FPT-Film, về trang chủ">
+						<BrandLogo />
 					</Link>
 					<Link href="/" className={styles.back}>
 						<ArrowLeft aria-hidden="true" /> Trang chủ
@@ -396,7 +396,7 @@ export function LabApplicationForm() {
 				</div>
 				<div className={styles.intro}>
 					<div>
-						<h1>Mở Film Lab của bạn <span>trên FilmLink</span></h1>
+						<h1>Mở Film Lab của bạn <span>trên FPT-Film</span></h1>
 						<p>
 							Gửi thông tin lab, dịch vụ bạn nhận làm và tài liệu xác minh. Hồ sơ
 							được duyệt là bạn có thể nhận đơn từ người chụp phim.
@@ -439,7 +439,7 @@ export function LabApplicationForm() {
 										<label>
 											Email liên hệ
 											<Input name="contactEmail" type="email" autoComplete="email" maxLength={255} aria-describedby="lab-application-email-hint" required />
-											<small id="lab-application-email-hint">Dùng email chưa có tài khoản FilmLink. Tài khoản chủ lab sẽ tạo bằng email này.</small>
+											<small id="lab-application-email-hint">Dùng email chưa có tài khoản FPT-Film. Tài khoản chủ lab sẽ tạo bằng email này.</small>
 										</label>
 										<label>Số điện thoại<Input name="contactPhone" type="tel" autoComplete="tel" minLength={9} maxLength={15} required /></label>
 										<AddressFields
@@ -531,7 +531,7 @@ export function LabApplicationForm() {
 						<form className={styles.section} onSubmit={lookup}>
 							<h2>Tra cứu hồ sơ</h2>
 							<p className={styles.hint} id="lab-application-lookup-hint">
-								Nhập mã hồ sơ trong email FilmLink gửi bạn sau khi nộp.
+								Nhập mã hồ sơ trong email gửi tới bạn sau khi nộp.
 							</p>
 							<div className={styles.lookup}>
 								<Input

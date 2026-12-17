@@ -1,15 +1,16 @@
 import type { Metadata } from "next"
 import Link from "next/link"
 import { Suspense } from "react"
-import { ArrowLeft, Film } from "lucide-react"
+import { ArrowLeft } from "lucide-react"
 import { JOURNEY_SLIDES } from "@/components/auth-slides"
 import { AuthSlideshow } from "@/components/auth-slideshow"
 import { RegisterForm } from "@/components/register-form"
+import { BrandLogo } from "@/components/shared/brand/brand-logo"
 import styles from "@/components/register-form.module.css"
 
 export const metadata: Metadata = {
-  title: "Tạo tài khoản | FilmLink",
-  description: "Tạo tài khoản FilmLink để chọn lab, gửi cuộn phim và theo dõi đơn tráng.",
+  title: "Tạo tài khoản | FPT-Film",
+  description: "Tạo tài khoản FPT-Film để chọn lab, gửi cuộn phim và theo dõi đơn tráng.",
 }
 
 export default function RegisterPage() {
@@ -17,9 +18,8 @@ export default function RegisterPage() {
     <div className={styles.page}>
       <div className={styles.formSide}>
         <header className={styles.bar}>
-          <Link href="/" className={styles.brand} aria-label="FilmLink, về trang chủ">
-            <span><Film aria-hidden="true" /></span>
-            FilmLink
+          <Link href="/" className={styles.brand} aria-label="FPT-Film, về trang chủ">
+            <BrandLogo />
           </Link>
           <Link href="/login" className={styles.back}>
             <ArrowLeft aria-hidden="true" />

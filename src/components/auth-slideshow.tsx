@@ -102,7 +102,7 @@ export function AuthSlideshow(props: AuthSlideshowProps) {
       <div className={styles.sprockets} aria-hidden="true" />
       <div className={styles.artTop}>
         <span className={styles.edgeCode} aria-hidden="true">
-          FILMLINK 400 ▸ {String(props.firstFrame + index).padStart(2, "0")}
+          FPT-FILM 400 ▸ {String(props.firstFrame + index).padStart(2, "0")}
         </span>
         {toggle}
       </div>

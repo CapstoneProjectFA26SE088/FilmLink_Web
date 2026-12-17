@@ -77,6 +77,6 @@ export function maskBankNumber(value: string) {
 
 export function initialsOf(name: string | undefined) {
 	const words = (name ?? "").trim().split(/\s+/).filter(Boolean);
-	if (words.length === 0) return "FL";
+	if (words.length === 0) return "FF";
 	return [words[0], words.length > 1 ? words[words.length - 1] : ""].map((word) => word.charAt(0)).join("").toUpperCase();
 }

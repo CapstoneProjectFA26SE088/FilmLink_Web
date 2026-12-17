@@ -20,6 +20,7 @@ import { SignedMediaImage } from "@/components/shared/media/signed-media-image";
 import { InlineMessage } from "@/components/shared/feedback/inline-message";
 import type { Section } from "@/components/shared/model";
 import { Button } from "@/components/ui/button";
+import { filterLabsBySearchQuery } from "@/lib/lab-compare";
 import {
 	Dialog,
 	DialogContent,
@@ -132,10 +133,10 @@ async function fetchCatalogs() {
 	return { processes, formats, types };
 }
 
-async function fetchPublicLabs(targetPage: number, current: LabFilters) {
+async function fetchPublicLabs(targetPage: number, current: LabFilters, size: number) {
 	const query = new URLSearchParams({
 		page: String(targetPage),
-		size: "9",
+		size: String(size),
 		sort: current.sort,
 	});
 	if (current.process) query.set("filmProcessId", current.process);
@@ -152,13 +153,19 @@ async function fetchPublicLabs(targetPage: number, current: LabFilters) {
 export function ServicesSection({
 	onBook,
 	onSelect,
+	initialServiceType = "",
+	query,
+	onQueryChange,
 }: {
+	initialServiceType?: string;
+	query: string;
+	onQueryChange: (query: string) => void;
 	onBook: (id: string) => void;
 	onSelect: (section: Section) => void;
 }) {
-	const [filters, setFilters] = useState<LabFilters>(DEFAULT_FILTERS);
+	const [filters, setFilters] = useState<LabFilters>({ ...DEFAULT_FILTERS, type: initialServiceType });
 	const [appliedFilters, setAppliedFilters] =
-		useState<LabFilters>(DEFAULT_FILTERS);
+		useState<LabFilters>({ ...DEFAULT_FILTERS, type: initialServiceType });
 	const [page, setPage] = useState(0);
 	const [locationMessage, setLocationMessage] = useState("");
 	const [selectedLab, setSelectedLab] = useState<LabDetail | null>(null);
@@ -172,6 +179,10 @@ export function ServicesSection({
 			staleTime: 5 * 60_000,
 		});
 
+	// API chưa nhận từ khóa: khi tìm thì lấy danh sách dài hơn rồi lọc theo tên, địa chỉ.
+	const searching = query.trim() !== "";
+	const requestPage = searching ? 0 : page;
+	const requestSize = searching ? 50 : 9;
 	const {
 		data: labs = { content: [], number: 0, totalPages: 0, totalElements: 0 },
 		isPending: loading,
@@ -179,8 +190,8 @@ export function ServicesSection({
 		error: labsQueryError,
 		refetch,
 	} = useQuery({
-		queryKey: ["public-labs-directory", page, appliedFilters],
-		queryFn: () => fetchPublicLabs(page, appliedFilters),
+		queryKey: ["public-labs-directory", requestPage, requestSize, appliedFilters],
+		queryFn: () => fetchPublicLabs(requestPage, appliedFilters, requestSize),
 	});
 
 	const error = isError
@@ -189,7 +200,10 @@ export function ServicesSection({
 			: "Không tải được Film Lab."
 		: "";
 
+	const visibleLabs = filterLabsBySearchQuery(labs.content, query);
+
 	const hasActiveFilter = Boolean(
+		searching ||
 		appliedFilters.process ||
 			appliedFilters.format ||
 			appliedFilters.type ||
@@ -207,6 +221,7 @@ export function ServicesSection({
 		setFilters(DEFAULT_FILTERS);
 		setAppliedFilters(DEFAULT_FILTERS);
 		setLocationMessage("");
+		onQueryChange("");
 		setPage(0);
 	}
 
@@ -267,7 +282,7 @@ export function ServicesSection({
 				</div>
 				<span className="guest-lab-count-pill tabular-nums" role="status">
 					<Store aria-hidden="true" />
-					{labs.totalElements} lab
+					{searching ? visibleLabs.length : labs.totalElements} lab
 				</span>
 			</div>
 
@@ -290,6 +305,8 @@ export function ServicesSection({
 				onSubmit={applyFilters}
 				submitLabel="Lọc lab"
 				submitDisabled={loading}
+				searchValue={query}
+				onSearchChange={onQueryChange}
 				note={locationMessage}
 			/>
 
@@ -324,9 +341,9 @@ export function ServicesSection({
 						<RefreshCw aria-hidden="true" /> Thử lại
 					</Button>
 				</div>
-			) : labs.content.length ? (
+			) : visibleLabs.length ? (
 				<div className="guest-services-grid">
-					{labs.content.map((lab) => {
+					{visibleLabs.map((lab) => {
 						const address = [lab.addressLine, lab.district, lab.province]
 							.filter(Boolean)
 							.join(", ");
@@ -403,7 +420,7 @@ export function ServicesSection({
 				</div>
 			)}
 
-			{labs.totalPages > 1 && (
+			{!searching && labs.totalPages > 1 && (
 				<nav className="guest-pagination" aria-label="Phân trang Film Lab">
 					<Button
 						size="sm"
@@ -435,7 +452,7 @@ export function ServicesSection({
 					<div>
 						<h2>Chưa biết chọn dịch vụ nào?</h2>
 						<p>
-							Đăng nhập để dùng FilmLink AI gợi ý theo máy ảnh và phong cách bạn
+							Đăng nhập để dùng FPT-Film AI gợi ý theo máy ảnh và phong cách bạn
 							thích.
 						</p>
 					</div>

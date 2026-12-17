@@ -101,7 +101,7 @@ export function MarketplaceCatalog({
 		<section className="subpage-section marketplace-section !pt-0">
 			<div className="mb-6 flex flex-wrap items-end justify-between gap-4">
 				<div>
-					<p className="eyebrow">FILMLINK · CHỢ KÝ GỬI</p>
+					<p className="eyebrow">FPT-FILM · CHỢ KÝ GỬI</p>
 					<h1 className="mt-1 text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
 						Chợ thiết bị
 					</h1>

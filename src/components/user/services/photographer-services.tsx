@@ -436,7 +436,7 @@ export function PhotographerServices({ initialCatalogs }: { initialCatalogs?: Ca
 			{compareIds.length > 0 ? (
 				<aside
 					aria-label="Thanh so sánh Film Lab"
-					className="!box-border fixed bottom-5 left-1/2 z-40 flex w-[calc(100%-2rem)] max-w-[920px] -translate-x-1/2 flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-surface/95 px-5 py-3 shadow-xl backdrop-blur-md sm:rounded-full"
+					className="!box-border fixed bottom-5 max-[760px]:bottom-20 left-1/2 z-40 flex w-[calc(100%-2rem)] max-w-[920px] -translate-x-1/2 flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-surface/95 px-5 py-3 shadow-xl backdrop-blur-md sm:rounded-full"
 				>
 					<div className="flex min-w-0 flex-wrap items-center gap-2">
 						<span className="inline-flex items-center gap-1.5 text-sm font-medium text-foreground tabular-nums">

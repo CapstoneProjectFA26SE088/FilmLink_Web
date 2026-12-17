@@ -286,7 +286,7 @@ export function PhotographerAssistant() {
 							<h1 className="m-0 text-[clamp(1.7rem,3.6vw,2.4rem)] font-semibold tracking-[-0.05em] leading-[1.12]">
 								Chuyện phim ảnh,
 								<br />
-								cứ hỏi FilmLink.
+								cứ hỏi FPT-Film.
 							</h1>
 							<p className="assistant-intro">
 								Câu trả lời dựa trên kho kiến thức chuyên gia đã được duyệt.
@@ -358,7 +358,7 @@ export function PhotographerAssistant() {
 									value={prompt}
 									onChange={(event) => setPrompt(event.target.value)}
 									placeholder="Ví dụ: Làm sao push Portra 400 một stop?"
-									aria-label="Nhập câu hỏi cho FilmLink AI"
+									aria-label="Nhập câu hỏi cho FPT-Film AI"
 								/>
 								<Button
 									type="submit"

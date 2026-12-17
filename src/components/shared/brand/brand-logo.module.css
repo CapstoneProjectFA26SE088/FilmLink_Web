@@ -1,0 +1,3 @@
+.logo { display: inline-flex; align-items: center; gap: 0.6rem; color: inherit; white-space: nowrap; }
+.mark { display: block; width: 2.35rem; height: 2.35rem; flex: none; }
+.name { font-size: 1.2rem; font-weight: 800; letter-spacing: -0.03em; line-height: 1; }

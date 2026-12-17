@@ -23,7 +23,7 @@ export function ExpertArticles() {
 	function publish(event: FormEvent<HTMLFormElement>) {
 		event.preventDefault();
 		if (!title.trim() || !content.trim()) return;
-		setArticles((current) => [{ id: `art-${Date.now()}`, title: title.trim(), category, content: content.trim(), status: "Công khai", kb: "Chưa đề xuất", author: account?.fullName || "Chuyên gia FilmLink" }, ...current]);
+		setArticles((current) => [{ id: `art-${Date.now()}`, title: title.trim(), category, content: content.trim(), status: "Công khai", kb: "Chưa đề xuất", author: account?.fullName || "Chuyên gia FPT-Film" }, ...current]);
 		setTitle(""); setContent(""); setFormOpen(false); setMessage("Bài viết đã được xuất bản trong feed demo. Bạn có thể gửi đề xuất Knowledge Base riêng.");
 	}
 	function propose(id: string) {

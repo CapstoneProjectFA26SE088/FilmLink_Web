@@ -152,7 +152,7 @@ export function ConsignmentBalance() {
 							Tài khoản nhận tiền ký gửi
 						</h2>
 						<p className="mt-0.5 text-sm text-text-secondary">
-							Thông tin ngân hàng dùng để FilmLink chi trả sau khi đơn hàng bán thành công.
+							Thông tin ngân hàng dùng để FPT-Film chi trả sau khi đơn hàng bán thành công.
 						</p>
 					</div>
 				</div>

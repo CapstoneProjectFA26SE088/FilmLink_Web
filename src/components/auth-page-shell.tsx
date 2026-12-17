@@ -1,6 +1,7 @@
 import Link from "next/link"
 import type { ReactNode } from "react"
-import { ArrowLeft, Film } from "lucide-react"
+import { ArrowLeft } from "lucide-react"
+import { BrandLogo } from "@/components/shared/brand/brand-logo"
 import { MEMORY_SLIDES, PORTRAIT_SLIDES } from "./auth-slides"
 import { AuthSlideshow } from "./auth-slideshow"
 import styles from "./auth-page-shell.module.css"
@@ -42,13 +43,8 @@ export function AuthPageShell({
     <div className={styles.shell}>
       <div className={styles.formSide}>
         <header className={styles.header}>
-          <Link href="/" className={styles.brand} aria-label="FilmLink, về trang chủ">
-            <span className={styles.brandMark}>
-              <Film aria-hidden="true" />
-            </span>
-            <span>
-              Film<em>Link</em>
-            </span>
+          <Link href="/" className={styles.brand} aria-label="FPT-Film, về trang chủ">
+            <BrandLogo />
           </Link>
           <Link href={backHref} className={styles.back}>
             <ArrowLeft aria-hidden="true" />

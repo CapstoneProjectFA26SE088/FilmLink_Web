@@ -33,7 +33,7 @@ export function UserHomeSection({
 		<div className="user-dashboard-home">
 			<section className="user-dashboard-welcome">
 				<div>
-					<p className="eyebrow">KHÔNG GIAN CỦA BẠN · FILMLINK</p>
+					<p className="eyebrow">KHÔNG GIAN CỦA BẠN · FPT-FILM</p>
 					<h1>Chào {firstName}, sẵn sàng cho cuộn phim tiếp theo?</h1>
 					<p className="welcome-copy">
 						Theo dõi đơn tráng, khám phá lab mới và lưu lại những khoảnh khắc
@@ -139,7 +139,7 @@ export function UserHomeSection({
 						<Sparkles aria-hidden="true" />
 					</span>
 					<span>
-						<strong>Hỏi FilmLink AI</strong>
+						<strong>Hỏi FPT-Film AI</strong>
 						<small>Chọn phim và tìm lab theo gu của bạn</small>
 					</span>
 					<ArrowRight aria-hidden="true" />

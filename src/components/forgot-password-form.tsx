@@ -117,7 +117,7 @@ export function ForgotPasswordForm() {
       <CardHeader>
         <CardTitle>{step === "done" ? "Đã đổi mật khẩu" : "Quên mật khẩu?"}</CardTitle>
         <CardDescription>
-          {step === "email" && "Nhập email tài khoản FilmLink của bạn."}
+          {step === "email" && "Nhập email tài khoản FPT-Film của bạn."}
           {step === "otp" && `Nếu ${email} thuộc một tài khoản đã xác thực, mã 6 số đã được gửi tới đó.`}
           {step === "password" && "Tạo mật khẩu mới để hoàn tất."}
           {step === "done" && "Bạn có thể đăng nhập bằng mật khẩu mới."}

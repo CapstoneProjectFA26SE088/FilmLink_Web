@@ -8,7 +8,7 @@ import { AppQueryProvider } from "@/lib/query-provider";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "FilmLink",
+  title: "FPT-Film",
   description: "Cộng đồng đặt và rửa phim với sự hỗ trợ của AI.",
 };
 

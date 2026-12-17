@@ -92,7 +92,6 @@ export function ModeratorWorkspace({ children }: { children: ReactNode }) {
 				homeHref="/moderation"
 				navigationItems={navigationItems}
 				accountRoleLabel="Kiểm duyệt viên"
-				communityNote={false}
 				onLogout={logout}
 				onNavigate={(section) => router.push(section === "overview" ? "/moderation" : `/moderation/${section}`)}
 			>

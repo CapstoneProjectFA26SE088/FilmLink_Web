@@ -4,7 +4,8 @@ import { useEffect, useRef, useState, type DragEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Tabs } from "@base-ui/react/tabs";
-import { ChevronLeft, ChevronRight, Film, ImageUp, RefreshCw, Undo2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, ImageUp, RefreshCw, Undo2 } from "lucide-react";
+import { BrandLogo } from "@/components/shared/brand/brand-logo";
 import { InlineMessage } from "@/components/shared/feedback/inline-message";
 import type { Account } from "@/components/shared/model";
 import { Button } from "@/components/ui/button";
@@ -236,9 +237,8 @@ export function AvatarPicker({ fromProfile }: { fromProfile: boolean }) {
 	return (
 		<div className={styles.page}>
 			<header className={styles.header}>
-				<Link href="/" className={styles.brand} aria-label="FilmLink, về trang chủ">
-					<span className={styles.brandMark}><Film aria-hidden="true" /></span>
-					<span>Film<em>Link</em></span>
+				<Link href="/" className={styles.brand} aria-label="FPT-Film, về trang chủ">
+					<BrandLogo />
 				</Link>
 			</header>
 

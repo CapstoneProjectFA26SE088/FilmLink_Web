@@ -72,7 +72,7 @@ export function CommunitySection({
 			(!query || `${post.name} ${post.title} ${post.copy} ${post.film}`.toLocaleLowerCase("vi-VN").includes(query)),
 		);
 	}, [allPosts, film, search]);
-	const userInitials = accountName?.split(/\s+/).slice(-2).map((word) => word[0]).join("").toLocaleUpperCase("vi-VN") || "FL";
+	const userInitials = accountName?.split(/\s+/).slice(-2).map((word) => word[0]).join("").toLocaleUpperCase("vi-VN") || "FF";
 
 	function publishPost(event: FormEvent<HTMLFormElement>) {
 		event.preventDefault();
@@ -136,7 +136,7 @@ export function CommunitySection({
 						</form>
 					) : (
 						<div className={styles.composer}>
-							<span className={`${styles.avatar} ${styles.marigold}`} aria-hidden="true">FL</span>
+							<span className={`${styles.avatar} ${styles.marigold}`} aria-hidden="true">FF</span>
 							<span className={styles.prompt}>Hôm nay bạn chụp được gì?</span>
 							<Link href="/login" className={styles.post}>Đăng nhập<span className={styles.wide}>&nbsp;để đăng</span></Link>
 						</div>
@@ -203,7 +203,7 @@ export function CommunitySection({
 						<button type="button" className={styles.assistant} onClick={onOpenAssistant}>
 							<Sparkles aria-hidden="true" />
 							<span>
-								<strong>Hỏi Trợ lý FilmLink AI</strong>
+								<strong>Hỏi Trợ lý FPT-Film AI</strong>
 								<small>Gợi ý phim, cách chụp, cách gửi lab</small>
 							</span>
 						</button>

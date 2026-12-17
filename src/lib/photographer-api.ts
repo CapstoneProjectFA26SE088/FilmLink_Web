@@ -304,7 +304,7 @@ export function errorMessage(error: unknown) {
 		if (error.status === 409) return "Dữ liệu vừa thay đổi. Vui lòng tải lại rồi thử lại.";
 		return error.message;
 	}
-	return "Không thể kết nối FilmLink. Vui lòng thử lại.";
+	return "Không thể kết nối FPT-Film. Vui lòng thử lại.";
 }
 
 export function isSafeHttpUrl(value: string | null): value is string {
