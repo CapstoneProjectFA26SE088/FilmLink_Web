@@ -21,6 +21,13 @@ import type { Section } from "@/components/shared/model";
 import styles from "./home-section.module.css";
 import { SiteOwner } from "./site-owner";
 import { VietnamFilmReel } from "./vietnam-film-reel";
+import { REEL_PHOTOS, type ReelPhoto } from "./vietnam-film-reel-data";
+
+const HERO_PRINTS: { photo: ReelPhoto; caption: string }[] = [
+	{ photo: REEL_PHOTOS.muiNe, caption: "đồi cát Mũi Né" },
+	{ photo: REEL_PHOTOS.fansipan, caption: "biển mây Fansipan" },
+	{ photo: REEL_PHOTOS.phuQuoc, caption: "hoàng hôn Phú Quốc" },
+];
 
 type PublicLabSummary = {
 	id: number;
@@ -75,7 +82,7 @@ const SERVICES = [
 	},
 	{
 		section: "assistant",
-		title: "Trợ lý FilmLink AI",
+		title: "Trợ lý FPT-Film AI",
 		description: "Được gợi ý về phim và cách chụp. Cần đăng nhập để dùng.",
 		icon: Sparkles,
 	},
@@ -154,7 +161,7 @@ const FAQ = [
 	},
 	{
 		q: "Tôi có cần tài khoản không?",
-		a: "Xem lab và cộng đồng thì không cần. Đặt tráng phim, theo dõi đơn và dùng Trợ lý FilmLink AI thì cần đăng nhập.",
+		a: "Xem lab và cộng đồng thì không cần. Đặt tráng phim, theo dõi đơn và dùng Trợ lý FPT-Film AI thì cần đăng nhập.",
 	},
 ];
 
@@ -219,7 +226,7 @@ export function HomeSection({
 		<div className={styles.home} data-landing>
 			{/* 1. Hero: tiêu đề + dải phim Việt Nam */}
 			<section className={`${styles.band} ${styles.hero}`} aria-labelledby="home-title">
-				<div className={styles.inner}>
+				<div className={`${styles.inner} ${styles.heroInner}`}>
 					<h1 id="home-title" className={styles.title}>
 						<span>Tráng phim,</span>
 						<span className={styles.accent}>trọn kỷ niệm</span>
@@ -233,8 +240,19 @@ export function HomeSection({
 							Tìm dịch vụ tráng phim <ArrowUpRight aria-hidden="true" />
 						</button>
 					</div>
+					{/* Ảnh in dán băng keo, nằm gọn phía trên dải phim. */}
+					<div className={styles.heroPrints}>
+						{HERO_PRINTS.map(({ photo, caption }) => (
+							<figure key={photo.src} className={styles.print}>
+								<span className={styles.photo}>
+									<Image src={photo.src} alt={photo.alt} fill sizes="(max-width: 760px) 1px, 21rem" style={{ objectPosition: photo.focus }} />
+								</span>
+								<figcaption>{caption}</figcaption>
+							</figure>
+						))}
+					</div>
 				</div>
-				<VietnamFilmReel onCta={() => onSelect("services")} />
+				<VietnamFilmReel />
 			</section>
 
 			{/* 2. Lab trên nền tảng, xếp như khung trên dải phim */}
@@ -242,7 +260,7 @@ export function HomeSection({
 				<div className={styles.inner}>
 					<div className={styles.split}>
 						<h2 id="home-partners">
-							{totalLabs ? `${totalLabs} Film Lab đang nhận phim` : "Film Lab trên FilmLink"}
+							{totalLabs ? `${totalLabs} Film Lab đang nhận phim` : "Film Lab trên FPT-Film"}
 						</h2>
 						<p>
 							Những lab đang nhận tráng và scan phim trên nền tảng. Chọn một lab
@@ -277,7 +295,7 @@ export function HomeSection({
 						<h2 id="home-about">Giữ trọn từng khung hình</h2>
 						<p>
 							Từ cuộn phim vừa chụp xong đến file scan lưu trong tài khoản,
-							FilmLink giúp bạn biết phim đang ở đâu và đang được xử lý thế nào.
+							FPT-Film giúp bạn biết phim đang ở đâu và đang được xử lý thế nào.
 						</p>
 						<button type="button" className={`${styles.pill} ${styles.solid}`} onClick={() => onSelect("services")}>
 							Xem dịch vụ <ArrowUpRight aria-hidden="true" />
@@ -401,7 +419,7 @@ export function HomeSection({
 			<section className={styles.band} aria-labelledby="home-services">
 				<div className={styles.inner}>
 					<div className={styles.centered}>
-						<h2 id="home-services">FilmLink có gì cho bạn</h2>
+						<h2 id="home-services">FPT-Film có gì cho bạn</h2>
 						<p>Một nơi cho việc tráng phim, chia sẻ ảnh và hỏi đáp.</p>
 					</div>
 					<div className={styles.services}>
@@ -421,7 +439,7 @@ export function HomeSection({
 				<div className={`${styles.inner} ${styles.faq}`}>
 					<div>
 						<h2 id="home-faq">Câu hỏi khi gửi cuộn đầu tiên</h2>
-						<p>Chưa thấy câu trả lời? Hỏi Trợ lý FilmLink AI sau khi đăng nhập.</p>
+						<p>Chưa thấy câu trả lời? Hỏi Trợ lý FPT-Film AI sau khi đăng nhập.</p>
 					</div>
 					<div className={styles.faqList}>
 						{FAQ.map((item) => (

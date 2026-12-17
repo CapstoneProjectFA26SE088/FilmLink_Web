@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { AvatarPicker } from "@/components/user/avatar/avatar-picker";
 import { getSessionTokens } from "@/lib/server/auth-bff";
 
-export const metadata: Metadata = { title: "Chọn ảnh đại diện | FilmLink" };
+export const metadata: Metadata = { title: "Chọn ảnh đại diện | FPT-Film" };
 
 export default async function AvatarPage({ searchParams }: PageProps<"/avatar">) {
 	const { accessToken, refreshToken } = await getSessionTokens();

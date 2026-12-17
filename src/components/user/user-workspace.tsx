@@ -4,6 +4,7 @@ import { createContext, useContext, useEffect, useState, type FormEvent, type Re
 import { usePathname, useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { InlineMessage } from "@/components/shared/feedback/inline-message";
+import type { LabSearch } from "@/components/shared/layout/workspace-search";
 import { WorkspaceShell } from "@/components/shared/layout/workspace-shell";
 import { photographerExpertNavigation, photographerNavigation, type Account, type Section, type ServiceOrder } from "@/components/shared/model";
 import { getExpertAccessState, isExpertRole, nonExpertHome } from "@/lib/expert-access";
@@ -129,6 +130,14 @@ export function UserWorkspace({ children, mode = "user" }: { children: ReactNode
 		router.push(section === "expert" ? "/expert" : userRouteBySection[section]);
 	}
 
+	function searchLabs({ query, serviceTypeId }: LabSearch) {
+		const params = new URLSearchParams();
+		if (query) params.set("q", query);
+		if (serviceTypeId) params.set("type", serviceTypeId);
+		const search = params.toString();
+		router.push(search ? `${userRouteBySection.services}?${search}` : userRouteBySection.services);
+	}
+
 	function updateAccount(change: Partial<Account>) {
 		setAccount((current) => current && { ...current, ...change });
 	}
@@ -229,6 +238,7 @@ export function UserWorkspace({ children, mode = "user" }: { children: ReactNode
 				navigationItems={shellMode === "expert" ? photographerExpertNavigation : photographerNavigation}
 				onLogout={logout}
 				onNavigate={navigateTo}
+				onSearchLabs={searchLabs}
 			>
 				{children}
 			</WorkspaceShell>

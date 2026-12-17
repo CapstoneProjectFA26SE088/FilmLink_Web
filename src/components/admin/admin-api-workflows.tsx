@@ -539,7 +539,7 @@ export function AdminCreateAccountForm() {
 			<div className={styles.panelHeader}>
 				<div>
 					<h2>Tạo tài khoản Admin</h2>
-					<p>Tạo tài khoản cho người phụ trách quản trị FilmLink.</p>
+					<p>Tạo tài khoản cho người phụ trách quản trị FPT-Film.</p>
 				</div>
 			</div>
 			<form method="post" className={styles.formBody} onSubmit={submit}>

@@ -10,10 +10,7 @@
 
 .formSide { display: flex; min-width: 0; flex-direction: column; padding: 1.5rem 2.5rem 2rem; background: radial-gradient(60rem 28rem at 0% 0%, color-mix(in srgb, #ffc531 16%, transparent), transparent 70%), radial-gradient(40rem 26rem at 100% 100%, color-mix(in srgb, #ff7a45 9%, transparent), transparent 70%); }
 .header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
-.brand { display: inline-flex; align-items: center; gap: 0.55rem; color: var(--foreground); font-size: 1.15rem; font-weight: 800; letter-spacing: -0.035em; text-decoration: none; }
-.brand em { color: var(--brand); font-style: normal; }
-.brandMark { display: inline-flex; width: 2.1rem; height: 2.1rem; align-items: center; justify-content: center; border-radius: 0.7rem; color: #fff; background: #d93d14; box-shadow: 0.12rem 0.15rem 0 var(--ink); }
-.brandMark svg { width: 1.1rem; height: 1.1rem; }
+.brand { display: inline-flex; min-height: 2.75rem; align-items: center; color: var(--foreground); text-decoration: none; }
 .back { display: inline-flex; align-items: center; gap: 0.4rem; color: var(--text-secondary); font-size: 0.82rem; font-weight: 600; text-decoration: none; }
 .back:hover { color: var(--brand); }
 .back svg { width: 0.95rem; height: 0.95rem; }
@@ -39,7 +36,7 @@
 .caption small { display: block; margin-top: 0.45rem; color: #5d5d5d; font-size: 0.86rem; line-height: 1.55; }
 
 /* Form dùng lại thành phần Card/Field/Input có sẵn; ở đây chỉ đổi giao diện. */
-.slot :global([data-slot="card"]) { gap: 0; padding: 0; border: 0; background: transparent; box-shadow: none; }
+.slot :global([data-slot="card"]) { overflow: visible; gap: 0; padding: 0; border: 0; background: transparent; box-shadow: none; }
 .slot :global([data-slot="card-header"]),
 .slot :global([data-slot="card-content"]) { padding: 0; }
 .slot :global([data-slot="card-header"]) { margin-bottom: 1.5rem; }

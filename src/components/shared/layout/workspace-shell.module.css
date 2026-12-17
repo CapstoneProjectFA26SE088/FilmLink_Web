@@ -1,0 +1,89 @@
+/* Khung trang: thanh trên chạy hết bề ngang, cột menu hẹp bên trái; điện thoại dùng thanh menu dưới đáy.
+   .user-app đặt content-box cho mọi phần tử, khung này dùng border-box. */
+:global(.user-app) .topbar, :global(.user-app) .topbar *,
+:global(.user-app) .rail, :global(.user-app) .rail *,
+:global(.user-app) .tabs, :global(.user-app) .tabs *,
+.sheet, .sheet * { box-sizing: border-box; }
+
+/* ---- Thanh trên ---- */
+/* Chừa 4.5rem bên phải cho nút sáng/tối đang ghim ở góc. */
+.topbar { position: sticky; z-index: 25; top: 0; display: grid; height: var(--topbar-height); grid-template-columns: minmax(0, 1fr) minmax(0, 35rem) minmax(0, 1fr); align-items: center; gap: 1.5rem; padding: 0 4.5rem 0 1.75rem; border-bottom: 1px solid var(--border); background: var(--background); }
+.brand { display: inline-flex; width: fit-content; min-height: 2.75rem; align-items: center; border-radius: 0.6rem; color: var(--foreground); text-decoration: none; }
+.location { overflow: hidden; color: var(--foreground); font-size: 0.95rem; font-weight: 600; text-align: center; text-overflow: ellipsis; white-space: nowrap; }
+.actions { display: flex; align-items: center; justify-content: flex-end; gap: 1rem; }
+.signup, .signin { display: inline-flex; min-height: 2.75rem; align-items: center; font-size: 0.92rem; font-weight: 600; text-decoration: none; white-space: nowrap; }
+.signup { padding: 0 0.5rem; color: var(--foreground); }
+.signup:hover { text-decoration: underline; text-underline-offset: 0.25em; }
+.signin { padding: 0 1.25rem; border-radius: 999px; color: var(--brand-foreground); background: var(--brand); box-shadow: 0.12rem 0.15rem 0 var(--ink); transition: transform 140ms ease, box-shadow 140ms ease; }
+.signin:hover { box-shadow: 0.02rem 0.05rem 0 var(--ink); transform: translate(0.1rem, 0.1rem); }
+.avatarButton { display: grid; width: 2.75rem; height: 2.75rem; place-items: center; padding: 0; border: 0; border-radius: 50%; background: transparent; cursor: pointer; }
+.avatarButton:hover, .avatarButton[data-popup-open] { background: var(--surface-hover); }
+.avatarButton svg { width: 1.1rem; height: 1.1rem; }
+
+/* ---- Ô tìm kiếm ---- */
+.search { display: flex; height: 3.1rem; align-items: center; padding: 0.2rem; border: 1px solid var(--border-strong); border-radius: 999px; background: var(--surface); }
+.search:hover { border-color: var(--foreground); }
+.search:has(input:focus-visible) { outline: 2px solid var(--ring); outline-offset: 2px; }
+.category { display: inline-flex; height: 100%; flex: none; align-items: center; gap: 0.5rem; padding: 0 1.1rem; border: 0; border-radius: 999px; color: var(--brand); background: var(--brand-soft); font: inherit; font-size: 0.9rem; font-weight: 600; cursor: pointer; }
+.category:hover, .category[data-popup-open] { color: var(--brand-foreground); background: var(--brand); }
+.category svg { width: 1rem; height: 1rem; }
+.searchField { display: flex; height: 100%; min-width: 0; flex: 1; align-items: center; gap: 0.7rem; padding: 0 1.1rem; cursor: text; }
+.searchField svg { width: 1.15rem; height: 1.15rem; flex: none; color: var(--text-secondary); }
+.searchField input { width: 100%; min-width: 0; height: 100%; padding: 0; border: 0; color: var(--foreground); background: transparent; font: inherit; font-size: 0.95rem; text-overflow: ellipsis; outline: none; }
+.searchField input::placeholder { color: var(--text-secondary); opacity: 1; }
+.searchCompact { display: none; width: 2.75rem; height: 2.75rem; flex: none; place-items: center; padding: 0; border: 0; border-radius: 50%; color: var(--foreground); background: transparent; cursor: pointer; }
+.searchCompact:hover { background: var(--surface-hover); }
+.searchCompact svg { width: 1.3rem; height: 1.3rem; }
+
+/* ---- Cột menu ---- */
+.rail { position: fixed; z-index: 20; top: var(--topbar-height); bottom: 0; left: 0; display: flex; width: var(--rail-width); flex-direction: column; align-items: center; gap: 0.25rem; padding: 0.9rem 0.75rem; overflow-x: hidden; overflow-y: auto; scrollbar-width: none; }
+.railItem, .tab { display: flex; flex-direction: column; align-items: center; justify-content: center; border: 0; color: var(--text-secondary); background: transparent; font: inherit; font-weight: 600; text-align: center; cursor: pointer; }
+.railItem { width: 4.5rem; min-height: 4.5rem; flex: none; gap: 0.45rem; padding: 0.5rem 0.2rem; border-radius: 1rem; font-size: 0.72rem; line-height: 1.25; transition: color 140ms ease, background-color 140ms ease; }
+.railItem svg, .tab svg, .sheetItem svg { width: 1.3rem; height: 1.3rem; flex: none; }
+.railItem:hover, .railItem[aria-current] { color: var(--foreground); background: var(--surface-hover); }
+.railItem[aria-current] svg, .tab[aria-current] svg, .tab[data-current] svg, .sheetItem[aria-current] svg { color: var(--brand); stroke-width: 2.5; }
+
+.topbar a:focus-visible, .topbar button:focus-visible, .sheet button:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.rail button:focus-visible, .tabs button:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+
+/* ---- Thanh menu dưới đáy ---- */
+.tabs { display: none; }
+.sheetBackdrop { position: fixed; z-index: 58; inset: 0; background: rgb(0 0 0 / 38%); }
+.sheet { position: fixed; z-index: 59; right: 0; bottom: 0; left: 0; padding: 0.75rem 1rem max(1rem, env(safe-area-inset-bottom)); border-top: 1px solid var(--border); border-radius: 1.25rem 1.25rem 0 0; color: var(--foreground); background: var(--background); transition: transform 180ms ease; }
+.sheet[data-starting-style], .sheet[data-ending-style] { transform: translateY(100%); }
+.sheetHead { display: flex; align-items: center; justify-content: space-between; padding-left: 0.75rem; }
+.sheetHead h2 { margin: 0; font-size: 1.05rem; font-weight: 700; }
+.sheetHead button { display: grid; width: 2.75rem; height: 2.75rem; place-items: center; padding: 0; border: 0; border-radius: 50%; color: inherit; background: transparent; cursor: pointer; }
+.sheetHead svg { width: 1.2rem; height: 1.2rem; }
+.sheetItem { display: flex; width: 100%; min-height: 3.1rem; align-items: center; gap: 0.9rem; padding: 0 0.75rem; border: 0; border-radius: 0.8rem; color: var(--foreground); background: transparent; font: inherit; font-size: 1rem; font-weight: 500; text-align: left; cursor: pointer; }
+.sheetItem:hover, .sheetItem[aria-current] { background: var(--surface-hover); }
+
+@media (prefers-reduced-motion: reduce) {
+  .sheet, .signin, .railItem { transition: none; }
+}
+@media (max-width: 1000px) {
+  .topbar { grid-template-columns: auto minmax(0, 1fr) auto; gap: 1.25rem; }
+}
+/* Điện thoại: --topbar-height là 4.75rem để tâm thanh trùng tâm nút sáng/tối (ghim ở top: 1rem, cao 2.75rem). */
+@media (max-width: 760px) {
+  .topbar { display: flex; gap: 0.35rem; padding: 0 4.25rem 0 1.1rem; }
+  .search, .rail, .signup { display: none; }
+  .location { margin-left: 0.5rem; }
+  .searchCompact { display: grid; margin-left: auto; }
+  .actions { gap: 0.35rem; }
+  .location + .actions { margin-left: auto; }
+  .signin { padding: 0 1rem; font-size: 0.85rem; }
+  .tabs { position: fixed; z-index: 30; right: 0; bottom: 0; left: 0; display: flex; padding: 0 0.25rem env(safe-area-inset-bottom); border-top: 1px solid var(--border); background: var(--background); }
+  .tab { min-width: 0; min-height: 4rem; flex: 1 1 0; gap: 0.35rem; padding: 0.35rem 0.1rem; border-radius: 0.6rem; font-size: 0.7rem; line-height: 1.2; }
+  .tab[aria-current], .tab[data-current] { color: var(--foreground); }
+}
+@media (max-width: 480px) {
+  /* Trang quản lý có thêm tên mục và hai nút: chỉ giữ hình logo. */
+  .topbar:has(.location) [data-brand-name] { display: none; }
+}
+@media (max-width: 380px) {
+  .topbar [data-brand-name] { display: none; }
+}
+@media (max-width: 400px) {
+  .topbar { padding-left: 0.8rem; }
+}

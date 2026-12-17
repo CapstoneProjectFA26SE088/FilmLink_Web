@@ -173,7 +173,6 @@ export function AdminWorkspace({ children }: { children: ReactNode }) {
 			accountRoleLabel="Quản trị viên"
 			accountInitials={initials}
 			navigationItems={items}
-			communityNote={false}
 			onLogout={logout}
 			onNavigate={(section) => router.push(pathBySection[section as AdminSection] ?? "/admin")}
 		>

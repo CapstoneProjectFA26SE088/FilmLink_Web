@@ -55,7 +55,7 @@ export function AdminQueuePage({ title, description, initialRecords, decisions, 
 	return (
 		<div className={styles.page}>
 			<header className={styles.heading}>
-				<div><p className={styles.eyebrow}>Vận hành FilmLink</p><h1>{title}</h1><p>{description}</p></div>
+				<div><p className={styles.eyebrow}>Vận hành FPT-Film</p><h1>{title}</h1><p>{description}</p></div>
 			</header>
 			{beforeQueue}
 			<p className={styles.demoNote}>Danh sách và quyết định dưới đây đang dùng dữ liệu prototype; thay đổi chỉ lưu trong phiên trình duyệt.</p>

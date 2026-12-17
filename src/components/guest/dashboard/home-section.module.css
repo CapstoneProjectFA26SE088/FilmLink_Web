@@ -13,7 +13,8 @@
   --rule: rgb(47 44 40 / 16%);
   --brand-font: "Mali", var(--font-sans, system-ui), sans-serif;
   --hole: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 12'%3E%3Crect x='5' y='1.5' width='12' height='9' rx='2.4' fill='%23fdf7ec'/%3E%3C/svg%3E");
-  --gutter: 2.5rem;
+  --gutter: clamp(2.5rem, 3.5vw, 4.5rem);
+  --column: 108rem;
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -40,7 +41,7 @@
 
 .band { position: relative; padding: 5rem var(--gutter); }
 .tint { background: var(--tint-bg); }
-.inner { width: 100%; max-width: 68rem; margin: 0 auto; }
+.inner { width: 100%; max-width: var(--column); margin: 0 auto; }
 
 /* ---- Chữ ---- */
 .home h2,
@@ -67,11 +68,21 @@
 .home summary:focus-visible { outline: 2px solid var(--ring); outline-offset: 3px; }
 
 /* ---- 1. Hero ---- */
-.hero { padding-top: 3.5rem; padding-bottom: 3rem; }
-.title { display: flex; flex-direction: column; margin: 0; font-size: clamp(2.6rem, 7vw, 5.6rem); font-weight: 700; line-height: 1.08; }
-.accent { padding-left: 0.9em; color: var(--coral); }
-.heroLead { display: flex; align-items: flex-end; justify-content: space-between; gap: 1.5rem; margin-top: 1.5rem; }
-.heroLead p { max-width: 27rem; margin: 0; color: var(--soft-ink); font-size: 1.02rem; line-height: 1.6; }
+.hero { padding-top: 2.5rem; padding-bottom: 2.5rem; }
+.heroInner { display: grid; grid-template-columns: minmax(0, 1fr) 44%; grid-template-rows: auto 1fr; column-gap: 2rem; }
+.title { display: flex; flex-direction: column; margin: 0; font-size: clamp(2.6rem, 6.1vw, 7.4rem); font-weight: 700; line-height: 1.12; }
+.heroInner .title { white-space: nowrap; }
+.accent { padding-left: 0.75em; color: var(--coral); }
+.heroLead { display: flex; flex-direction: column; align-items: flex-start; gap: 1.5rem; margin-top: 1.1rem; }
+.heroLead p { max-width: 29rem; margin: 0; color: var(--soft-ink); font-size: 1.08rem; line-height: 1.6; }
+/* Ba ảnh in lấp phần bên phải tiêu đề; không tấm nào chạm dải phim bên dưới. */
+.heroPrints { position: relative; z-index: 3; grid-area: 1 / 2 / 3 / 3; min-height: 17rem; margin-bottom: -1.5rem; }
+.heroPrints .print { position: absolute; width: 42%; }
+.heroPrints .photo { aspect-ratio: 3 / 2; }
+.heroPrints .print:nth-child(1) { z-index: 1; bottom: 0; left: 0; transform: rotate(-5deg); }
+.heroPrints .print:nth-child(2) { z-index: 3; top: -0.9rem; left: 29%; transform: rotate(1.5deg); }
+.heroPrints .print:nth-child(3) { z-index: 2; right: 0; bottom: 0; transform: rotate(6deg); }
+.heroPrints .print:nth-child(2)::before { background: rgb(217 61 20 / 38%); }
 
 /* ---- 2. Dải phim: danh sách lab ---- */
 .filmBand { color: var(--on-film); background: var(--film); }
@@ -201,6 +212,12 @@
 .owner span { display: block; }
 .owner > p { flex: none; margin: 0; font-size: 0.85rem; }
 
+@media (min-width: 1500px) {
+  .media { gap: 6rem; }
+  .photo { aspect-ratio: 3 / 2; }
+  .rail:has(li:nth-child(4)) { grid-auto-columns: calc((100% - 4.5rem) / 4); }
+}
+
 @keyframes pulse { 50% { box-shadow: 0 0 0 0.35rem rgb(255 210 90 / 45%); } }
 @media (prefers-reduced-motion: reduce) {
   .tracker .current i { animation: none; }
@@ -220,9 +237,10 @@
 
 @media (max-width: 760px) {
   .home { --gutter: 1.25rem; }
+  .heroInner { display: block; }
+  .heroPrints { display: none; }
   .band { padding-top: 3.5rem; padding-bottom: 3.5rem; }
   .hero { padding-top: 1.75rem; }
-  .heroLead,
   .heading { align-items: flex-start; flex-direction: column; }
   .accent { padding-left: 0.6em; }
   .rail { grid-auto-columns: 80%; }
@@ -233,7 +251,12 @@
   .footerTop > div { grid-column: 1 / -1; }
 }
 
+/* Điện thoại: chừa chỗ cho thanh menu dưới đáy. */
+@media (max-width: 760px) {
+  :global(.user-main):has([data-landing]) { padding-bottom: calc(4rem + env(safe-area-inset-bottom)); }
+}
+
 /* Desktop: khung cuộn cao hết màn hình vì không còn padding đáy. */
 @media (min-width: 761px) {
-  :global(.user-main):has([data-landing]) { height: 100vh; }
+  :global(.user-main):has([data-landing]) { height: calc(100vh - var(--topbar-height)); }
 }

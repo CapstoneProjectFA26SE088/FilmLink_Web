@@ -65,7 +65,7 @@ export function FilmLabDetail({
 					</>
 				)}
 				{tab === "intro" && <div className="film-lab-text-panel"><h2>Về {lab.name}</h2><p>{lab.description}</p><p><strong>Thiết bị:</strong> {lab.equipment}</p><p><strong>Giờ mở cửa:</strong> {lab.openHours}</p></div>}
-				{tab === "reviews" && <div className="film-lab-text-panel"><h2>Đánh giá từ cộng đồng</h2><p className="film-lab-review-score"><Star aria-hidden="true" /> {lab.rating} / 5 <span>· {lab.reviewCount} lượt đánh giá</span></p><p>Dữ liệu nhận xét chi tiết sẽ hiển thị khi FilmLink kết nối nguồn đánh giá.</p></div>}
+				{tab === "reviews" && <div className="film-lab-text-panel"><h2>Đánh giá từ cộng đồng</h2><p className="film-lab-review-score"><Star aria-hidden="true" /> {lab.rating} / 5 <span>· {lab.reviewCount} lượt đánh giá</span></p><p>Dữ liệu nhận xét chi tiết sẽ hiển thị khi FPT-Film kết nối nguồn đánh giá.</p></div>}
 				{tab === "policies" && <div className="film-lab-text-panel"><h2>Chính sách nhận phim</h2><p><ShieldCheck aria-hidden="true" /> Giá trên mỗi gói là giá tham khảo. Lab kiểm đếm cuộn phim thực tế và xác nhận chi phí cuối trước khi xử lý.</p><p>Thời gian xử lý được tính từ lúc lab tiếp nhận phim và có thể thay đổi theo lịch máy.</p></div>}
 			</div>
 			<p className="marketplace-demo-note">Hồ sơ và gói dịch vụ đang dùng dữ liệu minh họa để trình bày nghiệp vụ.</p>

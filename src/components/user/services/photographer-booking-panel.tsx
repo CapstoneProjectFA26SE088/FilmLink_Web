@@ -604,7 +604,7 @@ export function PhotographerBookingPanel({
 									checked={handover === "PICKUP"}
 									onChange={() => setHandover("PICKUP")}
 								/>{" "}
-								Lab ghi nhận yêu cầu lấy tận nơi (FilmLink chưa điều phối tài xế)
+								Lab ghi nhận yêu cầu lấy tận nơi (FPT-Film chưa điều phối tài xế)
 							</label>
 						</div>
 						{handover === "PICKUP" ? (
@@ -707,7 +707,7 @@ export function PhotographerBookingPanel({
 				</div>
 
 				<aside className="service-estimate-card" aria-label="Báo giá">
-					<p className="eyebrow photographer-eyebrow">Báo giá từ FilmLink</p>
+					<p className="eyebrow photographer-eyebrow">Báo giá từ FPT-Film</p>
 					<h2>
 						<Clock3 aria-hidden="true" /> Chi phí
 					</h2>

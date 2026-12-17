@@ -266,7 +266,7 @@ export function PhotographerArchiveDetail({ archiveRollId }: { archiveRollId: nu
 
 			<h2 className="archive-section-title">Ảnh xem trước &amp; Chứng nhận bản quyền</h2>
 			<InlineMessage tone="info" className="photographer-message">
-				Ảnh xem trước gắn watermark bảo vệ bản quyền FilmLink và kèm mã băm SHA-256 kiểm chứng toàn vẹn từng khung hình.
+				Ảnh xem trước gắn watermark bảo vệ bản quyền và kèm mã băm SHA-256 kiểm chứng toàn vẹn từng khung hình.
 			</InlineMessage>
 			{roll.previews.length ? (
 				<div className="archive-preview-grid">

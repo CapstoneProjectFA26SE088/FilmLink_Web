@@ -10,7 +10,7 @@ export function SiteOwner() {
 				<span>Sinh viên Trường Đại học FPT</span>
 				<span>Trường Thạnh, Thủ Đức, TP. Hồ Chí Minh</span>
 			</address>
-			<p>© {new Date().getFullYear()} FilmLink</p>
+			<p>© {new Date().getFullYear()} FPT-Film</p>
 		</div>
 	);
 }

@@ -1,197 +1,130 @@
 "use client";
 
-import { ArrowLeft, ArrowRight, ArrowUpRight } from "lucide-react";
+import { ArrowLeft, ArrowRight, Pause, Play } from "lucide-react";
 import Image from "next/image";
-import { useRef, useState } from "react";
+import { useEffect, useId, useState, type CSSProperties } from "react";
+import { useFilmDrift, useReducedMotion } from "./use-film-drift";
 import styles from "./vietnam-film-reel.module.css";
-import { REEL_PANELS, REEL_PHOTOS, type ReelPhoto } from "./vietnam-film-reel-data";
+import { REEL_FRAMES, REEL_PHOTOS, type FrameFormat, type ReelPhoto } from "./vietnam-film-reel-data";
 
-/** Ngôi sao vẽ tay (trang trí). */
-function Star({ className }: { className?: string }) {
-	return (
-		<svg viewBox="0 0 40 40" className={`${styles.star} ${className ?? ""}`} aria-hidden="true">
-			<path d="M20 3c1.2 8.6 4.4 12.6 16 16.4-11 3-14.6 7.2-15.6 17.2-1.6-9.6-5.4-13.8-16.8-16.8 11-3.2 15-7.6 16.4-16.8Z" />
-		</svg>
-	);
-}
+const FRAME_SIZES: Record<FrameFormat, string> = {
+	half: "(max-width: 760px) 9rem, 13rem",
+	full: "(max-width: 760px) 17rem, 26rem",
+	wide: "(max-width: 760px) 27rem, 41rem",
+};
 
-/** Hộp phim vẽ tay, mang nhãn FilmLink. */
+const FRAME_RATIO: Record<FrameFormat, number> = { half: 0.75, full: 1.5, wide: 2.4 };
+
+/** Để CSS tính trước bề dài một vòng phim và làm tròn theo bước lỗ răng. */
+const FILM_LENGTH = {
+	"--ratios": REEL_FRAMES.reduce((sum, { format }) => sum + FRAME_RATIO[format], 0),
+	"--cells": REEL_FRAMES.length,
+} as CSSProperties;
+
+/** Hộp phim vẽ tay, mang nhãn FPT-Film. Khe phim nằm ở cạnh phải. */
 function Canister() {
 	return (
-		<svg viewBox="0 0 120 210" className={styles.canister} aria-hidden="true">
-			<g className={styles.rough}>
-				<rect x="34" y="2" width="30" height="14" rx="3" fill="#2a2a2a" />
-				<rect x="10" y="14" width="100" height="18" rx="6" fill="#2f2f2f" />
-				<rect x="14" y="30" width="92" height="152" rx="4" fill="#f2b632" stroke="#2a2a2a" strokeWidth="3" />
-				<rect x="10" y="178" width="100" height="22" rx="6" fill="#2f2f2f" />
-				<path d="M20 44h80M20 168h80" stroke="#2a2a2a" strokeWidth="2" strokeDasharray="6 4" />
-				<rect x="22" y="52" width="16" height="104" fill="#d94a1e" />
-			</g>
-			<text x="34" y="150" className={styles.canisterSide} transform="rotate(-90 34 150)">
-				35mm · 36 EXP
-			</text>
-			<text x="84" y="56" className={styles.canisterBig} transform="rotate(90 84 56)">
-				FILMLINK
-			</text>
-			<text x="52" y="122" className={styles.canisterIso} transform="rotate(90 52 122)">
-				200
+		<svg viewBox="0 0 120 230" className={styles.canister} aria-hidden="true">
+			<rect x="40" y="2" width="36" height="20" rx="3" fill="#5f5446" stroke="#2f2c28" strokeWidth="3" />
+			<rect x="10" y="28" width="98" height="174" fill="#f3a11b" stroke="#2f2c28" strokeWidth="3" />
+			<path d="M11.5 29.5h24v171h-24z" fill="#d93d14" />
+			<path d="M35.5 29.5v171" stroke="#2f2c28" strokeWidth="3" />
+			{/* Mép nỉ của khe phim */}
+			<rect x="99" y="28" width="11" height="174" fill="#fdf7ec" stroke="#2f2c28" strokeWidth="3" />
+			<rect x="2" y="14" width="116" height="18" rx="6" fill="#8b7d6b" stroke="#2f2c28" strokeWidth="3" />
+			<rect x="2" y="198" width="116" height="18" rx="6" fill="#8b7d6b" stroke="#2f2c28" strokeWidth="3" />
+			<text x="68" y="115" className={styles.canisterName} transform="rotate(-90 68 115)">
+				FPT-Film
 			</text>
 		</svg>
 	);
 }
 
-function Frame({ photo, eager }: { photo: ReelPhoto; eager?: boolean }) {
+/** Một vòng phim. Bản `copy` chỉ để nối vòng: ẩn với trình đọc màn hình. */
+function FilmLoop({ copy, eager }: { copy?: boolean; eager: boolean }) {
 	return (
-		<figure className={styles.frame}>
-			<Image
-				src={photo.src}
-				alt={photo.alt}
-				fill
-				sizes="(max-width: 760px) 40vw, 12rem"
-				loading={eager ? "eager" : "lazy"}
-				style={{ objectPosition: photo.focus ?? "center" }}
-			/>
-		</figure>
+		<ul className={styles.film} style={FILM_LENGTH} aria-hidden={copy || undefined}>
+			{REEL_FRAMES.map(({ id, format }, index) => {
+				const photo: ReelPhoto = REEL_PHOTOS[id];
+				return (
+					<li key={id} className={styles[format]}>
+						<figure>
+							<span className={styles.frame}>
+								<Image
+									src={photo.src}
+									alt={copy ? "" : photo.alt}
+									fill
+									sizes={FRAME_SIZES[format]}
+									loading={eager || index < 4 ? "eager" : "lazy"}
+									style={{ objectPosition: photo.focus }}
+								/>
+							</span>
+							<figcaption>{photo.place}</figcaption>
+						</figure>
+					</li>
+				);
+			})}
+		</ul>
 	);
 }
 
-/** Khung phim chưa chụp: tô chì kín. */
-function BlankFrame() {
-	return <span className={`${styles.frame} ${styles.blank}`} aria-hidden="true" />;
-}
+export function VietnamFilmReel() {
+	const titleId = useId();
+	const reduced = useReducedMotion();
+	const [choice, setChoice] = useState<boolean | null>(null);
+	const [loadAll, setLoadAll] = useState(false);
+	const playing = choice ?? !reduced;
+	const { viewRef, filmRef, glide } = useFilmDrift(playing);
 
-const pad = (n: number) => String(n).padStart(2, "0");
+	// Ảnh sau khe hộp phải tải xong trước khi phim kéo tới; chờ trang lên hình rồi mới tải.
+	useEffect(() => {
+		const timer = setTimeout(() => setLoadAll(true), 1500);
+		return () => clearTimeout(timer);
+	}, []);
 
-export function VietnamFilmReel({ onCta }: { onCta: () => void }) {
-	const trackRef = useRef<HTMLUListElement>(null);
-	const [range, setRange] = useState<[number, number]>([1, 3]);
-
-	function stepWidth(track: HTMLUListElement) {
-		const panel = track.querySelector("li");
-		const gap = parseFloat(getComputedStyle(track).columnGap) || 0;
-		return (panel?.getBoundingClientRect().width ?? track.clientWidth) + gap;
-	}
-
-	function updateRange() {
-		const track = trackRef.current;
-		if (!track) return;
-		const step = stepWidth(track);
-		const first = Math.round(track.scrollLeft / step) + 1;
-		const visible = Math.max(1, Math.round((track.clientWidth + 1) / step));
-		setRange([first, Math.min(REEL_PANELS.length, first + visible - 1)]);
-	}
-
-	function scrollByPanel(direction: 1 | -1) {
-		const track = trackRef.current;
-		if (!track) return;
-		const atEnd = track.scrollLeft + track.clientWidth >= track.scrollWidth - 4;
-		const atStart = track.scrollLeft <= 4;
-		if (direction === 1 && atEnd) track.scrollTo({ left: 0, behavior: "smooth" });
-		else if (direction === -1 && atStart) track.scrollTo({ left: track.scrollWidth, behavior: "smooth" });
-		else track.scrollBy({ left: stepWidth(track) * direction, behavior: "smooth" });
-	}
+	const wind = (direction: 1 | -1) => glide((viewRef.current?.clientWidth ?? 0) * 0.6 * direction);
 
 	return (
 		<div className={styles.reel}>
-			{/* Bộ lọc làm nét vẽ run tay cho dải phim và hộp phim. */}
-			<svg width="0" height="0" className={styles.defs} aria-hidden="true" focusable="false">
-				<filter id="filmlink-rough">
-					<feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="7" />
-					<feDisplacementMap in="SourceGraphic" scale="3.5" />
-				</filter>
-			</svg>
+			{/* Hộp phim đứng yên; phim tự kéo chậm ra khỏi khe hộp, vẫn lướt tay được. */}
+			<div className={styles.stage}>
+				<Canister />
+				<div ref={viewRef} className={styles.window} role="region" aria-labelledby={titleId} tabIndex={0}>
+					<div ref={filmRef} className={styles.strip}>
+						<FilmLoop copy eager={loadAll} />
+						<FilmLoop eager={loadAll} />
+					</div>
+				</div>
+			</div>
 
-			<ul ref={trackRef} className={styles.track} aria-label="Cuộn phim ký ức Việt Nam" onScroll={updateRange}>
-				{REEL_PANELS.map((panel, index) => {
-					const photos = panel.photos.map((id) => REEL_PHOTOS[id]);
-					const eager = index < 3;
-					return (
-						<li key={index} className={styles.panel}>
-							{/* Hàng trên */}
-							<div className={styles.top}>
-								{panel.kind === "cover" && (
-									<p className={`${styles.note} ${styles.swipe}`} aria-hidden="true">‹‹‹ vuốt sang trái</p>
-								)}
-								{panel.kind === "title" && (
-									<h3 className={styles.title}>
-										<small>những thước phim ta giữ lại</small>
-										Ký ức
-										<span>Việt Nam</span>
-									</h3>
-								)}
-								{panel.kind === "roll" && (
-									<p className={`${styles.note} ${styles.hud}`} aria-hidden="true">
-										<span>FPS 23.976</span>
-										<span>ISO {panel.iso ?? 200}</span>
-										{panel.label && <b className={styles.label}>{panel.label}</b>}
-									</p>
-								)}
-							</div>
-
-							{/* Dải phim: cùng chiều cao, cùng vị trí, luôn hai khung ở mọi tấm. */}
-							<div className={`${styles.strip} ${panel.kind === "end" ? styles.stripEnd : ""}`}>
-								{panel.kind === "cover" && <BlankFrame />}
-								{photos.map((photo) => (
-									<Frame key={photo.src} photo={photo} eager={eager} />
-								))}
-								{panel.kind === "end" && <BlankFrame />}
-							</div>
-							{panel.kind === "cover" && <Canister />}
-
-							{/* Hàng dưới */}
-							<div className={styles.bottom}>
-								{panel.kind === "roll" && (
-									<p className={`${styles.note} ${styles.hud}`} aria-hidden="true">
-										<span>BAT 12.4V</span>
-										<span>8:00 COOL</span>
-										<span className={styles.rec}>REC</span>
-										<span>{pad(index)}:{16 + index * 7}</span>
-									</p>
-								)}
-								{panel.kind === "end" && (
-									<div className={styles.endCopy}>
-										<p className={styles.endTitle}>Khung hình tiếp theo là của bạn.</p>
-										<button type="button" className={styles.cta} onClick={onCta}>
-											Gửi phim đi tráng <ArrowUpRight aria-hidden="true" />
-										</button>
-									</div>
-								)}
-								<p className={styles.caption}>
-									{panel.kind === "cover" ? "@filmlink.vn" : photos.map((p) => p.place).join(" · ")}
-								</p>
-							</div>
-
-							<Star className={styles[`s${(index % 4) * 2 + 1}`]} />
-							<Star className={styles[`s${(index % 4) * 2 + 2}`]} />
-						</li>
-					);
-				})}
-			</ul>
-
-			<div className={styles.footer}>
-				<details className={styles.credits}>
-					<summary>Nguồn ảnh</summary>
-					<ul>
-						{Object.values(REEL_PHOTOS).map((photo) => (
-							<li key={photo.src}>
-								{photo.place}: <a href={photo.source} target="_blank" rel="noreferrer">{photo.author}</a>, {photo.license}
-							</li>
-						))}
-					</ul>
-				</details>
+			<div className={styles.head}>
+				<div>
+					<h3 id={titleId} className={styles.title}>Ký ức Việt Nam</h3>
+					<p>Chợ nổi, làng nghề, ngày Tết: những khung hình đáng giữ lại trên phim.</p>
+				</div>
 				<div className={styles.controls}>
-					<span className={styles.counter} aria-live="polite">
-						{pad(range[0])}
-						{range[1] > range[0] && `–${pad(range[1])}`} / {pad(REEL_PANELS.length)}
-					</span>
-					<button type="button" onClick={() => scrollByPanel(-1)} aria-label="Tấm trước">
+					<button type="button" onClick={() => setChoice(!playing)} aria-label={playing ? "Tạm dừng cuộn phim" : "Cho cuộn phim chạy"}>
+						{playing ? <Pause aria-hidden="true" /> : <Play aria-hidden="true" />}
+					</button>
+					<button type="button" onClick={() => wind(-1)} aria-label="Xem ảnh trước">
 						<ArrowLeft aria-hidden="true" />
 					</button>
-					<button type="button" onClick={() => scrollByPanel(1)} aria-label="Tấm tiếp theo">
+					<button type="button" onClick={() => wind(1)} aria-label="Xem ảnh tiếp theo">
 						<ArrowRight aria-hidden="true" />
 					</button>
 				</div>
 			</div>
+
+			<details className={styles.credits}>
+				<summary>Nguồn ảnh</summary>
+				<ul>
+					{Object.values(REEL_PHOTOS).map((photo) => (
+						<li key={photo.src}>
+							{photo.place}: <a href={photo.source} target="_blank" rel="noreferrer">{photo.author}</a>, {photo.license}
+						</li>
+					))}
+				</ul>
+			</details>
 		</div>
 	);
 }

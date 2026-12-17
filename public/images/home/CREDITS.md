@@ -39,7 +39,7 @@ Nguồn gốc: `https://images.unsplash.com/photo-<id>`.
 
 ## Dải phim "Ký ức Việt Nam" trên trang chủ (`public/images/home/vietnam/`)
 
-Ảnh từ Wikimedia Commons, đã thu nhỏ về rộng 1280px. Giấy phép CC BY / CC BY-SA
+Ảnh từ Wikimedia Commons, đã thu nhỏ về rộng 960–1600px. Giấy phép CC BY / CC BY-SA
 yêu cầu ghi tên tác giả: trang chủ hiện danh sách này trong mục "Nguồn ảnh" dưới dải phim.
 
 | File | Tác giả | Giấy phép | Tệp gốc trên Commons |
@@ -49,12 +49,26 @@ yêu cầu ghi tên tác giả: trang chủ hiện danh sách này trong mục "
 | ao-dai.jpg | Trần Sơn Hải | CC BY 2.0 | File:AO DAI 23 FEB 2015.jpg |
 | mu-cang-chai.jpg | Doan Tuan | CC0 | File:Terraces in Che Cu Nha commune, Mu Cang Chai (Unsplash).jpg |
 | trang-an.jpg | Hòa Nguyễn | CC BY 2.0 | File:Trang An, Ninh Binh (24089563857).jpg |
-| lang-huong.jpg | Trantuanviet | CC BY-SA 4.0 | File:Incense in Vietnam.jpg |
-| hue.jpg | CEphoto, Uwe Aranas | CC BY-SA 3.0 | File:Hue Vietnam Citadel-of-Huế-21.jpg |
 | pho-co-ha-noi.jpg | Jakub Hałun | CC BY 4.0 | File:Street seller of fingered citrons in Old Town of Hanoi, 20240204 1335 5772.jpg |
 | cau-the-huc.jpg | Jakub Hałun | CC BY 4.0 | File:Musical group on The Huc Bridge in Hanoi, 20240123 1402 3331.jpg |
 | ban-gioc.jpg | kenner116 | CC BY 2.0 | File:Ban Gioc - Detian Falls3.jpg |
 | ruong-muoi.jpg | Tycho (shansov.net) | CC BY-SA 3.0 | File:Ninh Hòa salt production - alt.JPG |
 | phong-nha.jpg | Tycho (shansov.net) | CC BY-SA 3.0 | File:Phong Nha-Ke Bang cave3.jpg |
+| cho-noi.jpg | Vyacheslav Argenberg | CC BY 4.0 | File:Can Tho, Vietnam, Floating Market, Sale.jpg |
+| non-la.jpg | Hisu Lee | CC0 | File:Jeune vietnamienne à Cần Thơ.jpg |
+| hoa-sung.jpg | Quangpraha | CC0 | File:Collecting lotus flowers, Vietnam.jpg |
+| mua-roi-nuoc.jpg | Dennis G. Jarvis | CC BY-SA 2.0 | File:Water Puppets in Hanoi, Vietnam (3486645827).jpg |
+| ong-do.jpg | Chen Wu | CC BY 2.0 | File:Tết Hà Nội 2009.jpg |
+| ca-phe-phin.jpg | Phương Huy | CC0 | File:Cafe Đảo cá Koi ng10th9n2022 (ly cà phê sữa nóng) (5).jpg |
+| gom-bat-trang.jpg | Steven C. Price | CC BY-SA 4.0 | File:Bat-Trang-Ceramic-Village16.jpg |
+| banh-chung.jpg | Viethavvh | Phạm vi công cộng | File:Banh chung vuong.jpg |
+| cho-bac-ha.jpg | Peter Olshevsky | CC BY-SA 4.0 | File:Bac Ha market day, Vietnam.jpg |
+| mui-ne.jpg | Vyacheslav Argenberg | CC BY 4.0 | File:Vietnam, Mui Ne sand dunes.jpg |
+| fansipan.jpg | Vivu Vietnam | CC BY-SA 4.0 | File:Fansipan summit pagoda stupa sea of clouds aerial view Sa Pa Vietnam.jpg |
+| phu-quoc.jpg | Elmschrat | CC0 | File:1 Phu Quoc sunset.jpg |
+| ho-ba-be.jpg | Adam Jones | CC BY-SA 2.0 | File:Scene at Ba Be Lake - Ba Be - Vietnam - 02 (48096781746).jpg |
+| lan-ha.jpg | Saaremees | CC BY-SA 4.0 | File:Lan Ha Bay-Cat Ba Vietnam-Andres Larin.jpg |
+| nho-que.jpg | MapStaringEnthusiast | CC BY-SA 4.0 | File:MaPiLeng,HaGiang,Vietnam.jpg |
+| hai-van.jpg | Vyacheslav Argenberg | CC BY 4.0 | File:Hai Van Pass, Vietnam, View northwards.jpg |
 
 Font viết tay `src/app/fonts/mali-*`, `patrick-hand-*`: Mali, Patrick Hand (SIL OFL 1.1, Google Fonts).

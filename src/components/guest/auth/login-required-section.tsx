@@ -25,7 +25,7 @@ export function LoginRequiredSection({
 					: isMarketplace
 						? "Khám phá chợ ký gửi"
 						: isAssistant
-							? "Trợ lý FilmLink AI"
+							? "Trợ lý FPT-Film AI"
 							: "Lưu hành trình phim của bạn"}
 			</h1>
 			<p>
@@ -34,8 +34,8 @@ export function LoginRequiredSection({
 					: isMarketplace
 						? "Đăng nhập để xem sản phẩm, đặt lịch ký gửi và theo dõi yêu cầu của bạn."
 						: isAssistant
-							? "Đăng nhập để sử dụng FilmLink AI, nhận gợi ý phim, máy ảnh và nơi tráng phù hợp."
-							: "Đăng nhập để xem và cập nhật thông tin tài khoản FilmLink."}
+							? "Đăng nhập để sử dụng FPT-Film AI, nhận gợi ý phim, máy ảnh và nơi tráng phù hợp."
+							: "Đăng nhập để xem và cập nhật thông tin tài khoản FPT-Film."}
 			</p>
 			<Link href="/login" className="account-primary">
 				Đăng nhập <ArrowRight aria-hidden="true" />

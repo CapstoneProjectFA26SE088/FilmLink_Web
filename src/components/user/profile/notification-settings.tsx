@@ -9,9 +9,9 @@ import { errorMessage } from "@/lib/photographer-api";
 import styles from "./account-section.module.css";
 
 const CHANNELS: readonly { id: NotificationChannel; label: string; description: string }[] = [
-	{ id: "inAppNotificationEnabled", label: "Trong FilmLink", description: "Hiện ở biểu tượng chuông trên mọi trang." },
+	{ id: "inAppNotificationEnabled", label: "Trong FPT-Film", description: "Hiện ở biểu tượng chuông trên mọi trang." },
 	{ id: "emailNotificationEnabled", label: "Email", description: "Gửi tới email đăng nhập của bạn." },
-	{ id: "pushNotificationEnabled", label: "Thông báo đẩy", description: "Gửi tới thiết bị đã cho phép FilmLink thông báo." },
+	{ id: "pushNotificationEnabled", label: "Thông báo đẩy", description: "Gửi tới thiết bị đã cho phép FPT-Film thông báo." },
 ];
 
 /**
