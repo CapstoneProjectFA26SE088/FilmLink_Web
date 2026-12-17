@@ -98,6 +98,6 @@
 }
 
 :root {
-  --font-geist-sans: Geist, Arial, sans-serif;
+  --font-geist-sans: "Plus Jakarta Sans", Geist, Arial, sans-serif;
   --font-geist-mono: "Geist Mono", Consolas, monospace;
 }

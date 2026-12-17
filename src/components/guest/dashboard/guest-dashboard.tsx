@@ -25,7 +25,12 @@ export function GuestDashboard() {
 				<HomeSection
 					account={null}
 					guest
-					onSelect={setActive}
+					onSelect={(section) => {
+						setActive(section);
+						// Nút ở cuối trang: đưa mục mới về đầu (khung cuộn desktop và mobile).
+						document.querySelector(".user-main")?.scrollTo(0, 0);
+						window.scrollTo(0, 0);
+					}}
 					onBook={() => router.push("/login")}
 				/>
 			)}

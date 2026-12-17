@@ -13,6 +13,7 @@ import { useEffect, useState, type FormEvent } from "react"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
 import { cn } from "cn"
+import { ArrowUpRight, Eye, EyeOff, FlaskConical, LockKeyhole, Mail } from "lucide-react"
 
 import { InlineMessage } from "@/components/shared/feedback/inline-message"
 import { Button } from "@/components/ui/button"
@@ -25,7 +26,6 @@ import {
 } from "@/components/ui/card"
 import {
   Field,
-  FieldDescription,
   FieldGroup,
   FieldLabel,
 } from "@/components/ui/field"
@@ -44,6 +44,7 @@ export function LoginForm({
   const [error, setError] = useState("")
   const [unverifiedEmail, setUnverifiedEmail] = useState<string | null>(null)
   const [lockoutSeconds, setLockoutSeconds] = useState(0)
+  const [showPassword, setShowPassword] = useState(false)
 
   useEffect(() => {
     if (lockoutSeconds <= 0) return
@@ -108,11 +109,11 @@ export function LoginForm({
 
   return (
     <div className={cn("flex flex-col gap-6", className)} {...props}>
-      <Card className="border-border/80 bg-surface shadow-sm">
+      <Card>
         <CardHeader>
-          <CardTitle>Đăng nhập FilmLink</CardTitle>
+          <CardTitle>Chào mừng trở lại</CardTitle>
           <CardDescription>
-            Sử dụng email đã đăng ký để tiếp tục.
+            Đăng nhập để theo dõi cuộn phim và đơn tráng của bạn.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -120,14 +121,17 @@ export function LoginForm({
             <FieldGroup>
               <Field>
                 <FieldLabel htmlFor="email">Email</FieldLabel>
-                <Input
-                  id="email"
-                  name="email"
-                  type="email"
-                  placeholder="m@example.com"
-                  autoComplete="email"
-                  required
-                />
+                <div className="relative" data-icon-input>
+                  <Mail aria-hidden="true" className="pointer-events-none absolute top-1/2 left-0 size-4 -translate-y-1/2 text-muted-foreground" />
+                  <Input
+                    id="email"
+                    name="email"
+                    type="email"
+                    placeholder="ban@example.com"
+                    autoComplete="email"
+                    required
+                  />
+                </div>
               </Field>
               <Field>
                 <div className="flex items-center">
@@ -139,13 +143,26 @@ export function LoginForm({
                     Quên mật khẩu?
                   </Link>
                 </div>
-                <Input
-                  id="password"
-                  name="password"
-                  type="password"
-                  autoComplete="current-password"
-                  required
-                />
+                <div className="relative" data-icon-input data-trailing-input>
+                  <LockKeyhole aria-hidden="true" className="pointer-events-none absolute top-1/2 left-0 size-4 -translate-y-1/2 text-muted-foreground" />
+                  <Input
+                    id="password"
+                    name="password"
+                    type={showPassword ? "text" : "password"}
+                    placeholder="Nhập mật khẩu"
+                    autoComplete="current-password"
+                    required
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((current) => !current)}
+                    aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
+                    aria-pressed={showPassword}
+                    className="absolute top-1/2 right-0 inline-flex size-9 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+                  >
+                    {showPassword ? <EyeOff aria-hidden="true" className="size-4" /> : <Eye aria-hidden="true" className="size-4" />}
+                  </button>
+                </div>
               </Field>
               {lockoutSeconds > 0 ? (
                 <InlineMessage tone="error">
@@ -172,21 +189,28 @@ export function LoginForm({
                       ? `Tạm khóa (${formatCountdown(lockoutSeconds)})`
                       : "Đăng nhập"}
                 </Button>
-                <FieldDescription className="text-center">
-                  Chưa có tài khoản?{" "}
-                  <Link href="/register" className="text-brand underline-offset-4 hover:underline">
-                    Đăng ký
-                  </Link>
-                </FieldDescription>
-                <FieldDescription className="text-center">
-                  Bạn là chủ phòng lab?{" "}
-                  <Link href="/open-lab" className="text-brand underline-offset-4 hover:underline">
-                    Đăng ký Film Lab
-                  </Link>
-                </FieldDescription>
+                <div className="my-2 flex items-center gap-3 text-xs text-muted-foreground before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border">
+                  hoặc
+                </div>
+                <Button variant="outline" nativeButton={false} render={<Link href="/register" />}>
+                  Tạo tài khoản mới
+                </Button>
               </Field>
             </FieldGroup>
           </form>
+          <Link
+            href="/open-lab"
+            className="group mt-8 flex items-center gap-3 rounded-xl border border-dashed border-border-strong p-3 text-foreground no-underline transition-colors hover:border-brand hover:bg-brand-soft/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          >
+            <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg bg-brand-soft text-brand">
+              <FlaskConical aria-hidden="true" className="size-4" />
+            </span>
+            <span className="flex min-w-0 flex-col">
+              <strong className="text-sm font-semibold">Bạn là chủ phòng lab?</strong>
+              <small className="text-xs text-muted-foreground">Đăng ký Film Lab để nhận đơn tráng phim.</small>
+            </span>
+            <ArrowUpRight aria-hidden="true" className="ml-auto size-4 text-muted-foreground group-hover:text-brand" />
+          </Link>
         </CardContent>
       </Card>
     </div>
