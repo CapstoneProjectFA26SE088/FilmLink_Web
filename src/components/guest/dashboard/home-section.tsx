@@ -19,6 +19,7 @@ import { useRef } from "react";
 import { SignedMediaImage } from "@/components/shared/media/signed-media-image";
 import type { Section } from "@/components/shared/model";
 import styles from "./home-section.module.css";
+import { SiteOwner } from "./site-owner";
 import { VietnamFilmReel } from "./vietnam-film-reel";
 
 type PublicLabSummary = {
@@ -478,7 +479,7 @@ export function HomeSection({
 							<Link href="/open-lab">Mở Film Lab</Link>
 						</nav>
 					</div>
-					<p className={styles.copyright}>© {new Date().getFullYear()} FilmLink</p>
+					<SiteOwner />
 				</div>
 			</footer>
 		</div>

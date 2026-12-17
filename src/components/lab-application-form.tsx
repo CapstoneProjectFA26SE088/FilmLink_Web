@@ -2,15 +2,17 @@
 
 import { AddressFields } from "@/components/shared/address/address-fields"
 import type { AddressValue } from "@/lib/address"
+import Image from "next/image"
 import Link from "next/link"
 import { useCallback, useEffect, useRef, useState, type FormEvent, type Ref } from "react"
-import { ArrowLeft, CheckCircle2, Copy, FileSearch, FlaskConical, Upload } from "lucide-react"
+import { ArrowLeft, Check, Copy, FileText, Film, Upload } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { InlineMessage } from "@/components/shared/feedback/inline-message"
 import { LabApplicationStatusBadge } from "@/components/shared/status/status-badge"
-import { formatDate } from "@/lib/format"
+import { formatDate, formatFileSize } from "@/lib/format"
+import styles from "./lab-application-form.module.css"
 
 type Catalog = { id: number; displayName: string }
 type Catalogs = { types: Catalog[]; processes: Catalog[]; formats: Catalog[] }
@@ -30,9 +32,30 @@ type CopyState = "idle" | "copied" | "failed"
 const EMPTY_CATALOGS: Catalogs = { types: [], processes: [], formats: [] }
 
 const STATUS_HINTS: Record<string, string> = {
-	PENDING_REVIEW: "Hồ sơ đang chờ quản trị viên xem xét. Bạn có thể quay lại tra cứu bằng mã này bất cứ lúc nào.",
+	PENDING_REVIEW: "Quản trị viên FilmLink đang xem xét hồ sơ. Kết quả sẽ được gửi tới email liên hệ.",
 	AWAITING_INFORMATION: "FilmLink cần bạn bổ sung thông tin. Hãy kiểm tra email liên hệ đã đăng ký.",
-	APPROVED: "Hồ sơ đã được duyệt. Hãy kiểm tra email liên hệ để xác thực tài khoản bằng mã OTP, sau đó đăng nhập để quản lý Film Lab của bạn.",
+	APPROVED: "FilmLink đã gửi mật khẩu tạm tới email của chủ lab. Đăng nhập bằng mật khẩu đó rồi đặt mật khẩu mới.",
+	REJECTED: "Bạn có thể sửa theo lý do trên và nộp hồ sơ mới.",
+}
+
+const STEPS = [
+	{ title: "Gửi hồ sơ", description: "Mã hồ sơ hiện ngay trên trang này và được gửi tới email liên hệ." },
+	{ title: "FilmLink xét duyệt", description: "Quản trị viên đối chiếu thông tin lab với tài liệu bạn gửi." },
+	{ title: "Nhận tài khoản chủ lab", description: "Khi được duyệt, bạn nhận mật khẩu tạm qua email và đổi lại ở lần đăng nhập đầu." },
+	{ title: "Thiết lập và nhận đơn", description: "Thêm gói dịch vụ, giá và giờ mở cửa, rồi bật nhận đơn." },
+]
+
+/** Bước hiện tại trong STEPS. Hồ sơ bị từ chối không nằm ở bước nào. */
+const STEP_BY_STATUS: Record<string, number> = { PENDING_REVIEW: 1, AWAITING_INFORMATION: 1, APPROVED: 2 }
+
+const MAX_DOCUMENTS = 5
+const MAX_DOCUMENT_BYTES = 10 * 1024 * 1024
+const DOCUMENT_TYPES = ["application/pdf", "image/jpeg", "image/png"]
+
+function documentProblem(file: File): string | null {
+	if (!DOCUMENT_TYPES.includes(file.type)) return "Chỉ nhận PDF, JPG hoặc PNG"
+	if (file.size > MAX_DOCUMENT_BYTES) return "Vượt quá 10 MB"
+	return null
 }
 
 // This only reduces accidental repeat submissions; the API must enforce rate limits and duplicates.
@@ -91,11 +114,11 @@ function errorMessage(reason: unknown, fallback: string) {
 }
 
 function CatalogChecks({ name, items, status }: { name: string; items: Catalog[]; status: CatalogStatus }) {
-	if (status === "loading") return <p className="lab-application-hint" role="status">Đang tải danh mục…</p>
-	if (status === "error") return <p className="lab-application-hint">Chưa tải được danh mục này.</p>
-	if (!items.length) return <p className="lab-application-hint">Hiện chưa có lựa chọn nào.</p>
+	if (status === "loading") return <p className={styles.hint} role="status">Đang tải danh mục…</p>
+	if (status === "error") return <p className={styles.hint}>Chưa tải được danh mục này.</p>
+	if (!items.length) return <p className={styles.hint}>Hiện chưa có lựa chọn nào.</p>
 	return (
-		<div className="lab-application-checks">
+		<div className={styles.chips}>
 			{items.map((item) => (
 				<label key={item.id}>
 					<input type="checkbox" name={name} value={item.id} />
@@ -119,39 +142,72 @@ function ApplicationResult({ application, copyState, onCopy, resultRef }: Applic
 		<section
 			ref={resultRef}
 			tabIndex={-1}
-			className="lab-application-result"
+			className={styles.result}
 			aria-labelledby="lab-application-result-title"
 		>
-			<CheckCircle2 aria-hidden="true" />
-			<div>
-				<p className="eyebrow">Mã hồ sơ</p>
-				<div className="lab-application-result-code">
-					<h2 id="lab-application-result-title">{application.applicationCode}</h2>
-					<Button type="button" variant="outline" size="sm" onClick={onCopy}>
-						<Copy aria-hidden="true" />
-						Sao chép mã
-					</Button>
-					<span role="status" className="lab-application-hint">
-						{copyState === "copied" && "Đã sao chép mã hồ sơ."}
-						{copyState === "failed" && "Không sao chép được. Hãy chọn mã và sao chép thủ công."}
-					</span>
+			<LabApplicationStatusBadge value={application.status} />
+			<h2 id="lab-application-result-title">{application.labName || "Hồ sơ Film Lab"}</h2>
+			<dl>
+				<div>
+					<dt>Mã hồ sơ</dt>
+					<dd className={styles.code}>{application.applicationCode}</dd>
 				</div>
-				<div className="lab-application-result-meta">
-					<span>Trạng thái:</span>
-					<LabApplicationStatusBadge value={application.status} />
-					{application.labName ? <span>· {application.labName}</span> : null}
-					{application.createdAt ? <span>· Gửi lúc {formatDate(application.createdAt)}</span> : null}
-				</div>
-				{application.rejectionReason ? <p>Lý do: {application.rejectionReason}</p> : null}
-				{hint ? <p>{hint}</p> : null}
-				{application.status === "APPROVED" ? (
-					<p>
-						<Link href="/login" className="underline">Đăng nhập tài khoản Film Lab</Link>
-					</p>
+				{application.createdAt ? (
+					<div>
+						<dt>Gửi lúc</dt>
+						<dd>{formatDate(application.createdAt)}</dd>
+					</div>
 				) : null}
-				<small>Hãy lưu mã này để tra cứu lại hồ sơ.</small>
+				{application.rejectionReason ? (
+					<div>
+						<dt>Lý do từ chối</dt>
+						<dd>{application.rejectionReason}</dd>
+					</div>
+				) : null}
+			</dl>
+			{hint ? <p>{hint}</p> : null}
+			<div className={styles.resultActions}>
+				{application.status === "APPROVED" ? (
+					<Link href="/login" className={styles.primary}>Đăng nhập</Link>
+				) : null}
+				<button type="button" className={styles.secondary} onClick={onCopy}>
+					<Copy aria-hidden="true" />
+					Sao chép mã
+				</button>
+				<span role="status" className={styles.hint}>
+					{copyState === "copied" && "Đã sao chép mã hồ sơ."}
+					{copyState === "failed" && "Không sao chép được. Hãy chọn mã và sao chép thủ công."}
+				</span>
 			</div>
 		</section>
+	)
+}
+
+/** Quy trình sau khi nộp; khi đã có hồ sơ thì đánh dấu bước hiện tại. */
+function ProcessCard({ application }: { application: Application | null }) {
+	const current = application ? STEP_BY_STATUS[application.status] : undefined
+	return (
+		<aside className={styles.process} aria-labelledby="lab-application-process">
+			<h2 id="lab-application-process">{current !== undefined ? "Tiến trình hồ sơ" : "Từ hồ sơ đến đơn đầu tiên"}</h2>
+			<ol>
+				{STEPS.map((step, index) => {
+					const done = current !== undefined && index < current
+					return (
+						<li
+							key={step.title}
+							className={done ? styles.done : index === current ? styles.current : undefined}
+							aria-current={index === current ? "step" : undefined}
+						>
+							<i aria-hidden="true">{done ? <Check /> : index + 1}</i>
+							<div>
+								<strong>{step.title}</strong>
+								<p>{step.description}</p>
+							</div>
+						</li>
+					)
+				})}
+			</ol>
+		</aside>
 	)
 }
 
@@ -168,7 +224,7 @@ export function LabApplicationForm() {
 			.then((response) => setSignedIn(response.ok))
 			.catch(() => setSignedIn(false))
 	}, [])
-	const [selectedFiles, setSelectedFiles] = useState<string[]>([])
+	const [selectedFiles, setSelectedFiles] = useState<File[]>([])
 	const [catalogs, setCatalogs] = useState<Catalogs>(EMPTY_CATALOGS)
 	const [catalogStatus, setCatalogStatus] = useState<CatalogStatus>("loading")
 	const [catalogAttempt, setCatalogAttempt] = useState(0)
@@ -245,14 +301,12 @@ export function LabApplicationForm() {
 		setResult(null)
 		const form = new FormData(formElement)
 		const documents = form.getAll("documents").filter((entry): entry is File => entry instanceof File && entry.size > 0)
-		if (documents.length < 1 || documents.length > 5) {
+		if (documents.length < 1 || documents.length > MAX_DOCUMENTS) {
 			setError("Vui lòng chọn từ 1 đến 5 tài liệu.")
 			setPending(false)
 			return
 		}
-		const invalidDocument = documents.some(
-			(file) => file.size > 10 * 1024 * 1024 || !["application/pdf", "image/jpeg", "image/png"].includes(file.type),
-		)
+		const invalidDocument = documents.some((file) => documentProblem(file) !== null)
 		if (invalidDocument) {
 			setError("Mỗi tài liệu phải là PDF, JPG hoặc PNG và không quá 10 MB.")
 			setPending(false)
@@ -326,132 +380,192 @@ export function LabApplicationForm() {
 
 	const catalogsReady = catalogStatus === "ready"
 
+	const submitted = mode === "apply" && result !== null
+
 	return (
-		<main className="lab-application-page">
-			<header className="lab-application-hero">
-				<div>
-					<p className="eyebrow">Trở thành đối tác FilmLink</p>
-					<h1>Mở Film Lab của bạn trên FilmLink</h1>
-					<p>Gửi thông tin pháp lý và năng lực dịch vụ. Bạn sẽ nhận mã hồ sơ để theo dõi quá trình duyệt.</p>
+		<Tabs value={mode} onValueChange={(value) => changeMode(value as Mode)} className={styles.page}>
+			<header className={styles.cover}>
+				<div className={styles.bar}>
+					<Link href="/" className={styles.brand} aria-label="FilmLink, về trang chủ">
+						<span><Film aria-hidden="true" /></span>
+						FilmLink
+					</Link>
+					<Link href="/" className={styles.back}>
+						<ArrowLeft aria-hidden="true" /> Trang chủ
+					</Link>
 				</div>
-				<FlaskConical aria-hidden="true" />
+				<div className={styles.intro}>
+					<div>
+						<h1>Mở Film Lab của bạn <span>trên FilmLink</span></h1>
+						<p>
+							Gửi thông tin lab, dịch vụ bạn nhận làm và tài liệu xác minh. Hồ sơ
+							được duyệt là bạn có thể nhận đơn từ người chụp phim.
+						</p>
+					</div>
+					<figure className={styles.print}>
+						<span>
+							<Image src="/images/home/film-shelf.jpg" alt="Kệ trưng bày phim tại cửa hàng" fill sizes="17rem" loading="eager" />
+						</span>
+					</figure>
+				</div>
+				<TabsList className={styles.tabs} aria-label="Chọn thao tác">
+					<TabsTrigger value="apply" className={styles.tab}>Nộp hồ sơ</TabsTrigger>
+					<TabsTrigger value="track" className={styles.tab}>Tra cứu hồ sơ</TabsTrigger>
+				</TabsList>
 			</header>
 
-			<Tabs value={mode} onValueChange={(value) => changeMode(value as Mode)}>
-				<TabsList className="lab-application-tabs" aria-label="Chọn thao tác">
-					<TabsTrigger value="apply">Nộp hồ sơ</TabsTrigger>
-					<TabsTrigger value="track">Tra cứu hồ sơ</TabsTrigger>
-				</TabsList>
+			<main className={styles.body}>
+				<div className={styles.main}>
+					{/* Giữ form khi chuyển tab để không mất thông tin đang nhập. */}
+					<TabsContent value="apply" keepMounted className={styles.panel}>
+						{submitted ? null : (
+							<form onSubmit={submit}>
+								<section className={styles.section}>
+									<h2>Thông tin Film Lab</h2>
+									<p className={styles.hint}>Tất cả các mục trong hồ sơ đều bắt buộc.</p>
+									<div className={styles.fields}>
+										<label>Tên Film Lab<Input name="labName" autoComplete="organization" minLength={2} maxLength={150} required /></label>
+										<label>
+											Mã số thuế
+											<Input
+												name="taxCode"
+												pattern="[0-9]{10}(-[0-9]{3})?"
+												title="10 chữ số hoặc 10 chữ số, dấu gạch ngang và 3 chữ số chi nhánh"
+												aria-describedby="lab-application-tax-hint"
+												required
+											/>
+											<small id="lab-application-tax-hint">10 chữ số; chi nhánh thêm gạch ngang và 3 chữ số.</small>
+										</label>
+										<label>
+											Email liên hệ
+											<Input name="contactEmail" type="email" autoComplete="email" maxLength={255} aria-describedby="lab-application-email-hint" required />
+											<small id="lab-application-email-hint">Dùng email chưa có tài khoản FilmLink. Tài khoản chủ lab sẽ tạo bằng email này.</small>
+										</label>
+										<label>Số điện thoại<Input name="contactPhone" type="tel" autoComplete="tel" minLength={9} maxLength={15} required /></label>
+										<AddressFields
+											idPrefix="lab-application-address"
+											value={address}
+											onChange={setAddress}
+											geocoding={signedIn}
+											labelClassName=""
+											wideClassName={styles.wide}
+										/>
+									</div>
+								</section>
 
-				<TabsContent value="apply" className="lab-application-panel">
-					<form className="lab-application-card" onSubmit={submit}>
-						<section>
-							<h2>Thông tin Film Lab</h2>
-							<div className="lab-application-grid">
-								<label>Tên Film Lab<Input name="labName" minLength={2} maxLength={150} required /></label>
-								<label>
-									Mã số thuế
-									<Input
-										name="taxCode"
-										pattern="[0-9]{10}(-[0-9]{3})?"
-										title="10 chữ số hoặc 10 chữ số, dấu gạch ngang và 3 chữ số chi nhánh"
-										required
-									/>
-								</label>
-								<label>Email liên hệ<Input name="contactEmail" type="email" maxLength={255} required /></label>
-								<label>Số điện thoại<Input name="contactPhone" type="tel" minLength={9} maxLength={15} required /></label>
-								<AddressFields
-									idPrefix="lab-application-address"
-									value={address}
-									onChange={setAddress}
-									geocoding={signedIn}
-									labelClassName=""
-									wideClassName="wide"
-								/>
-							</div>
-						</section>
+								<section className={styles.section}>
+									<h2>Dịch vụ lab nhận làm</h2>
+									<p className={styles.hint}>Chọn ít nhất một mục ở mỗi nhóm.</p>
+									{catalogStatus === "error" ? (
+										<div className={styles.retry}>
+											<InlineMessage tone="error" className="flex-1">{catalogError}</InlineMessage>
+											<Button type="button" variant="outline" onClick={retryCatalogs}>Thử lại</Button>
+										</div>
+									) : null}
+									<fieldset>
+										<legend>Loại dịch vụ</legend>
+										<CatalogChecks name="serviceTypeIds" items={catalogs.types} status={catalogStatus} />
+									</fieldset>
+									<fieldset>
+										<legend>Quy trình tráng</legend>
+										<CatalogChecks name="filmProcessIds" items={catalogs.processes} status={catalogStatus} />
+									</fieldset>
+									<fieldset>
+										<legend>Khổ phim</legend>
+										<CatalogChecks name="filmFormatIds" items={catalogs.formats} status={catalogStatus} />
+									</fieldset>
+								</section>
 
-						<section>
-							<h2>Năng lực dịch vụ</h2>
-							{catalogStatus === "error" ? (
-								<div className="lab-application-retry">
-									<InlineMessage tone="error" className="flex-1">{catalogError}</InlineMessage>
-									<Button type="button" variant="outline" onClick={retryCatalogs}>Thử lại</Button>
+								<section className={styles.section}>
+									<h2>Tài liệu xác minh</h2>
+									<p className={styles.hint}>
+										Ví dụ: giấy đăng ký kinh doanh. Ảnh chụp cần rõ nét và khớp mã số thuế ở trên.
+									</p>
+									<label className={styles.upload}>
+										<Upload aria-hidden="true" />
+										<span>
+											<strong>{selectedFiles.length ? "Chọn lại tài liệu" : "Kéo tệp vào đây hoặc bấm để chọn"}</strong>
+											<small>1 đến 5 tệp PDF, JPG hoặc PNG, mỗi tệp tối đa 10 MB</small>
+										</span>
+										<input
+											name="documents"
+											type="file"
+											accept="application/pdf,image/jpeg,image/png"
+											multiple
+											required
+											onChange={(event) => setSelectedFiles(Array.from(event.currentTarget.files ?? []))}
+										/>
+									</label>
+									<div aria-live="polite">
+										{selectedFiles.length ? (
+											<ul className={styles.files}>
+												{selectedFiles.map((file, index) => {
+													const problem = documentProblem(file)
+													return (
+														<li key={`${file.name}-${index}`}>
+															<FileText aria-hidden="true" />
+															<span>{file.name}</span>
+															<small className={problem ? styles.problem : undefined}>{problem ?? formatFileSize(file.size)}</small>
+														</li>
+													)
+												})}
+											</ul>
+										) : null}
+										{selectedFiles.length > MAX_DOCUMENTS ? (
+											<p className={styles.problem}>Bạn đã chọn {selectedFiles.length} tệp, tối đa là {MAX_DOCUMENTS}.</p>
+										) : null}
+									</div>
+								</section>
+
+								<div className={styles.submit}>
+									{error && mode === "apply" ? <InlineMessage tone="error">{error}</InlineMessage> : null}
+									<button type="submit" className={styles.primary} disabled={pending || !catalogsReady}>
+										{pending ? "Đang gửi hồ sơ…" : "Gửi hồ sơ"}
+									</button>
 								</div>
-							) : null}
-							<fieldset>
-								<legend>Loại dịch vụ</legend>
-								<CatalogChecks name="serviceTypeIds" items={catalogs.types} status={catalogStatus} />
-							</fieldset>
-							<fieldset>
-								<legend>Quy trình tráng</legend>
-								<CatalogChecks name="filmProcessIds" items={catalogs.processes} status={catalogStatus} />
-							</fieldset>
-							<fieldset>
-								<legend>Khổ phim</legend>
-								<CatalogChecks name="filmFormatIds" items={catalogs.formats} status={catalogStatus} />
-							</fieldset>
-						</section>
+							</form>
+						)}
+					</TabsContent>
 
-						<section>
-							<h2>Tài liệu xác minh</h2>
-							<label className="lab-document-upload">
-								<Upload aria-hidden="true" />
-								<span>
-									<strong>Chọn 1–5 tài liệu</strong>
-									<small>PDF, JPG hoặc PNG · tối đa 10 MB mỗi tệp</small>
-								</span>
-								<span className="lab-document-upload__button" aria-hidden="true">Chọn tệp</span>
-								<span className="lab-document-upload__files" aria-live="polite">
-									{selectedFiles.length ? `Đã chọn ${selectedFiles.length} tệp: ${selectedFiles.join(", ")}` : "Chưa chọn tệp nào"}
-								</span>
-								<input
-									name="documents"
-									type="file"
-									accept="application/pdf,image/jpeg,image/png"
-									multiple
+					<TabsContent value="track" className={styles.panel}>
+						<form className={styles.section} onSubmit={lookup}>
+							<h2>Tra cứu hồ sơ</h2>
+							<p className={styles.hint} id="lab-application-lookup-hint">
+								Nhập mã hồ sơ trong email FilmLink gửi bạn sau khi nộp.
+							</p>
+							<div className={styles.lookup}>
+								<Input
+									aria-label="Mã hồ sơ"
+									aria-describedby="lab-application-lookup-hint"
+									value={lookupCode}
+									onChange={(event) => setLookupCode(event.target.value)}
+									placeholder="Ví dụ: LA2026..."
+									autoComplete="off"
+									pattern="[A-Za-z0-9]+"
+									title="Mã hồ sơ chỉ gồm chữ và số"
 									required
-									className="lab-document-upload__input"
-									onChange={(event) => setSelectedFiles(Array.from(event.currentTarget.files ?? [], (file) => file.name))}
 								/>
-							</label>
-						</section>
+								<button type="submit" className={styles.primary} disabled={pending}>
+									{pending ? "Đang tra cứu…" : "Tra cứu"}
+								</button>
+							</div>
+							{error ? <InlineMessage tone="error" className="mt-4">{error}</InlineMessage> : null}
+						</form>
+					</TabsContent>
 
-						{error ? <InlineMessage tone="error">{error}</InlineMessage> : null}
-						<Button type="submit" disabled={pending || !catalogsReady}>
-							{pending ? "Đang gửi hồ sơ..." : "Gửi hồ sơ xét duyệt"}
-						</Button>
-					</form>
-				</TabsContent>
-
-				<TabsContent value="track" className="lab-application-panel">
-					<form className="lab-application-card lab-lookup" onSubmit={lookup}>
-						<FileSearch aria-hidden="true" />
-						<div>
-							<h2>Tra cứu trạng thái hồ sơ</h2>
-							<p>Nhập mã hồ sơ bạn nhận được sau khi đăng ký.</p>
+					{submitted ? (
+						<div className={styles.sent}>
+							<h2>Đã gửi hồ sơ</h2>
+							<p>Lưu lại mã bên dưới để tra cứu kết quả bất cứ lúc nào.</p>
 						</div>
-						<Input
-							aria-label="Mã hồ sơ"
-							value={lookupCode}
-							onChange={(event) => setLookupCode(event.target.value)}
-							placeholder="Ví dụ: LA2026..."
-							pattern="[A-Za-z0-9]+"
-							required
-						/>
-						<Button type="submit" disabled={pending}>{pending ? "Đang tra cứu..." : "Tra cứu"}</Button>
-						{error ? <InlineMessage tone="error">{error}</InlineMessage> : null}
-					</form>
-				</TabsContent>
-			</Tabs>
+					) : null}
+					{result ? (
+						<ApplicationResult application={result} copyState={copyState} onCopy={() => void copyCode()} resultRef={resultRef} />
+					) : null}
+				</div>
 
-			{result ? (
-				<ApplicationResult application={result} copyState={copyState} onCopy={() => void copyCode()} resultRef={resultRef} />
-			) : null}
-
-			<Link href="/" className="lab-application-back">
-				<ArrowLeft aria-hidden="true" /> Quay lại FilmLink
-			</Link>
-		</main>
+				<ProcessCard application={result} />
+			</main>
+		</Tabs>
 	)
 }

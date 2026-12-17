@@ -35,9 +35,8 @@
 .home.home,
 .home.home * { box-sizing: border-box; }
 
-:global(.user-main):has([data-landing]) { padding: 0; }
+:global(.user-main):has([data-landing]) { --main-left: 0rem; --main-right: 0rem; padding-bottom: 0; }
 :global(.user-main):has([data-landing]) :global(.page-content) { width: 100%; }
-:global(.user-main):has([data-landing]) :global(.user-topbar) { padding: 0 4.5rem 0 2.5rem; }
 
 .band { position: relative; padding: 5rem var(--gutter); }
 .tint { background: var(--tint-bg); }
@@ -185,7 +184,7 @@
 .marigoldBand .inkPill { border-color: #2f2c28; color: #2f2c28; background: #fffdf8; box-shadow: 0.2rem 0.25rem 0 #2f2c28; }
 
 /* ---- Footer ---- */
-.footer { padding-top: 5.5rem; padding-bottom: 3rem; }
+.footer { padding-top: 5.5rem; padding-bottom: 4.5rem; }
 .footerTop { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 2rem; }
 .footerTop h2 { max-width: 20rem; margin-bottom: 1.5rem; }
 .footerTop nav { display: flex; flex-direction: column; align-items: flex-start; gap: 0.7rem; }
@@ -194,7 +193,13 @@
 .footerTop nav button { padding: 0; border: 0; color: var(--on-film-muted); background: transparent; cursor: pointer; font: inherit; font-size: 0.85rem; text-decoration: none; }
 .footerTop nav a:hover,
 .footerTop nav button:hover { color: var(--on-film); }
-.copyright { margin: 3rem 0 0; padding-top: 1.25rem; border-top: 1px solid rgb(246 239 226 / 18%); color: var(--on-film-muted); font-size: 0.78rem; }
+.owner { display: flex; align-items: flex-end; justify-content: space-between; gap: 1.5rem 3rem; color: var(--on-film-muted); font-size: 0.9rem; line-height: 1.7; }
+.footerTop + .owner { margin-top: 3rem; padding-top: 2rem; border-top: 1px solid rgb(246 239 226 / 18%); }
+.owner address { font-style: normal; }
+.owner h2 { margin: 0 0 0.6rem; color: var(--on-film); font-size: 1.05rem; font-weight: 600; }
+.owner strong { display: block; color: var(--on-film); font-size: 1rem; font-weight: 700; }
+.owner span { display: block; }
+.owner > p { flex: none; margin: 0; font-size: 0.85rem; }
 
 @keyframes pulse { 50% { box-shadow: 0 0 0 0.35rem rgb(255 210 90 / 45%); } }
 @media (prefers-reduced-motion: reduce) {
@@ -215,7 +220,6 @@
 
 @media (max-width: 760px) {
   .home { --gutter: 1.25rem; }
-  :global(.user-main):has([data-landing]) :global(.user-topbar) { margin: 0; padding: 0 4.25rem 0 1.1rem; }
   .band { padding-top: 3.5rem; padding-bottom: 3.5rem; }
   .hero { padding-top: 1.75rem; }
   .heroLead,
@@ -225,6 +229,7 @@
   .railNext { right: -0.5rem; }
   .tracker { padding: 1.25rem; }
   .footerTop { grid-template-columns: 1fr 1fr; }
+  .owner { align-items: flex-start; flex-direction: column; }
   .footerTop > div { grid-column: 1 / -1; }
 }
 
