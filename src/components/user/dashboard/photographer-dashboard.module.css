@@ -1,0 +1,84 @@
+/* Trang chủ khi đã đăng nhập. Nền, chữ, nút và ảnh in dùng chung home-section.module.css;
+   file này chỉ thêm phần riêng: bàn ảnh ở hero, khung phim kho ảnh, đơn hàng, thẻ khám phá. */
+.loading { margin: 0; padding: 4rem 2.5rem; }
+
+/* ---- Hero: lời chào + bàn ảnh ---- */
+.hero { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); align-items: center; gap: 3rem; }
+.hero .title { font-size: clamp(2.3rem, 3.6vw, 3.4rem); line-height: 1.2; }
+.hero .title > span { overflow-wrap: anywhere; text-wrap: balance; }
+.hero .title > span + span { padding-left: 0; }
+.lead { max-width: 30rem; margin: 1.25rem 0 0; color: var(--soft-ink); font-size: 1.02rem; line-height: 1.65; }
+.actions { display: flex; flex-wrap: wrap; gap: 0.9rem; margin-top: 1.75rem; }
+
+.desk { position: relative; min-height: 27rem; padding-top: 0.8rem; }
+.deskMain { width: 74%; margin-left: auto; transform: rotate(2deg); }
+.deskMain > span { aspect-ratio: 1; }
+.bare { padding-bottom: 0.75rem; }
+.tilt { transform: rotate(1.6deg); }
+.deskSmall { position: absolute; bottom: 0; left: 0; width: 46%; transform: rotate(-4deg); }
+.deskSmall > span { aspect-ratio: 1; }
+.deskOrder { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); }
+.deskOrder .deskMain { grid-area: 1 / 5 / 2 / 13; width: 100%; align-self: start; }
+.deskOrder .tracker { z-index: 2; grid-area: 1 / 1 / 2 / 10; align-self: end; margin-top: 9rem; }
+
+.tracker header { display: flex; flex-direction: column; align-items: flex-start; gap: 0.2rem; }
+.tracker header strong { margin-top: 0.4rem; font-family: var(--brand-font); font-size: 1.2rem; font-weight: 700; line-height: 1.3; }
+.tracker header > span:last-child { color: #5f5446; font-size: 0.85rem; overflow-wrap: anywhere; }
+.tracker footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; margin-top: 0.9rem; padding-top: 0.9rem; border-top: 2px dashed rgb(47 44 40 / 25%); font-size: 0.85rem; }
+.tracker footer a { color: #b3330f; font-weight: 600; text-underline-offset: 0.2em; }
+
+/* ---- Kho ảnh: khung trên dải phim ---- */
+.frames { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; margin: 0; padding: 0; list-style: none; }
+.frame { display: flex; flex-direction: column; gap: 0.25rem; color: inherit; text-decoration: none; }
+.frameMedia { position: relative; display: grid; place-items: center; margin-bottom: 0.5rem; overflow: hidden; aspect-ratio: 3 / 2; border-radius: 0.3rem; background: #4a4641; }
+.frameMedia em { padding: 0 0.75rem; font-size: 0.78rem; font-style: normal; text-align: center; }
+.frame strong { font-family: var(--brand-font); font-size: 1.05rem; font-weight: 600; }
+.frame small { color: var(--on-film-muted); font-size: 0.8rem; }
+.frame:hover strong { text-decoration: underline; text-underline-offset: 0.2em; }
+
+/* ---- Đơn gần đây ---- */
+.orders { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); align-items: center; gap: 4rem; }
+.orderList { margin: 1.5rem 0 1.75rem; padding: 0; border-top: 2px solid var(--ink); list-style: none; }
+.orderList li { border-bottom: 1px solid var(--rule); }
+.orderList a { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1.05rem 0.5rem; color: inherit; text-decoration: none; transition: background-color 140ms ease; }
+.orderList a:hover { background: var(--tint-bg); }
+.orderList a > span { display: flex; min-width: 0; flex-direction: column; gap: 0.3rem; }
+.orderList a > .orderEnd { flex: none; align-items: flex-end; }
+.orderList strong { font-family: var(--brand-font); font-size: 1.1rem; font-weight: 600; }
+.orderList small { color: var(--soft-ink); font-size: 0.82rem; overflow-wrap: anywhere; }
+.after { margin-top: 1.6rem; }
+
+.labCard { text-decoration: none; }
+
+/* ---- Khám phá ---- */
+.explore { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1.5rem; margin: 2.25rem 0 0; padding: 0; list-style: none; }
+.explore a { display: flex; height: 100%; flex-direction: column; overflow: hidden; border: 2px solid var(--ink); border-radius: 0.6rem; color: #2f2c28; background: #fffdf8; box-shadow: 0.35rem 0.4rem 0 var(--ink); text-decoration: none; transition: transform 140ms ease, box-shadow 140ms ease; }
+.explore a:hover { box-shadow: 0.1rem 0.15rem 0 var(--ink); transform: translate(0.2rem, 0.2rem); }
+.exploreMedia { position: relative; aspect-ratio: 1; background: #ded3c0; }
+.exploreMedia img { object-fit: cover; }
+.explore strong { margin: 1rem 1.1rem 0.3rem; font-family: var(--brand-font); font-size: 1.12rem; font-weight: 600; }
+.explore small { margin: 0 1.1rem 1.2rem; color: #5f5446; font-size: 0.86rem; line-height: 1.55; }
+
+@media (prefers-reduced-motion: reduce) {
+  .explore a, .orderList a { transition: none; }
+}
+
+@media (max-width: 1100px) {
+  .hero { gap: 2rem; }
+  .hero .title { font-size: 2.3rem; }
+  .frames, .explore { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 900px) {
+  .hero, .orders { grid-template-columns: minmax(0, 1fr); gap: 2.5rem; }
+  .desk { width: 100%; max-width: 30rem; min-height: 0; }
+  .desk:not(.deskOrder) { padding-bottom: 3rem; }
+}
+
+@media (max-width: 480px) {
+  .deskOrder .deskMain { grid-column: 3 / 13; }
+  .deskOrder .tracker { grid-column: 1 / 13; margin-top: 12rem; }
+  .explore { gap: 1rem; }
+  .explore strong { margin-inline: 0.8rem; font-size: 1rem; }
+  .explore small { margin-inline: 0.8rem; }
+}

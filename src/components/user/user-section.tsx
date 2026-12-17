@@ -18,6 +18,7 @@ export function UserSection({ section }: { section: Section }) {
 	const {
 		account,
 		accountLoaded,
+		updateAccount,
 		orders,
 		addOrder,
 		likedPosts,
@@ -75,7 +76,7 @@ export function UserSection({ section }: { section: Section }) {
 				/>
 			)}
 			{section === "assistant" && <AssistantSection chat={chat} prompt={prompt} onPrompt={setPrompt} onSubmit={sendPrompt} />}
-			{section === "account" && <AccountSection account={account} loaded={accountLoaded} />}
+			{section === "account" && <AccountSection account={account} loaded={accountLoaded} onAccountChange={updateAccount} />}
 		</>
 	);
 }

@@ -21,6 +21,10 @@ const ACCOUNT_FIELDS = [
   "emailVerifiedAt",
   "createdAt",
   "mustChangePassword",
+  "avatarUrl",
+  "inAppNotificationEnabled",
+  "emailNotificationEnabled",
+  "pushNotificationEnabled",
 ]
 
 async function getAccount(accessToken: string) {
@@ -70,9 +74,11 @@ export async function GET(_request: NextRequest) {
     }
 
     const data = await readJson(backendResponse)
-    const account = Object.fromEntries(
+    const account: Record<string, unknown> = Object.fromEntries(
       ACCOUNT_FIELDS.filter((key) => data[key] !== undefined).map((key) => [key, data[key]])
     )
+    // avatarUrl cũng là null khi storage lỗi, nên "đã có ảnh chưa" phải dựa vào blob key.
+    if (data.avatarUrl !== undefined) account.hasAvatar = Boolean(data.avatarBlobKey)
     const response = NextResponse.json(account, {
       headers: { "cache-control": "no-store" },
     })

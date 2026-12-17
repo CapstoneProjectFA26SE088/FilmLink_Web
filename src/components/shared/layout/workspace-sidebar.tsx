@@ -21,20 +21,9 @@ import {
 	DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { InlineMessage } from "@/components/shared/feedback/inline-message";
+import { AccountPhoto } from "../account-photo";
 import type { Account } from "../model";
-import { navigation } from "../model";
-
-const ROLE_LABELS: Record<string, string> = {
-	PHOTOGRAPHER: "Nhiếp ảnh gia",
-	PHOTOGRAPHY_EXPERT: "Chuyên gia nhiếp ảnh",
-	FILM_LAB_OWNER: "Chủ lab",
-	MODERATOR: "Kiểm duyệt viên",
-	ADMIN: "Quản trị viên",
-};
-
-function roleLabel(role?: string | null) {
-	return (role && ROLE_LABELS[role]) || "Thành viên";
-}
+import { navigation, roleLabel } from "../model";
 
 export function WorkspaceSidebar({
 	active,
@@ -158,6 +147,7 @@ export function WorkspaceSidebar({
 						<span className="user-avatar">
 							<span className="sidebar-avatar-initials">{accountInitials}</span>
 							<UserRound aria-hidden="true" className="sidebar-avatar-icon" />
+							<AccountPhoto url={account.avatarUrl} />
 						</span>
 						<span className="sidebar-user__copy">
 							<strong>{account.fullName || account.email || "Tài khoản FilmLink"}</strong>

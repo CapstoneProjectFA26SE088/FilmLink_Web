@@ -1,0 +1,137 @@
+/* Trang chọn ảnh đại diện như tờ in thử: dải phim tối đa 12 ô, bút sáp đỏ khoanh tấm được chọn,
+   tấm ảnh in lớn bên cạnh. Màu giấy, mực, cam đỏ lấy từ tokens.css. */
+.page {
+  --film: #34322f;
+  --hole: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 12'%3E%3Crect x='5' y='1.5' width='12' height='9' rx='2.4' fill='%23fdf7ec'/%3E%3C/svg%3E");
+  --brand-font: "Mali", var(--font-sans, system-ui), sans-serif;
+  display: flex;
+  min-height: 100svh;
+  flex-direction: column;
+  padding: 1.5rem 2.5rem 3rem;
+  color: var(--foreground);
+  background: var(--background);
+}
+:global(.dark) .page {
+  --film: #0f0e0d;
+  --hole: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 12'%3E%3Crect x='5' y='1.5' width='12' height='9' rx='2.4' fill='%236b6459'/%3E%3C/svg%3E");
+}
+
+.header { display: flex; }
+.brand { display: inline-flex; align-items: center; gap: 0.55rem; color: inherit; font-size: 1.15rem; font-weight: 800; letter-spacing: -0.035em; text-decoration: none; }
+.brand em { color: var(--brand); font-style: normal; }
+.brand:focus-visible { border-radius: 0.3rem; outline: 2px solid var(--ring); outline-offset: 4px; }
+.brandMark { display: inline-flex; width: 2.1rem; height: 2.1rem; align-items: center; justify-content: center; border-radius: 0.7rem; color: #fff; background: #d93d14; box-shadow: 0.12rem 0.15rem 0 var(--ink); }
+.brandMark svg { width: 1.1rem; height: 1.1rem; }
+
+.main { display: grid; width: 100%; max-width: 66rem; grid-template-columns: 18.5rem minmax(0, 1fr); align-items: start; column-gap: 4rem; row-gap: 2rem; margin: 2.5rem auto 0; }
+.intro { grid-column: 1 / -1; }
+.intro h1 { margin: 0; font-family: var(--brand-font); font-size: clamp(1.9rem, 4vw, 2.75rem); font-weight: 700; line-height: 1.2; text-wrap: balance; }
+.intro p { max-width: 34rem; margin: 0.5rem 0 0; color: var(--text-secondary); }
+
+/* ---- Tấm ảnh in ---- */
+.side { position: sticky; top: 2rem; display: grid; gap: 1.75rem; }
+.print { position: relative; margin: 0.8rem 0 0; padding: 0.8rem 0.8rem 0; background: #fff; box-shadow: 0 1.25rem 2rem -1.25rem rgb(70 45 10 / 45%); transform: rotate(-1.6deg); transition: transform 200ms ease; }
+/* Căn ảnh cần khung thẳng để hướng kéo khớp với con trỏ. */
+.print[data-mode="photo"] { transform: none; }
+.print::before { position: absolute; z-index: 1; top: -0.8rem; left: 50%; width: 6.5rem; height: 1.6rem; background: rgb(243 161 27 / 55%); content: ""; transform: translateX(-50%) rotate(3deg); pointer-events: none; }
+.print figcaption { overflow: hidden; padding: 0.6rem 0.25rem 0.8rem; color: #5f5446; font-family: "Patrick Hand", cursive; font-size: 1.25rem; line-height: 1.35; text-align: center; text-overflow: ellipsis; white-space: nowrap; }
+.printPhoto { position: relative; overflow: hidden; aspect-ratio: 1; background: #e9dfcc; }
+.printPhoto > img { width: 100%; height: 100%; object-fit: cover; }
+.blank { position: absolute; inset: 0; display: grid; padding: 2rem; place-items: center; color: #5f5446; font-size: 0.9rem; text-align: center; }
+
+/* Ảnh hiện dần như đang tráng trong khay thuốc. */
+.develop { animation: develop 650ms ease-out; }
+@keyframes develop {
+  from { opacity: 0.1; filter: sepia(1) contrast(0.5) brightness(1.5); }
+  to { opacity: 1; filter: none; }
+}
+
+.actions { display: grid; gap: 0.5rem; }
+
+/* ---- Căn ảnh ---- */
+.cropper { position: absolute; inset: 0; overflow: hidden; cursor: grab; touch-action: none; user-select: none; }
+.cropper:active { cursor: grabbing; }
+.cropper img { position: absolute; max-width: none; pointer-events: none; }
+.cropper::after { position: absolute; inset: 0; border-radius: 50%; box-shadow: 0 0 0 20rem rgb(253 247 236 / 62%); content: ""; pointer-events: none; }
+.cropper:focus-visible { outline: 3px solid var(--ring); outline-offset: -3px; }
+
+/* ---- Chọn nguồn ảnh ---- */
+.choices { min-width: 0; }
+.tabs { display: flex; gap: 1.75rem; border-bottom: 2px solid var(--border); }
+.tabs button { min-height: 2.75rem; margin-bottom: -2px; padding: 0 0.1rem; border: 0; border-bottom: 3px solid transparent; color: var(--text-secondary); background: none; cursor: pointer; font-family: var(--brand-font); font-size: 1.05rem; font-weight: 600; }
+.tabs button:hover { color: var(--foreground); }
+.tabs button[aria-selected="true"] { border-bottom-color: var(--brand); color: var(--foreground); }
+.tabs button:focus-visible { border-radius: 0.25rem; outline: 2px solid var(--ring); outline-offset: 2px; }
+.panel { display: grid; gap: 1.25rem; padding-top: 1.5rem; outline: none; }
+
+/* ---- Tờ in thử ---- */
+.sheet { display: grid; min-width: 0; gap: 0.6rem; margin: 0; padding: 0; border: 0; }
+.strip { position: relative; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.5rem; padding: 1.6rem 0.6rem; background: var(--film); }
+.strip::before,
+.strip::after { position: absolute; right: 0; left: 0; height: 0.8rem; background: var(--hole) repeat-x 0 0 / 1.467rem 0.8rem; content: ""; }
+.strip::before { top: 0.4rem; }
+.strip::after { bottom: 0.4rem; }
+.frame { position: relative; cursor: pointer; }
+.frame input { position: absolute; width: 100%; height: 100%; margin: 0; cursor: pointer; opacity: 0; }
+.framePhoto { display: block; overflow: hidden; border-radius: 0.2rem; aspect-ratio: 1; background: #57534d; }
+.framePhoto img { width: 100%; height: 100%; }
+.frame:hover .framePhoto { outline: 2px solid #f6efe2; }
+.frame input:focus-visible + .framePhoto { outline: 3px solid #ffd25a; outline-offset: 2px; }
+.mark { position: absolute; z-index: 1; inset: -0.45rem; width: calc(100% + 0.9rem); height: calc(100% + 0.9rem); overflow: visible; fill: none; stroke: #e0281a; stroke-width: 3; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1; opacity: 0; pointer-events: none; }
+.frame input:checked ~ .mark { opacity: 1; stroke-dashoffset: 0; transition: stroke-dashoffset 320ms ease-out; }
+
+.sheetFoot { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.75rem 1.5rem; }
+.sheetFoot:empty { display: none; }
+.pager { display: flex; align-items: center; gap: 0.75rem; font-size: 0.9rem; font-variant-numeric: tabular-nums; }
+.credit { color: var(--text-secondary); font-size: 0.8rem; }
+.credit a,
+.inlineAction { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.inlineAction { padding: 0; border: 0; background: none; cursor: pointer; font: inherit; font-weight: 700; }
+
+/* ---- Tùy chỉnh ---- */
+.options { display: grid; gap: 1rem; margin-top: 0.5rem; }
+.option { display: grid; min-width: 0; grid-template-columns: 6rem minmax(0, 1fr); align-items: center; margin: 0; padding: 0; border: 0; }
+.sheetNav { min-width: 0; margin: 0; padding: 0; border: 0; }
+.option legend { float: left; padding: 0; font-size: 0.9rem; font-weight: 600; }
+.chips { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.chips label { position: relative; display: inline-flex; cursor: pointer; }
+.chips input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; opacity: 0; }
+.chips span { display: inline-flex; min-height: 2.25rem; align-items: center; padding: 0 0.85rem; border: 1.5px solid var(--border-strong); border-radius: 999px; font-size: 0.875rem; }
+.chips i { width: 2.25rem; height: 2.25rem; border: 1.5px solid var(--border-strong); border-radius: 50%; }
+.chips label:hover :is(span, i) { border-color: var(--foreground); }
+.chips input:checked + span { border-color: var(--ink); color: var(--background); background: var(--ink); }
+.chips input:checked + i { border-color: var(--background); box-shadow: 0 0 0 2.5px var(--ink); }
+.chips input:focus-visible + :is(span, i) { outline: 2px solid var(--ring); outline-offset: 4px; }
+
+/* ---- Tải ảnh lên ---- */
+.drop { display: grid; min-height: 17rem; align-content: center; justify-items: center; gap: 0.5rem; padding: 2rem 1.5rem; border: 2px dashed var(--border-strong); border-radius: var(--radius-card); text-align: center; transition: border-color 140ms ease, background-color 140ms ease; }
+.drop[data-dropping="true"] { border-color: var(--brand); background: var(--brand-soft); }
+.drop strong { font-family: var(--brand-font); font-size: 1.35rem; font-weight: 700; }
+.drop p { max-width: 26rem; margin: 0 0 0.75rem; color: var(--text-secondary); font-size: 0.9rem; }
+.zoom { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0.4rem 1rem; font-size: 0.9rem; font-weight: 600; }
+.zoom input { width: 100%; height: 2.25rem; accent-color: var(--brand); cursor: pointer; }
+.zoom small { grid-column: 1 / -1; color: var(--text-secondary); font-size: 0.85rem; font-weight: 400; }
+
+@media (max-width: 860px) {
+  .page { padding: 1.25rem 1rem 0; }
+  .main { grid-template-columns: minmax(0, 1fr); row-gap: 1.5rem; margin-top: 1.75rem; }
+  /* Tách ảnh in và cụm nút để nút lưu luôn bám đáy màn hình. */
+  .side { display: contents; }
+  .print { width: 10.5rem; justify-self: center; }
+  .print[data-mode="photo"] { width: min(100%, 19rem); }
+  .actions { position: sticky; z-index: 5; bottom: 0; order: 1; grid-template-columns: minmax(0, 1fr) auto; margin: 0 -1rem; padding: 0.75rem 1rem calc(0.75rem + env(safe-area-inset-bottom)); border-top: 1px solid var(--border); background: var(--background); }
+  .actions > [role="alert"] { grid-column: 1 / -1; }
+  .strip { gap: 0.35rem; padding: 1.35rem 0.4rem; }
+  .strip::before { top: 0.3rem; }
+  .strip::after { bottom: 0.3rem; }
+  .option { grid-template-columns: minmax(0, 1fr); gap: 0.5rem; }
+  .chips span { min-height: 2.75rem; }
+  .chips i { width: 2.75rem; height: 2.75rem; }
+  .drop { min-height: 13rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .develop { animation: none; }
+  .print,
+  .frame input:checked ~ .mark { transition: none; }
+}

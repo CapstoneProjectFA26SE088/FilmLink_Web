@@ -1,0 +1,87 @@
+/* Trang tài khoản: ảnh in và tên, dải phim hoạt động, rồi các hàng cài đặt ngăn bằng đường kẻ. */
+.account {
+  --film: #34322f;
+  --hole: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 12'%3E%3Crect x='5' y='1.5' width='12' height='9' rx='2.4' fill='%23fdf7ec'/%3E%3C/svg%3E");
+  --brand-font: "Mali", var(--font-sans, system-ui), sans-serif;
+  max-width: 58rem;
+  margin: 0 auto;
+  padding: 1.5rem 0 2rem;
+}
+:global(.dark) .account {
+  --film: #0f0e0d;
+  --hole: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 12'%3E%3Crect x='5' y='1.5' width='12' height='9' rx='2.4' fill='%236b6459'/%3E%3C/svg%3E");
+}
+/* .user-app đặt content-box cho mọi phần tử; trang này dùng border-box. */
+.account.account,
+.account.account * { box-sizing: border-box; }
+
+/* ---- Ảnh và tên ---- */
+.identity { display: flex; align-items: center; gap: 2rem; }
+.portrait { flex: none; padding: 0.5rem 0.5rem 1.35rem; background: #fff; box-shadow: 0 1rem 1.5rem -1rem rgb(70 45 10 / 45%); transform: rotate(-2deg); }
+.photo { position: relative; display: grid; overflow: hidden; width: 8rem; height: 8rem; place-items: center; color: #2f2c28; background: var(--marigold); font-family: var(--brand-font); font-size: 2.5rem; font-weight: 700; }
+/* Tràn 1px để nền cam của ô chữ viết tắt không lọt ra quanh ảnh khi khung nghiêng. */
+.photo :global(.account-photo) { inset: -1px; max-width: none; width: calc(100% + 2px); height: calc(100% + 2px); }
+.who { min-width: 0; }
+.who h1 { margin: 0; font-family: var(--brand-font); font-size: clamp(1.75rem, 3.4vw, 2.5rem); font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; text-wrap: balance; }
+.who p { margin: 0.25rem 0 0; color: var(--text-secondary); font-size: 1rem; }
+.photoActions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 1rem; }
+
+/* ---- Dải phim hoạt động ---- */
+.film { position: relative; display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: 0.6rem; margin-top: 2.25rem; padding: 1.75rem 0.75rem; background: var(--film); }
+.film::before,
+.film::after { position: absolute; right: 0; left: 0; height: 0.8rem; background: var(--hole) repeat-x 0 0 / 1.467rem 0.8rem; content: ""; }
+.film::before { top: 0.5rem; }
+.film::after { bottom: 0.5rem; }
+.film a { display: flex; min-width: 0; min-height: 5rem; flex-direction: column; justify-content: center; padding: 0.75rem 1.1rem; border-radius: 0.2rem; color: #2f2c28; background: #e9dfcc; text-decoration: none; transition: background-color 140ms ease; }
+.film a:hover { background: var(--marigold); }
+.film a:focus-visible { outline: 3px solid #ffd25a; outline-offset: 2px; }
+.film strong { font-family: var(--brand-font); font-size: 1.6rem; font-weight: 700; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.film span { font-size: 0.9rem; }
+
+/* ---- Hàng cài đặt ---- */
+.settings { margin-top: 1.25rem; }
+.setting { display: grid; grid-template-columns: 16rem minmax(0, 1fr); gap: 1rem 3.5rem; padding: 2rem 0; }
+.setting + .setting { border-top: 1px solid var(--border); }
+.setting h2 { margin: 0; font-size: 1.05rem; font-weight: 700; line-height: 1.4; }
+.setting header p { margin: 0.3rem 0 0; text-wrap: pretty; color: var(--text-secondary); font-size: 0.875rem; line-height: 1.55; }
+.settingBody { display: grid; min-width: 0; align-content: start; gap: 1.25rem; }
+.settingBody > p { max-width: 34rem; margin: 0; overflow-wrap: anywhere; }
+
+.facts { display: grid; gap: 0.9rem; margin: 0; }
+.facts > div { display: grid; grid-template-columns: 9rem minmax(0, 1fr); gap: 0.15rem 1rem; }
+.facts dt { color: var(--text-secondary); font-size: 0.9rem; line-height: 1.5rem; }
+.facts dd { display: flex; min-width: 0; align-items: center; flex-wrap: wrap; gap: 0.15rem 0.75rem; margin: 0; font-weight: 500; line-height: 1.5rem; overflow-wrap: anywhere; }
+.missing { color: var(--text-secondary); font-weight: 400; }
+.verified,
+.unverified { display: inline-flex; align-items: center; gap: 0.3rem; font-size: 0.85rem; }
+.verified { color: var(--success); }
+.unverified { color: var(--warning); }
+.verified svg,
+.unverified svg { width: 0.95rem; height: 0.95rem; }
+
+.form { display: grid; max-width: 26rem; gap: 1.1rem; }
+.formActions { display: flex; gap: 0.5rem; }
+
+.channels { display: grid; max-width: 34rem; gap: 1.1rem; margin: 0; padding: 0; list-style: none; }
+.channels li { display: flex; align-items: center; justify-content: space-between; gap: 1.5rem; }
+.channels li > div { display: grid; }
+.channels strong { font-weight: 600; }
+.channels li > div > span { color: var(--text-secondary); font-size: 0.875rem; }
+
+/* Form đổi mật khẩu dùng chung: bỏ khung riêng vì đã nằm trong một hàng cài đặt. */
+.account :global(.account-password-form) { max-width: 26rem; margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; }
+
+@media (max-width: 860px) {
+  .setting { grid-template-columns: minmax(0, 1fr); padding: 1.6rem 0; }
+}
+
+@media (max-width: 560px) {
+  .account { padding-top: 1rem; }
+  .identity { align-items: flex-start; gap: 1.1rem; }
+  .portrait { padding: 0.35rem 0.35rem 0.9rem; }
+  .photo { width: 5rem; height: 5rem; font-size: 1.6rem; }
+  .who h1 { font-size: 1.5rem; }
+  .film { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: row; margin-top: 1.75rem; }
+  .film a { min-height: 4.25rem; padding: 0.6rem 0.85rem; }
+  .facts > div { grid-template-columns: minmax(0, 1fr); }
+}
