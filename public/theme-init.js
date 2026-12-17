@@ -1,10 +1,8 @@
+// Chạy trước khi trang hiện ra để không nháy màu. Chỉ có sáng và tối, mặc định là sáng.
 try {
-	var stored = window.localStorage.getItem("filmlink-theme");
-	var mode = stored === "light" || stored === "dark" || stored === "system" ? stored : "system";
-	var prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
-	var isDark = mode === "dark" || (mode === "system" && prefersDark);
+	var isDark = window.localStorage.getItem("filmlink-theme") === "dark";
 	document.documentElement.classList.toggle("dark", isDark);
-	document.documentElement.dataset.theme = mode;
+	document.documentElement.dataset.theme = isDark ? "dark" : "light";
 } catch {
-	// Keep the system/default appearance when storage is unavailable.
+	// Keep the default light appearance when storage is unavailable.
 }

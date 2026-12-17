@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server"
+import { MAX_AVATAR_BYTES } from "@/lib/avatar"
 import { validDamageNote } from "@/lib/roll-damage"
 import {
   apiUrl,
@@ -298,6 +299,28 @@ async function prepareNegativeConversionMultipart(request: NextRequest) {
   return outgoing
 }
 
+async function prepareAvatarMultipart(request: NextRequest) {
+  const incoming = await readBoundedFormData(
+    request,
+    MAX_AVATAR_BYTES + 64 * 1024,
+    "Yêu cầu đổi ảnh đại diện phải dùng multipart/form-data.",
+    "Ảnh đại diện không được vượt quá 5 MB.",
+    "Dữ liệu tải ảnh đại diện không hợp lệ."
+  )
+  if (incoming instanceof NextResponse) return incoming
+
+  const file = incoming.get("file")
+  if (
+    [...incoming.keys()].length !== 1 || !(file instanceof File)
+    || !(await isValidUploadedFile(file, MAX_AVATAR_BYTES, HANDOVER_IMAGE_TYPES))
+  ) {
+    return uploadError("Vui lòng chọn một ảnh JPG hoặc PNG hợp lệ tối đa 5 MB.")
+  }
+  const outgoing = new FormData()
+  outgoing.append("file", file, file.name)
+  return outgoing
+}
+
 async function callBackend(
   url: URL,
   method: string,
@@ -407,6 +430,10 @@ async function proxy(request: NextRequest, context: RouteContext) {
       body = prepared
     } else if (method === "POST" && backendPath === "ai/negative-conversions") {
       const prepared = await prepareNegativeConversionMultipart(request)
+      if (prepared instanceof NextResponse) return prepared
+      body = prepared
+    } else if (method === "PUT" && backendPath === "accounts/me/avatar") {
+      const prepared = await prepareAvatarMultipart(request)
       if (prepared instanceof NextResponse) return prepared
       body = prepared
     } else if (method === "POST" && backendPath === "film-labs/me/images") {

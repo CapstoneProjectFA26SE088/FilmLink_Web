@@ -20,7 +20,7 @@ const EMPTY_FIELDS: PasswordFields = {
 	confirmPassword: "",
 };
 
-export function ChangePasswordForm() {
+export function ChangePasswordForm({ onCancel }: { onCancel?: () => void }) {
   const hydrated = useHydrated()
 	const router = useRouter();
 	const [fields, setFields] = useState(EMPTY_FIELDS);
@@ -133,9 +133,12 @@ export function ChangePasswordForm() {
 			</FieldSet>
 			{error && <InlineMessage tone="error">{error}</InlineMessage>}
 			{success && <p className="account-password-message account-password-message--success" role="status">Mật khẩu đã được đổi. Bạn sẽ được chuyển đến trang đăng nhập để đăng nhập lại.</p>}
-			<Button type="submit" disabled={!hydrated || pending}>
-				{pending ? "Đang cập nhật…" : "Cập nhật mật khẩu"}
-			</Button>
+			<div className="account-password-actions">
+				<Button type="submit" disabled={!hydrated || pending || success}>
+					{pending ? "Đang cập nhật…" : "Cập nhật mật khẩu"}
+				</Button>
+				{onCancel && <Button type="button" variant="ghost" disabled={pending || success} onClick={onCancel}>Hủy</Button>}
+			</div>
 		</form>
 	);
 }

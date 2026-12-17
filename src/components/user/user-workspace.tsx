@@ -12,6 +12,7 @@ import { clearAppQueryCache } from "@/lib/query-provider";
 type UserWorkspaceValue = {
 	account: Account | null;
 	accountLoaded: boolean;
+	updateAccount: (change: Partial<Account>) => void;
 	orders: ServiceOrder[];
 	addOrder: (order: ServiceOrder) => void;
 	likedPosts: string[];
@@ -128,6 +129,10 @@ export function UserWorkspace({ children, mode = "user" }: { children: ReactNode
 		router.push(section === "expert" ? "/expert" : userRouteBySection[section]);
 	}
 
+	function updateAccount(change: Partial<Account>) {
+		setAccount((current) => current && { ...current, ...change });
+	}
+
 	function addOrder(order: ServiceOrder) {
 		setOrders((current) => [order, ...current]);
 		setBookingLabId(null);
@@ -172,6 +177,7 @@ export function UserWorkspace({ children, mode = "user" }: { children: ReactNode
 	const value: UserWorkspaceValue = {
 		account,
 		accountLoaded,
+		updateAccount,
 		orders,
 		addOrder,
 		likedPosts,

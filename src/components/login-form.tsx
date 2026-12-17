@@ -1,6 +1,7 @@
 "use client"
 
-import { isExpertRole, nonExpertHome } from "@/lib/expert-access"
+import { shouldOfferAvatar } from "@/lib/avatar"
+import { accountHome } from "@/lib/expert-access"
 import {
   formatCountdown,
   isTemporaryLockoutError,
@@ -32,7 +33,7 @@ import {
 import { Input } from "@/components/ui/input"
 
 type ApiError = { message?: string; errorCode?: string }
-type AccountResponse = { role?: string; mustChangePassword?: boolean }
+type AccountResponse = { id?: number; role?: string; mustChangePassword?: boolean; hasAvatar?: boolean }
 
 export function LoginForm({
   className,
@@ -98,7 +99,7 @@ export function LoginForm({
         router.replace("/change-password")
         return
       }
-      router.replace(isExpertRole(account.role) ? "/expert" : nonExpertHome(account.role))
+      router.replace(shouldOfferAvatar(account) ? "/avatar" : accountHome(account.role))
       router.refresh()
     } catch {
       setError("Không kết nối được máy chủ. Vui lòng thử lại sau.")

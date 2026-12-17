@@ -22,7 +22,7 @@ type ConsignmentOfferTimelineProps = {
 const OFFER_STATUS_CLASSES: Record<string, string> = {
 	PENDING: "border-amber-500/30 bg-amber-500/10 text-amber-800 dark:text-amber-200",
 	ACCEPTED: "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
-	COUNTERED: "border-sky-500/30 bg-sky-500/10 text-sky-700 dark:text-sky-300",
+	COUNTERED: "border-primary/30 bg-accent text-accent-foreground",
 	REJECTED: "border-destructive/30 bg-destructive/10 text-destructive",
 	EXPIRED: "border-border bg-surface-muted text-text-secondary",
 	WITHDRAWN: "border-border bg-surface-muted text-text-secondary",

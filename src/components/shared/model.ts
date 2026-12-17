@@ -30,7 +30,29 @@ export type Account = {
 	role?: string;
 	status?: string;
 	mustChangePassword?: boolean;
+	/** Link có chữ ký và có thời hạn: chỉ để hiển thị, không lưu lại. */
+	avatarUrl?: string | null;
+	/** Không có mặt nếu backend chưa hỗ trợ ảnh đại diện. */
+	hasAvatar?: boolean;
+	emailVerifiedAt?: string | null;
+	createdAt?: string;
+	/** Không có mặt nếu backend chưa trả về cài đặt thông báo. */
+	inAppNotificationEnabled?: boolean;
+	emailNotificationEnabled?: boolean;
+	pushNotificationEnabled?: boolean;
 };
+
+const ROLE_LABELS: Record<string, string> = {
+	PHOTOGRAPHER: "Nhiếp ảnh gia",
+	PHOTOGRAPHY_EXPERT: "Chuyên gia nhiếp ảnh",
+	FILM_LAB_OWNER: "Chủ lab",
+	MODERATOR: "Kiểm duyệt viên",
+	ADMIN: "Quản trị viên",
+};
+
+export function roleLabel(role?: string | null) {
+	return (role && ROLE_LABELS[role]) || "Thành viên";
+}
 
 export type ServiceOrder = {
 	id: string;

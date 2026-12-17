@@ -29,13 +29,17 @@ const isDev = process.env.NODE_ENV !== "production";
 const apiOrigin = parseOrigin(process.env.FILMLINK_API_BASE_URL);
 const extraMediaOrigins = parseMediaHosts(process.env.NEXT_PUBLIC_MEDIA_HOSTS);
 
+// Trang chọn ảnh đại diện hiển thị và tải SVG nhân vật trực tiếp từ DiceBear.
+const DICEBEAR_ORIGIN = "https://api.dicebear.com";
+
 const imgSources = new Set<string>([
   "'self'",
   "data:",
   "blob:",
   "https://*.blob.core.windows.net",
+  DICEBEAR_ORIGIN,
 ]);
-const connectSources = new Set<string>(["'self'"]);
+const connectSources = new Set<string>(["'self'", DICEBEAR_ORIGIN]);
 const remotePatterns: RemotePattern[] = [
   { protocol: "https", hostname: "**.blob.core.windows.net" },
 ];

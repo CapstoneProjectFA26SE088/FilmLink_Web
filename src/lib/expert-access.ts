@@ -26,6 +26,10 @@ export function nonExpertHome(role?: string) {
 	}
 }
 
+export function accountHome(role?: string) {
+	return isExpertRole(role) ? "/expert" : nonExpertHome(role);
+}
+
 export function getExpertAccessState({
 	account,
 	loaded,
