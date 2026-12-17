@@ -133,7 +133,7 @@ button.action:hover { border-color: var(--ink); }
 .footnote { margin: 1.5rem 0 0; color: var(--text-muted); font-family: "Patrick Hand", cursive; font-size: 1rem; text-align: center; }
 
 /* ---- Cột phải ---- */
-.aside { position: sticky; top: 1rem; display: flex; flex-direction: column; gap: 1.25rem; }
+.aside { position: sticky; top: 5.3rem; display: flex; flex-direction: column; gap: 1.25rem; }
 .note { position: relative; padding: 1.4rem 1.25rem 1.25rem; border: 2px solid var(--ink); border-radius: 1rem; color: var(--ink); background: var(--mint); box-shadow: 0.25rem 0.3rem 0 var(--ink); transform: rotate(1deg); }
 .note h2 { margin: 0 2.5rem 0.4rem 0; font-family: var(--brand-font); font-size: 1.15rem; font-weight: 700; }
 .note p { margin: 0 0 1rem; color: #2f4a40; font-size: 0.86rem; line-height: 1.55; }

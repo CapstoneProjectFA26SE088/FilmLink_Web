@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { AlertCircle, ArrowUpRight, Check, MapPin, RefreshCw } from "lucide-react";
 import { useRouter } from "next/navigation";
+import { SiteOwner } from "@/components/guest/dashboard/site-owner";
 import { VietnamFilmReel } from "@/components/guest/dashboard/vietnam-film-reel";
 import home from "@/components/guest/dashboard/home-section.module.css";
 import { SignedMediaImage } from "@/components/shared/media/signed-media-image";
@@ -381,6 +382,12 @@ export function PhotographerDashboard() {
 					</div>
 				</div>
 			</section>
+
+			<footer className={`${home.band} ${home.filmBand}`}>
+				<div className={home.inner}>
+					<SiteOwner />
+				</div>
+			</footer>
 		</div>
 	);
 }

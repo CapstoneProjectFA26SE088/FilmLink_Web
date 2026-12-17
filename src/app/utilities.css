@@ -157,8 +157,10 @@
 .user-app--collapsed .sidebar-user__trigger { margin-left: 0; }
 .user-app--collapsed .sidebar-user > .sidebar-user__chevron { display: none; }
 
-.user-main { min-width: 0; height: calc(100vh - 3rem); flex: 1 1 0; margin-left: calc(var(--user-sidebar-width) + 1.5rem + 1px); overflow-x: hidden; overflow-y: auto; padding: 0 2.5rem 3rem; scrollbar-gutter: stable; }
-.user-topbar { display: flex; align-items: center; justify-content: space-between; min-height: 4.3rem; padding-right: 4.5rem; }
+.user-main { --main-left: 2.5rem; --main-right: 2.5rem; min-width: 0; height: calc(100vh - 3rem); flex: 1 1 0; margin-left: calc(var(--user-sidebar-width) + 1.5rem + 1px); overflow-x: hidden; overflow-y: auto; padding: 0 var(--main-right) 3rem var(--main-left); scroll-padding-top: 5.5rem; scrollbar-gutter: stable; }
+/* Ghim trên cùng khi cuộn. Lề âm (theo --main-left/right) để nền phủ hết bề ngang khung cuộn;
+   padding cố định, không theo lề nội dung, để tên mục và cụm nút đứng cùng chỗ ở mọi trang. */
+.user-topbar { position: sticky; z-index: 20; top: 0; display: flex; align-items: center; justify-content: space-between; min-height: 4.3rem; margin: 0 calc(-1 * var(--main-right)) 0 calc(-1 * var(--main-left)); padding: 0 4.5rem 0 2.5rem; background: var(--background); box-shadow: 0 1px 0 var(--border); }
 .breadcrumbs { display: flex; align-items: center; gap: 0.45rem; color: var(--text-muted); font-size: 0.78rem; }
 .breadcrumbs svg { width: 0.8rem; height: 0.8rem; }
 .breadcrumbs strong { color: var(--foreground); font-weight: 500; }
@@ -213,7 +215,7 @@
 .page-content { width: min(100%, 68rem); margin: 0 auto; }
 .user-main:has(.consignment-hub-workspace) .page-content { width: 100%; }
 @media (min-width: 1121px) {
-  .user-main:has(.consignment-hub-workspace) { padding-left: 2rem; padding-right: 1.75rem; }
+  .user-main:has(.consignment-hub-workspace) { --main-left: 2rem; --main-right: 1.75rem; }
 }
 
 .welcome-row { display: flex; align-items: end; justify-content: space-between; gap: 1.5rem; padding: 1.2rem 0 1.35rem; }
@@ -820,7 +822,7 @@
 
 @media (max-width: 1100px) {
   .user-app { --user-sidebar-expanded-width: 11.75rem; }
-  .user-main { padding-right: 1.75rem; padding-left: 1.75rem; }
+  .user-main { --main-left: 1.75rem; --main-right: 1.75rem; }
   .film-art { width: 40%; }
   .film-art__reel { right: 3.7rem; }
   .film-art__orbit { right: 1.7rem; }
@@ -830,10 +832,11 @@
 
 @media (max-width: 760px) {
   .user-app { display: block; height: auto; min-height: 100vh; overflow: visible; }
+  html:has(.user-app) { scroll-padding-top: 5.75rem; }
   .user-sidebar { display: none; }
-  .user-main { height: auto; min-height: 100vh; margin-left: 0; overflow: visible; padding: 0 1.1rem 2rem; scrollbar-gutter: auto; }
+  .user-main { height: auto; min-height: 100vh; margin-left: 0; overflow: visible; --main-left: 1.1rem; --main-right: 1.1rem; padding-bottom: 2rem; scrollbar-gutter: auto; }
   /* Cao 4.75rem để tâm thanh trùng tâm nút giao diện (ghim ở top: 1rem, cao 2.75rem). */
-  .user-topbar { position: sticky; z-index: 20; top: 0; min-height: 4.75rem; justify-content: start; gap: 0.6rem; margin: 0 -1.1rem; padding: 0 4.25rem 0 1.1rem; border-bottom: 1px solid var(--border); background: var(--background); }
+  .user-topbar { min-height: 4.75rem; justify-content: start; gap: 0.6rem; padding: 0 4.25rem 0 1.1rem; }
   .mobile-menu-trigger { flex: 0 0 auto; }
   .user-topbar:has(.topbar-brand) .workspace-location { display: none; }
   .topbar-brand { display: inline-block; color: var(--foreground); font-size: 1.05rem; font-weight: 800; letter-spacing: -0.035em; text-decoration: none; }
@@ -969,8 +972,8 @@
 }
 
 @media (max-width: 380px) {
-  .user-main { padding-right: 0.8rem; padding-left: 0.8rem; }
-  .user-topbar { margin: 0 -0.8rem; padding-right: 4rem; padding-left: 0.8rem; gap: 0.4rem; }
+  .user-main { --main-left: 0.8rem; --main-right: 0.8rem; }
+  .user-topbar { padding-right: 4rem; padding-left: 0.8rem; gap: 0.4rem; }
   .topbar-actions { gap: 0.4rem; }
   .topbar-signup { padding: 0.5rem 0.65rem; font-size: 0.74rem; }
   .breadcrumbs { font-size: 0.65rem; }
