@@ -3,6 +3,7 @@
 @import "shadcn/tailwind.css";
 @import "./tokens.css";
 @import "./utilities.css";
+@import "./lab-finder.css";
 
 @custom-variant dark (&:is(.dark *));
 
