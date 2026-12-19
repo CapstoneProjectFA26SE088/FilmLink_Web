@@ -5,6 +5,7 @@ import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ExternalLink } from "lucide-react";
 import { ConsignmentOfferTimeline } from "@/components/shared/consignment/consignment-offer-timeline";
+import { OfferResponseActions } from "@/components/shared/consignment/offer-response-actions";
 import { FilePicker } from "@/components/shared/feedback/file-picker";
 import { InlineMessage } from "@/components/shared/feedback/inline-message";
 import { ResizableSideSheet } from "@/components/shared/feedback/resizable-side-sheet";
@@ -29,8 +30,12 @@ import {
 } from "@/lib/consignment-api";
 import { formatDateOnly } from "@/lib/format";
 import {
+	acceptLabOffer,
+	counterLabOffer,
 	createLabInitialOffer,
 	fetchLabConsignmentItem,
+	markLabItemCollected,
+	rejectLabOffer,
 	formatDate,
 	formatMoney,
 	publishLabListing,
@@ -480,9 +485,35 @@ export function LabConsignmentItemDialog({
 			: null;
 	const effectiveGrade = detail?.conditionReport?.overallGrade ?? detail?.item.grade ?? null;
 	const listingStatus = detail?.item.listingStatus ?? detail?.item.listing?.status ?? null;
-	const sellerCounterPending = detail?.offers.some(
+	const sellerCounter = detail?.offers.find(
 		(offer) => offer.offeredByParty === "SELLER" && offer.status === "PENDING",
 	);
+	const awaitingCollection = detail?.item.status === "AWAITING_COLLECTION";
+	const [acceptingCounter, setAcceptingCounter] = useState(false);
+	const [collecting, setCollecting] = useState(false);
+	const [actionError, setActionError] = useState<string | null>(null);
+
+	async function respond(action: () => Promise<unknown>) {
+		try {
+			await action();
+		} catch (cause) {
+			throw new Error(mapConsignmentErrorMessage(cause));
+		}
+		refresh();
+	}
+
+	async function runAction(setBusy: (busy: boolean) => void, action: () => Promise<unknown>) {
+		setBusy(true);
+		setActionError(null);
+		try {
+			await action();
+			refresh();
+		} catch (cause) {
+			setActionError(mapConsignmentErrorMessage(cause));
+		} finally {
+			setBusy(false);
+		}
+	}
 
 	return (
 		<ResizableSideSheet
@@ -593,11 +624,59 @@ export function LabConsignmentItemDialog({
 							</InlineMessage>
 						) : null}
 
-						{(detail.item.status === "NEGOTIATING" || sellerCounterPending) ? (
+						{sellerCounter && detail.item.status === "NEGOTIATING" ? (
+							<section className="grid gap-3 rounded-lg border-2 border-brand/40 bg-brand-soft/25 p-3" aria-label="Đề xuất giá của người gửi">
+								<div className="grid gap-1">
+									<strong>
+										Người gửi đề xuất lại {formatMoney(sellerCounter.priceVnd)} · Lần {sellerCounter.roundNumber}
+									</strong>
+									{sellerCounter.justification ? <p className="text-xs">{sellerCounter.justification}</p> : null}
+									<p className="text-xs text-muted-foreground tabular-nums">Hạn phản hồi: {formatDate(sellerCounter.responseDueAt)}</p>
+								</div>
+								<OfferResponseActions
+									currentPriceVnd={sellerCounter.priceVnd}
+									justificationMin={20}
+									justificationMax={1000}
+									disabled={acceptingCounter}
+									onCounter={(input) => respond(() => counterLabOffer(sellerCounter.id, input))}
+									onReject={(reason) => respond(() => rejectLabOffer(sellerCounter.id, reason || undefined))}
+									acceptButton={
+										<Button
+											type="button"
+											disabled={acceptingCounter}
+											onClick={() => void runAction(setAcceptingCounter, () => acceptLabOffer(sellerCounter.id))}
+										>
+											{acceptingCounter ? "Đang chấp nhận…" : `Chấp nhận ${formatMoney(sellerCounter.priceVnd)}`}
+										</Button>
+									}
+								/>
+							</section>
+						) : detail.item.status === "NEGOTIATING" ? (
 							<InlineMessage tone="info">
-								Hồ sơ đang ở trạng thái thương lượng giá ({CONSIGNMENT_ITEM_STATUS_LABELS[detail.item.status] ?? detail.item.status}). Theo dõi từng vòng đề xuất bên dưới; phản hồi tiếp theo của người gửi/Lab sẽ cập nhật tại đây khi backend mở API tương ứng.
+								Đang chờ người gửi phản hồi đề xuất giá của lab. Theo dõi từng vòng đề xuất bên dưới.
 							</InlineMessage>
 						) : null}
+
+						{awaitingCollection ? (
+							<section className="grid gap-2 rounded-lg border border-border p-3" aria-label="Trả lại thiết bị">
+								<strong>Chờ người gửi đến nhận lại thiết bị</strong>
+								<p className="text-xs text-muted-foreground">
+									Chỉ xác nhận khi người gửi đã nhận thiết bị tại quầy. Thao tác này đóng hồ sơ ký gửi.
+								</p>
+								<div>
+									<Button
+										type="button"
+										variant="outline"
+										disabled={collecting}
+										onClick={() => void runAction(setCollecting, () => markLabItemCollected(detail.item.id))}
+									>
+										{collecting ? "Đang xác nhận…" : "Xác nhận người gửi đã nhận lại"}
+									</Button>
+								</div>
+							</section>
+						) : null}
+
+						{actionError ? <InlineMessage tone="error">{actionError}</InlineMessage> : null}
 
 						{detail.sellerDescription ? (
 							<p className="rounded-lg border border-border p-3 text-xs text-muted-foreground">

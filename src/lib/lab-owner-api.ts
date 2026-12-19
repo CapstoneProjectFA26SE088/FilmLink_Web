@@ -9,6 +9,7 @@ import {
 	MachineIncidentSchema,
 	PrintPriceListSchema,
 	PrintSizeSchema,
+	PriceOfferResponseSchema,
 	ScanPrintProfileRangesResponseSchema,
 } from "@/lib/api-schemas";
 import { buildQuery } from "@/lib/format";
@@ -120,6 +121,19 @@ export function recordLabConditionReport(itemId: number, body: FormData) {
 }
 export function createLabInitialOffer(itemId: number, payload: { priceVnd: number; justification: string }) {
 	return labOwnerApi<unknown>(`lab/consignments/items/${itemId}/offers`, { method: "POST", body: JSON.stringify(payload) });
+}
+export function acceptLabOffer(offerId: number) {
+	return labOwnerApi(`lab/consignments/offers/${offerId}/accept`, { method: "POST", body: "{}" }, PriceOfferResponseSchema);
+}
+export function counterLabOffer(offerId: number, payload: { priceVnd: number; justification: string }) {
+	return labOwnerApi(`lab/consignments/offers/${offerId}/counter`, { method: "POST", body: JSON.stringify(payload) }, PriceOfferResponseSchema);
+}
+export function rejectLabOffer(offerId: number, reason?: string) {
+	return labOwnerApi(`lab/consignments/offers/${offerId}/reject`, { method: "POST", body: JSON.stringify(reason ? { reason } : {}) }, PriceOfferResponseSchema);
+}
+/** The seller picked the item back up at the lab (AWAITING_COLLECTION → COLLECTED). */
+export function markLabItemCollected(itemId: number) {
+	return labOwnerApi<unknown>(`lab/consignments/items/${itemId}/collect`, { method: "POST", body: "{}" });
 }
 export function publishLabListing(itemId: number, payload: { title: string; description: string; isPickupAtLab: boolean; isDeliveryAvailable: boolean }) {
 	return labOwnerApi<unknown>(`lab/consignments/items/${itemId}/listing`, { method: "POST", body: JSON.stringify(payload) });
