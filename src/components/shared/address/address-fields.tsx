@@ -4,7 +4,7 @@ import { useEffect, useState, type ChangeEvent } from "react";
 import { LoaderCircle, LocateFixed, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { matchProvince, matchWard, parseFormattedAddress, type AddressValue, type ProvinceUnit } from "@/lib/address";
+import { matchProvince, matchWard, resolveGeocode, type AddressValue, type ProvinceUnit } from "@/lib/address";
 import { errorMessage, photographerApi, PhotographerApiError, type Geocode } from "@/lib/photographer-api";
 
 const SELECT_CLASS =
@@ -67,7 +67,7 @@ export function AddressFields({
 	const legacyWard = value.district && !ward ? value.district : null;
 
 	function apply(result: Geocode, latitude: number, longitude: number) {
-		const parsed = parseFormattedAddress(units, result.formattedAddress);
+		const parsed = resolveGeocode(units, result);
 		onChange({ ...parsed, addressLine: parsed.addressLine || value.addressLine });
 		onCoordinates?.(latitude, longitude);
 		setMessage(parsed.province && parsed.district ? null : "Vui lòng chọn lại Tỉnh/Thành phố và Phường/Xã cho đúng.");

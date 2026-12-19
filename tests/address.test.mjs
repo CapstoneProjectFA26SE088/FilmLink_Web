@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { addressKey, isInVietnam, matchProvince, matchWard, parseFormattedAddress } from "../src/lib/address.ts";
+import { addressKey, isInVietnam, matchProvince, matchWard, parseFormattedAddress, resolveGeocode } from "../src/lib/address.ts";
 
 const units = JSON.parse(readFileSync(new URL("../src/data/vn-admin-units.json", import.meta.url), "utf8"));
 
@@ -51,4 +51,20 @@ test("an address key changes only when the address really changes", () => {
 	const address = { addressLine: "20 Lê Lợi", district: "Phường Sài Gòn", province: "Hồ Chí Minh" };
 	assert.equal(addressKey(address), addressKey({ ...address, addressLine: " 20  Lê Lợi " }));
 	assert.notEqual(addressKey(address), addressKey({ ...address, addressLine: "22 Lê Lợi" }));
+});
+
+test("uses the province and ward the backend parsed, and drops a ward from the old boundaries", () => {
+	const formatted = "20 Lê Lợi, Quận 1, Hồ Chí Minh";
+	assert.deepEqual(resolveGeocode(units, { formattedAddress: formatted, province: "Hồ Chí Minh", ward: "Quận 1" }), {
+		addressLine: "20 Lê Lợi, Quận 1",
+		district: "",
+		province: "Hồ Chí Minh",
+	});
+	assert.equal(resolveGeocode(units, { formattedAddress: "Công trường, Bến Thành, Quận 1, Hồ Chí Minh", province: "Hồ Chí Minh", ward: "Bến Thành" }).district, "Phường Bến Thành");
+	assert.deepEqual(resolveGeocode(units, { formattedAddress: "20 Lê Lợi, Phường Sài Gòn, Hồ Chí Minh", province: "Hồ Chí Minh", ward: "Phường Sài Gòn" }), {
+		addressLine: "20 Lê Lợi",
+		district: "Phường Sài Gòn",
+		province: "Hồ Chí Minh",
+	});
+	assert.deepEqual(resolveGeocode(units, { formattedAddress: "Somewhere", province: null, ward: null }), parseFormattedAddress(units, "Somewhere"));
 });
