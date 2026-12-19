@@ -1,11 +1,10 @@
 "use client";
 
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field";
 import { formatVnd, type AdminDecision, type AdminRecord } from "../data/fixtures";
 import styles from "../admin-pages.module.css";
-import { readExpertApplication, saveExpertApplication } from "@/components/shared/expert-demo/demo-session";
 
 export function AdminQueuePage({ title, description, initialRecords, decisions, beforeQueue }: {
 	title: string;
@@ -20,15 +19,6 @@ export function AdminQueuePage({ title, description, initialRecords, decisions, 
 	const [selectedId, setSelectedId] = useState<string | null>(null);
 	const [rejectionReason, setRejectionReason] = useState("");
 	const [decisionError, setDecisionError] = useState("");
-	useEffect(() => {
-		if (title !== "Duyệt hồ sơ chuyên gia") return;
-		const application = readExpertApplication();
-		if (!application) return;
-		setRecords((current) => {
-			const record = { id: application.id, title: application.name, summary: "Hồ sơ nâng cấp từ Photographer lên Photography Expert.", status: application.status, email: application.email, date: "Phiên hiện tại", requiresRejectionReason: true, details: [{ label: "Kinh nghiệm", value: application.experience }, ...(application.portfolio ? [{ label: "Portfolio", value: application.portfolio }] : []), { label: "Tài khoản hiện tại", value: "Photographer · vai trò chưa được thay đổi bởi bản demo" }] };
-			return [record, ...current.filter((item) => item.id !== record.id && item.id !== "EX-01")];
-		});
-	}, [title]);
 	const selected = records.find((record) => record.id === selectedId) ?? null;
 	const statuses = useMemo(() => ["Tất cả", ...new Set(records.map((record) => record.status))], [records]);
 	const filtered = useMemo(() => records.filter((record) => {
@@ -43,10 +33,6 @@ export function AdminQueuePage({ title, description, initialRecords, decisions, 
 			return;
 		}
 		setRecords((current) => current.map((record) => record.id === selected.id ? { ...record, status: decision.status } : record));
-		if (title === "Duyệt hồ sơ chuyên gia" && selected.id.startsWith("EX-") && selected.email) {
-			const current = readExpertApplication();
-			if (current?.id === selected.id) saveExpertApplication({ ...current, status: decision.status.includes("Từ chối") ? "Từ chối" : "Đã xác minh", rejectionReason: decision.status.includes("Từ chối") ? rejectionReason.trim() : undefined });
-		}
 		setSelectedId(null);
 		setRejectionReason("");
 		setDecisionError("");
@@ -93,7 +79,7 @@ export function AdminQueuePage({ title, description, initialRecords, decisions, 
 						{selected.details?.map((detail) => <div className={styles.detailLine} key={detail.label}><span>{detail.label}</span><strong>{detail.value.startsWith("https://") ? <a href={detail.value} target="_blank" rel="noreferrer">Mở portfolio</a> : detail.value}</strong></div>)}
 					</div>
 					{selected.requiresRejectionReason && <div className={styles.fieldLabel}><label htmlFor="admin-rejection-reason">Lý do từ chối (bắt buộc nếu từ chối)</label><textarea id="admin-rejection-reason" className={styles.field} value={rejectionReason} onChange={(event) => { setRejectionReason(event.target.value); setDecisionError(""); }} placeholder="Nêu nội dung cần bổ sung hoặc chưa đạt…" />{decisionError && <FieldError>{decisionError}</FieldError>}</div>}
-					<div className={styles.formActions}><Button variant="outline" onClick={() => { setSelectedId(null); setDecisionError(""); }}>Đóng</Button>{decisions.map((decision) => <Button key={decision.status} variant={decision.variant ?? "default"} onClick={() => applyDecision(decision)}>{selected.requiresRejectionReason && decision.status.includes("Đã") ? "Duyệt & nâng cấp Expert (demo)" : decision.label}</Button>)}</div>
+					<div className={styles.formActions}><Button variant="outline" onClick={() => { setSelectedId(null); setDecisionError(""); }}>Đóng</Button>{decisions.map((decision) => <Button key={decision.status} variant={decision.variant ?? "default"} onClick={() => applyDecision(decision)}>{decision.label}</Button>)}</div>
 				</section>
 			</div>}
 		</div>

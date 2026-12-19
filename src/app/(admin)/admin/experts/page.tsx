@@ -1,6 +1,5 @@
-import { AdminQueueScreen } from "@/components/admin/admin-pages";
+import { ExpertApplicationsPage } from "@/components/admin/expert-applications-page";
 
 export default function Page() {
-	return <AdminQueueScreen section="experts" />;
+	return <ExpertApplicationsPage />;
 }
-

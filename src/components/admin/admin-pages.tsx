@@ -12,7 +12,6 @@ import styles from "./admin-pages.module.css";
 
 const decisions: Record<string, AdminDecision[]> = {
 	labs: [{ label: "Từ chối", status: "Từ chối", variant: "destructive" }, { label: "Duyệt hồ sơ", status: "Đã duyệt" }],
-	experts: [{ label: "Từ chối", status: "Từ chối", variant: "destructive" }, { label: "Xác minh", status: "Đã xác minh" }],
 	complaints: [{ label: "Đóng khiếu nại", status: "Đã xử lý" }, { label: "Chuyển tiếp", status: "Đang xử lý", variant: "outline" }],
 	moderation: [{ label: "Bỏ qua báo cáo", status: "Không vi phạm", variant: "outline" }, { label: "Ẩn nội dung", status: "Đã ẩn", variant: "destructive" }],
 	"knowledge-base": [{ label: "Yêu cầu chỉnh sửa", status: "Cần chỉnh sửa", variant: "outline" }, { label: "Duyệt đăng", status: "Đã xuất bản" }],
@@ -21,7 +20,6 @@ const decisions: Record<string, AdminDecision[]> = {
 
 const queueConfig: Record<string, { title: string; description: string; records: AdminRecord[] }> = {
 	labs: { title: "Duyệt hồ sơ Film Lab", description: "Xem xét thông tin cơ sở, thiết bị và điều kiện hoạt động.", records: adminLabs },
-	experts: { title: "Duyệt hồ sơ chuyên gia", description: "Xác minh chuyên môn và kinh nghiệm của các chuyên gia.", records: adminExperts },
 	complaints: { title: "Khiếu nại", description: "Theo dõi phản ánh phát sinh trong quá trình đặt và xử lý dịch vụ.", records: adminComplaints },
 	moderation: { title: "Kiểm duyệt nội dung", description: "Xử lý nội dung cộng đồng được người dùng báo cáo.", records: adminReports },
 	"knowledge-base": { title: "Knowledge Base", description: "Biên tập và duyệt các bài hướng dẫn nhiếp ảnh phim.", records: adminKnowledgePosts },

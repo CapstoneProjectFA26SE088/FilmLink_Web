@@ -1,10 +1,12 @@
 "use client";
 
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useMemo, useState, type FormEvent } from "react";
+import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { ArrowUpRight, CalendarDays, Heart, MapPin, MessageCircle, Search, Send, Sparkles } from "lucide-react";
 import { posts as initialPosts } from "@/components/shared/model";
-import { readDemoArticles } from "@/components/shared/expert-demo/demo-session";
+import { expertApi } from "@/lib/expert-api";
+import { ARTICLE_CATEGORY_LABELS } from "@/lib/moderation-api";
 import styles from "./community-section.module.css";
 
 type FeedPost = {
@@ -24,14 +26,6 @@ type FeedPost = {
 // Màu avatar / khung phim: xoay vòng theo tên để mỗi người giữ một màu.
 const TONES = ["marigold", "pink", "mint", "sky", "persimmon"] as const;
 const BW_FILM = /ilford|hp5|tri-?x|fomapan|kentmere|đen trắng|b&w|bw/i;
-
-// Cùng nhãn với trình soạn bài Expert (expert-articles.tsx).
-const ARTICLE_CATEGORIES: Record<string, string> = {
-	TUTORIAL: "Hướng dẫn",
-	FILM_REVIEW: "Đánh giá film",
-	CAMERA_REVIEW: "Đánh giá camera",
-	LENS_REVIEW: "Đánh giá lens",
-};
 
 function toneFor(seed: string) {
 	let hash = 0;
@@ -58,10 +52,31 @@ export function CommunitySection({
 	const [film, setFilm] = useState<string | null>(null);
 	const [draft, setDraft] = useState("");
 	const [localPosts, setLocalPosts] = useState<FeedPost[]>([]);
-	const [expertArticles, setExpertArticles] = useState<FeedPost[]>([]);
-	useEffect(() => {
-		setExpertArticles(readDemoArticles().filter((article) => article.status === "Công khai").map((article) => ({ id: article.id, initials: article.author.split(/\s+/).slice(-2).map((part) => part[0]).join("").toUpperCase(), name: article.author, time: "Bài viết Expert", title: article.title, copy: article.content, film: ARTICLE_CATEGORIES[article.category] ?? article.category.replaceAll("_", " "), color: "community-photo-one", likes: 0, comments: 0, expert: true })));
-	}, []);
+	const publicArticles = useQuery({
+		queryKey: ["public", "expert-articles", { page: 0, size: 10 }],
+		queryFn: () => expertApi.publicArticles({ page: 0, size: 10 }),
+		staleTime: 60_000,
+	});
+	const expertArticles = useMemo<FeedPost[]>(
+		() =>
+			(publicArticles.data?.content ?? []).map((article) => {
+				const author = article.author?.displayName ?? "Chuyên gia FPT-Film";
+				return {
+					id: `article-${article.id}`,
+					initials: author.split(/\s+/).slice(-2).map((part) => part[0]).join("").toUpperCase(),
+					name: author,
+					time: "Bài viết Expert",
+					title: article.title,
+					copy: article.excerpt ?? "",
+					film: ARTICLE_CATEGORY_LABELS[article.category] ?? article.category.replaceAll("_", " "),
+					color: "community-photo-one",
+					likes: 0,
+					comments: 0,
+					expert: true,
+				};
+			}),
+		[publicArticles.data],
+	);
 
 	const allPosts = useMemo(() => [...localPosts, ...expertArticles, ...initialPosts], [expertArticles, localPosts]);
 	const films = useMemo(() => [...new Set(allPosts.map((post) => post.film))], [allPosts]);
