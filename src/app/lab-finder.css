@@ -1,0 +1,611 @@
+/* Trang "Tìm Film Lab" (/services) và hồ sơ lab (/services?lab=…).
+   Ý tưởng: thẻ lab là ảnh in có viền giấy; khu gợi ý là một dải phim thật.
+   Điểm nhấn duy nhất là dải phim, mọi thứ còn lại giữ tĩnh và gọn. */
+
+.lab-finder {
+  --lf-film: #2a221d;
+  --lf-film-ink: #f4ecdf;
+  --lf-film-muted: #b9ab98;
+  --lf-edge: var(--marigold);
+  --lf-print-shadow: 0 0 0 1px rgb(47 44 40 / 7%), 0 1px 2px rgb(47 44 40 / 6%), 0 14px 28px -18px rgb(47 44 40 / 35%);
+  color: var(--foreground);
+}
+.dark .lab-finder {
+  --lf-film: #0f0c0a;
+  --lf-print-shadow: 0 0 0 1px var(--border), 0 14px 28px -18px rgb(0 0 0 / 60%);
+}
+
+/* Khu người dùng mặc định content-box; trang này dùng border-box cho dễ căn. */
+.user-app .lab-finder,
+.user-app .lab-finder *,
+.user-app .lab-finder *::before,
+.user-app .lab-finder *::after,
+.user-app .lf-compare-bar,
+.user-app .lf-compare-bar * {
+  box-sizing: border-box;
+}
+
+/* ---------- Đầu trang ---------- */
+.lf-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1.5rem;
+  padding: 2.25rem 0 1.75rem;
+}
+.lf-header h1 {
+  margin: 0;
+  font-size: clamp(2rem, 3.6vw, 2.875rem);
+  font-weight: 700;
+  line-height: 1.04;
+  letter-spacing: -0.045em;
+  text-wrap: balance;
+}
+.lf-header p {
+  max-width: 36rem;
+  margin: 0.875rem 0 0;
+  color: var(--text-secondary);
+  font-size: 1rem;
+  line-height: 1.6;
+}
+.lab-finder .lf-locate {
+  height: 2.75rem;
+  flex: 0 0 auto;
+  gap: 0.5rem;
+  padding: 0 1.125rem;
+  border-radius: 9999px;
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+.lab-finder .lf-locate[aria-pressed="true"] {
+  border-color: var(--brand);
+  color: var(--accent-foreground);
+  background: var(--brand-soft);
+}
+.lab-finder .lf-locate svg { width: 1.0625rem; height: 1.0625rem; }
+
+/* ---------- Thanh tìm kiếm + bộ lọc ---------- */
+.lf-toolbar {
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  background: var(--surface);
+  transition: border-color 150ms, box-shadow 150ms;
+}
+.lf-toolbar:has(.lf-search input:focus-visible) {
+  border-color: var(--brand);
+  box-shadow: 0 0 0 3px var(--brand-soft);
+}
+.lf-search {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.375rem 0.75rem 0.375rem 1.25rem;
+}
+.lf-search > svg { width: 1.25rem; height: 1.25rem; flex: 0 0 auto; color: var(--text-muted); }
+.lf-search input {
+  min-width: 0;
+  height: 3.25rem;
+  flex: 1;
+  padding: 0;
+  border: 0;
+  color: var(--foreground);
+  background: transparent;
+  font-size: 1.0625rem;
+  outline: none;
+}
+.lf-search input::placeholder { color: var(--text-muted); }
+.lf-search input::-webkit-search-cancel-button { display: none; }
+.lf-search__clear {
+  display: grid;
+  width: 2.25rem;
+  height: 2.25rem;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 9999px;
+  color: var(--text-muted);
+  background: transparent;
+  cursor: pointer;
+}
+.lf-search__clear:hover { color: var(--foreground); background: var(--surface-hover); }
+.lf-search__clear:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
+.lf-search__clear svg { width: 1rem; height: 1rem; }
+
+.lf-filters {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border-top: 1px solid var(--border);
+}
+.lf-filters > * {
+  gap: 0.125rem;
+  padding: 0.75rem 1.25rem 0.625rem;
+}
+.lf-filters > * + * { border-left: 1px solid var(--border); }
+.lf-filters > *:hover { background: var(--surface-muted); }
+.lf-filters > *:first-child:hover { border-bottom-left-radius: 1rem; }
+.lf-filters > *:last-child:hover { border-bottom-right-radius: 1rem; }
+
+/* ---------- Dải phim gợi ý (điểm nhấn) ---------- */
+.lf-strip {
+  position: relative;
+  margin-top: 2.25rem;
+  padding: 2.25rem 0 2.5rem;
+  border-radius: 0.5rem;
+  color: var(--lf-film-ink);
+  background: var(--lf-film);
+}
+/* Lỗ răng cưa hai mép: một dải màu nền trang được "đục" bằng mask SVG. */
+.lf-strip::before,
+.lf-strip::after {
+  position: absolute;
+  right: 0.75rem;
+  left: 0.75rem;
+  height: 0.625rem;
+  background: var(--background);
+  content: "";
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='10'%3E%3Crect x='6' y='0' width='12' height='10' rx='2.5'/%3E%3C/svg%3E") repeat-x left center / 24px 10px;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='10'%3E%3Crect x='6' y='0' width='12' height='10' rx='2.5'/%3E%3C/svg%3E") repeat-x left center / 24px 10px;
+}
+.lf-strip::before { top: 0.75rem; }
+.lf-strip::after { bottom: 0.75rem; }
+
+.lf-strip__head { padding: 0 1.75rem; }
+.lf-strip__head h2 {
+  margin: 0;
+  color: var(--lf-film-ink);
+  font-size: 1.25rem;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+.lf-strip__head p {
+  max-width: 40rem;
+  margin: 0.375rem 0 0;
+  color: var(--lf-film-muted);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+.lf-strip__reel {
+  display: flex;
+  gap: 0.75rem;
+  margin: 1.25rem 0 0;
+  padding: 0 1.75rem 0.25rem;
+  overflow-x: auto;
+  list-style: none;
+  scroll-padding-inline: 1.75rem;
+  scroll-snap-type: x mandatory;
+  scrollbar-color: rgb(255 255 255 / 22%) transparent;
+  scrollbar-width: thin;
+}
+.lf-frame {
+  display: flex;
+  width: 17.5rem;
+  flex: 0 0 auto;
+  flex-direction: column;
+  scroll-snap-align: start;
+}
+.lf-frame__edge {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0 0.25rem 0.5rem;
+  color: var(--lf-edge);
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  line-height: 1;
+}
+.lf-frame__body {
+  display: flex;
+  min-height: 12.5rem;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 1.125rem 1.125rem 1rem;
+  border: 0;
+  border-radius: 3px;
+  color: var(--foreground);
+  background: var(--surface);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 160ms ease, box-shadow 160ms ease;
+}
+.lf-frame__body:hover { box-shadow: 0 0 0 2px var(--lf-edge); }
+.lf-frame__body:focus-visible { outline: 3px solid var(--lf-edge); outline-offset: 3px; }
+.lf-frame__body:active { transform: scale(0.99); }
+.lf-frame__body--loading {
+  cursor: default;
+  background: rgb(255 255 255 / 8%);
+  animation: lf-pulse 1.4s ease-in-out infinite;
+}
+@keyframes lf-pulse { 50% { opacity: 0.55; } }
+.lf-frame__name { font-size: 1.0625rem; font-weight: 650; line-height: 1.3; letter-spacing: -0.015em; }
+.lf-frame__address {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.375rem;
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+}
+.lf-frame__address svg { width: 0.875rem; height: 0.875rem; flex: 0 0 auto; margin-top: 0.125rem; }
+.lf-frame__reason {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--text-secondary);
+  font-size: 0.875rem;
+  line-height: 1.5;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+.lf-frame__facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.875rem;
+  margin-top: auto;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--border);
+  color: var(--text-secondary);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+.lf-frame__facts > span { display: inline-flex; align-items: center; gap: 0.25rem; }
+.lf-frame__price { color: var(--foreground); font-weight: 650; }
+.lf-star { width: 0.875rem; height: 0.875rem; color: #b27b0b; fill: #e9b746; }
+.lf-strip__foot { margin: 1rem 1.75rem 0; color: var(--lf-film-muted); font-size: 0.75rem; }
+
+/* ---------- Tiêu đề kết quả ---------- */
+.lf-results-bar {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem;
+  margin: 2.75rem 0 1.25rem;
+}
+.lf-results-bar h2 { margin: 0; font-size: 1.375rem; font-weight: 700; letter-spacing: -0.025em; }
+.lf-results-bar p { margin: 0.25rem 0 0; color: var(--text-muted); font-size: 0.875rem; }
+.lab-finder .lf-reset { height: 2.25rem; gap: 0.375rem; border-radius: 9999px; color: var(--text-secondary); }
+.lab-finder .lf-reset svg { width: 0.875rem; height: 0.875rem; }
+
+/* ---------- Lưới ảnh in ---------- */
+.lf-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
+  gap: 2rem 1.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.lf-grid > li { display: flex; min-width: 0; }
+
+.lf-print {
+  display: flex;
+  width: 100%;
+  flex-direction: column;
+  padding: 0.625rem 0.625rem 0;
+  border-radius: 3px;
+  background: var(--surface);
+  box-shadow: var(--lf-print-shadow);
+  transition: box-shadow 160ms ease;
+}
+.lf-print[data-compared] { box-shadow: 0 0 0 2px var(--brand), 0 14px 28px -18px rgb(217 61 20 / 45%); }
+
+.lf-print__photo {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 3 / 2;
+  height: auto;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 2px;
+  background: var(--surface-muted);
+  cursor: pointer;
+}
+div.lf-print__photo { cursor: default; }
+.lf-print__photo img { transition: transform 400ms ease; }
+.lf-print:hover button.lf-print__photo img { transform: scale(1.03); }
+.lf-print__distance {
+  position: absolute;
+  z-index: 1;
+  top: 0.625rem;
+  right: 0.625rem;
+  padding: 0.25rem 0.625rem;
+  border-radius: 9999px;
+  color: var(--foreground);
+  background: rgb(255 253 248 / 92%);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.dark .lf-print__distance { background: rgb(37 34 30 / 92%); }
+
+.lf-cover-fallback {
+  position: relative;
+  display: flex;
+  width: 100%;
+  height: 100%;
+  align-items: flex-end;
+  justify-content: space-between;
+  padding: 1rem 1.125rem;
+  color: var(--text-muted);
+  background:
+    radial-gradient(120% 90% at 100% 0%, var(--brand-soft), transparent 60%),
+    var(--surface-muted);
+}
+.lf-cover-fallback svg { width: 1.25rem; height: 1.25rem; opacity: 0.7; }
+.lf-cover-fallback span {
+  color: var(--border-strong);
+  font-size: 3.5rem;
+  font-weight: 700;
+  line-height: 0.8;
+  letter-spacing: -0.06em;
+}
+
+.lf-print__body { flex: 1; padding: 1.125rem 0.5rem 1rem; }
+.lf-print__body h3 { margin: 0; font-size: 1.125rem; font-weight: 650; line-height: 1.3; letter-spacing: -0.02em; }
+.lf-print__body p {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.375rem;
+  margin: 0.375rem 0 0;
+  color: var(--text-secondary);
+  font-size: 0.875rem;
+  line-height: 1.45;
+}
+.lf-print__body p svg { width: 0.9375rem; height: 0.9375rem; flex: 0 0 auto; margin-top: 0.125rem; color: var(--text-muted); }
+
+.lf-print__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin: 0 0.5rem;
+  padding: 0.875rem 0 1rem;
+  border-top: 1px dashed var(--border-strong);
+}
+.lf-price { margin: 0; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.lf-price strong { font-size: 1.0625rem; font-weight: 700; }
+.lf-price small { color: var(--text-muted); font-size: 0.8125rem; }
+.lf-print__actions { display: flex; align-items: center; gap: 0.5rem; }
+.lf-compare-toggle {
+  display: grid;
+  width: 2.25rem;
+  height: 2.25rem;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: 9999px;
+  color: var(--text-secondary);
+  background: transparent;
+  cursor: pointer;
+  transition: background 150ms, border-color 150ms, color 150ms;
+}
+.lf-compare-toggle:hover { border-color: var(--brand); color: var(--brand); }
+.lf-compare-toggle[aria-pressed="true"] { border-color: var(--brand); color: var(--brand-foreground); background: var(--brand); }
+.lf-compare-toggle:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.lf-compare-toggle svg { width: 1rem; height: 1rem; }
+.lab-finder .lf-open { height: 2.25rem; padding: 0 1.125rem; border-radius: 9999px; font-weight: 600; white-space: nowrap; }
+
+/* ---------- Phân trang ---------- */
+.lf-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  margin-top: 2.5rem;
+  color: var(--text-muted);
+  font-size: 0.875rem;
+}
+.lf-pagination [data-slot="button"] { height: 2.5rem; padding: 0 1rem; border-radius: 9999px; }
+
+/* ---------- Thanh so sánh nổi ---------- */
+.lf-compare-bar {
+  position: fixed;
+  z-index: 40;
+  bottom: 1.25rem;
+  left: 50%;
+  display: flex;
+  width: calc(100% - 2rem);
+  max-width: 60rem;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+  padding: 0.625rem 0.625rem 0.625rem 1.25rem;
+  border-radius: 1rem;
+  color: #f4ecdf;
+  background: #2a221d;
+  box-shadow: 0 18px 40px -16px rgb(0 0 0 / 45%);
+  transform: translateX(-50%);
+  animation: lf-rise 220ms ease-out;
+}
+.dark .lf-compare-bar { background: #0f0c0a; box-shadow: 0 0 0 1px var(--border), 0 18px 40px -16px rgb(0 0 0 / 70%); }
+@keyframes lf-rise { from { opacity: 0; transform: translate(-50%, 0.75rem); } }
+.lf-compare-bar__picked { display: flex; min-width: 0; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.lf-compare-bar__count { margin-right: 0.25rem; font-size: 0.875rem; font-weight: 600; }
+.lf-compare-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.25rem 0.25rem 0.25rem 0.75rem;
+  border-radius: 9999px;
+  background: rgb(255 255 255 / 10%);
+  font-size: 0.8125rem;
+}
+.lf-compare-chip > span { max-width: 11rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lf-compare-chip button {
+  display: grid;
+  width: 1.5rem;
+  height: 1.5rem;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 9999px;
+  color: #b9ab98;
+  background: transparent;
+  cursor: pointer;
+}
+.lf-compare-chip button:hover { color: #fff; background: rgb(255 255 255 / 12%); }
+.lf-compare-chip button:focus-visible { outline: 2px solid var(--marigold); outline-offset: 1px; }
+.lf-compare-chip svg { width: 0.875rem; height: 0.875rem; }
+.lf-compare-bar__actions { display: flex; align-items: center; gap: 0.25rem; margin-left: auto; }
+.lf-compare-bar__clear {
+  height: 2.5rem;
+  padding: 0 0.875rem;
+  border: 0;
+  border-radius: 9999px;
+  color: #b9ab98;
+  background: transparent;
+  font-size: 0.875rem;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.lf-compare-bar__clear:hover { color: #fff; }
+.lf-compare-bar__clear:focus-visible { outline: 2px solid var(--marigold); outline-offset: 1px; }
+.lf-compare-bar .lf-compare-bar__go { height: 2.5rem; padding: 0 1.25rem; border-radius: 9999px; font-weight: 600; white-space: nowrap; }
+.lf-compare-bar .lf-compare-bar__go:disabled { color: #b9ab98; background: rgb(255 255 255 / 10%); opacity: 1; }
+
+/* ---------- Hồ sơ lab ---------- */
+.lf-detail { padding: 1.25rem 0 4rem; }
+.lab-finder .lf-back { margin-left: -0.75rem; color: var(--text-secondary); }
+.lf-detail__hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 3rem;
+  padding: 1.5rem 0 3rem;
+}
+.lf-detail__copy h1 {
+  margin: 0;
+  font-size: clamp(2rem, 3.8vw, 3rem);
+  font-weight: 700;
+  line-height: 1.04;
+  letter-spacing: -0.045em;
+  text-wrap: balance;
+}
+.lf-detail__address {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.375rem;
+  margin: 0.875rem 0 0;
+  color: var(--text-secondary);
+  font-size: 0.9375rem;
+}
+.lf-detail__address svg { width: 1rem; height: 1rem; flex: 0 0 auto; margin-top: 0.1875rem; color: var(--text-muted); }
+.lf-detail__desc { max-width: 34rem; margin: 1.25rem 0 0; color: var(--text-secondary); font-size: 1rem; line-height: 1.65; }
+.lf-detail__facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem 2.5rem;
+  margin: 1.75rem 0 0;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--border);
+}
+.lf-detail__facts dt { color: var(--text-muted); font-size: 0.8125rem; }
+.lf-detail__facts dd { margin: 0.25rem 0 0; font-size: 1.125rem; font-weight: 700; letter-spacing: -0.015em; }
+.lf-detail__photo { padding-bottom: 2.25rem; transform: rotate(1.2deg); }
+
+.lf-section { margin-top: 1rem; }
+.lf-section + .lf-section { margin-top: 3.5rem; }
+.lf-section__head { margin-bottom: 1.25rem; }
+.lf-section__head h2 { margin: 0; font-size: 1.5rem; font-weight: 700; letter-spacing: -0.03em; }
+.lf-section__head p { margin: 0.375rem 0 0; color: var(--text-muted); font-size: 0.9375rem; }
+
+.lf-packages { margin: 0; padding: 0; border-top: 1px solid var(--border); list-style: none; }
+.lf-package {
+  display: grid;
+  grid-template-columns: 4.5rem minmax(0, 1fr) 5.5rem 8.5rem auto;
+  align-items: center;
+  gap: 1.25rem;
+  padding: 1.25rem 0;
+  border-bottom: 1px solid var(--border);
+}
+.lf-package__format {
+  display: grid;
+  width: 4.5rem;
+  height: 3rem;
+  place-items: center;
+  padding: 0 0.375rem;
+  border-radius: 3px;
+  color: var(--lf-film-ink);
+  background: var(--lf-film);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  text-align: center;
+  line-height: 1.1;
+}
+.lf-package__main h3 { margin: 0; font-size: 1.0625rem; font-weight: 650; letter-spacing: -0.015em; }
+.lf-package__main > p { margin: 0.25rem 0 0; color: var(--text-secondary); font-size: 0.875rem; }
+.lf-package__tags { display: flex; flex-wrap: wrap; gap: 0.375rem; margin: 0.5rem 0 0; padding: 0; list-style: none; }
+.lf-package__tags li {
+  padding: 0.125rem 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 9999px;
+  color: var(--text-muted);
+  font-size: 0.75rem;
+}
+.lf-package__days { margin: 0; color: var(--text-muted); font-size: 0.875rem; }
+.lf-package__days strong { color: var(--foreground); font-size: 1.0625rem; }
+.lf-package__price { display: flex; flex-direction: column; align-items: flex-end; margin: 0; }
+.lf-package__price strong { font-size: 1.125rem; font-weight: 700; }
+.lf-package__price small { color: var(--text-muted); font-size: 0.8125rem; }
+.lab-finder .lf-package__cta { height: 2.5rem; padding: 0 1.25rem; border-radius: 9999px; font-weight: 600; }
+
+.lf-table-wrap { overflow-x: auto; }
+.lf-table { width: 100%; border-collapse: collapse; font-size: 0.9375rem; }
+.lf-table thead th {
+  padding: 0 0 0.625rem;
+  border-bottom: 1px solid var(--border-strong);
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  text-align: left;
+}
+.lf-table tbody th,
+.lf-table td { padding: 1rem 0; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
+.lf-table tbody th { width: 14rem; padding-right: 1.5rem; font-weight: 400; }
+.lf-table tbody th strong { display: block; font-weight: 650; }
+.lf-table tbody th small { color: var(--text-muted); font-size: 0.8125rem; }
+.lf-tiers { display: flex; flex-wrap: wrap; gap: 0.75rem 2rem; margin: 0; padding: 0; list-style: none; }
+.lf-tiers li { display: flex; flex-direction: column; }
+.lf-tiers small { color: var(--text-muted); font-size: 0.8125rem; }
+.lf-tiers strong { font-weight: 650; }
+
+/* ---------- Màn hình hẹp ---------- */
+@media (max-width: 900px) {
+  .lf-detail__hero { grid-template-columns: 1fr; gap: 2rem; }
+  .lf-detail__photo { order: -1; max-width: 32rem; transform: none; }
+  .lf-package { grid-template-columns: 4.5rem minmax(0, 1fr) auto; }
+  .lf-package__days { grid-column: 2; }
+  .lf-package__price { grid-column: 3; grid-row: 1; }
+  .lf-package__cta { grid-column: 3; }
+}
+@media (max-width: 760px) {
+  .lf-header { flex-direction: column; align-items: flex-start; padding-top: 1.25rem; }
+  .lf-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .lf-filters > *:nth-child(odd) { border-left: 0; }
+  .lf-filters > *:nth-child(n + 3) { border-top: 1px solid var(--border); }
+  .lf-filters > *:hover { border-radius: 0 !important; }
+  .lf-strip__head, .lf-strip__reel { padding-inline: 1.25rem; }
+  .lf-strip__reel { scroll-padding-inline: 1.25rem; }
+  .lf-frame { width: 15.5rem; }
+  .lf-compare-bar { bottom: 5rem; padding: 0.75rem; }
+  .lf-compare-bar__actions { width: 100%; margin-left: 0; }
+  .lf-compare-bar .lf-compare-bar__go { flex: 1; }
+  .lf-package { grid-template-columns: minmax(0, 1fr) auto; gap: 0.75rem 1rem; }
+  .lf-package__format { grid-column: 1 / -1; width: auto; height: auto; justify-self: start; padding: 0.25rem 0.625rem; }
+  .lf-package__main { grid-column: 1 / -1; }
+  .lf-package__days { grid-column: 1; }
+  .lf-package__price { grid-column: 2; grid-row: auto; }
+  .lf-package__cta { grid-column: 1 / -1; width: 100%; }
+  .lf-table tbody th { width: 9rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lf-print__photo img, .lf-frame__body { transition: none; }
+  .lf-print:hover button.lf-print__photo img { transform: none; }
+}
