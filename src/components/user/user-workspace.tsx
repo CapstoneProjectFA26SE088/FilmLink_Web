@@ -16,8 +16,6 @@ type UserWorkspaceValue = {
 	updateAccount: (change: Partial<Account>) => void;
 	orders: ServiceOrder[];
 	addOrder: (order: ServiceOrder) => void;
-	likedPosts: string[];
-	toggleLike: (id: string) => void;
 	prompt: string;
 	setPrompt: (value: string) => void;
 	chat: { id: string; from: "user" | "ai"; text: string }[];
@@ -65,7 +63,6 @@ export function UserWorkspace({ children, mode = "user" }: { children: ReactNode
 	const [accountRequestError, setAccountRequestError] = useState<string | null>(null);
 	const [accountRequestKey, setAccountRequestKey] = useState(0);
 	const [orders, setOrders] = useState<ServiceOrder[]>([]);
-	const [likedPosts, setLikedPosts] = useState<string[]>([]);
 	const [prompt, setPrompt] = useState("");
 	const [chat, setChat] = useState<{ id: string; from: "user" | "ai"; text: string }[]>([]);
 	const [bookingLabId, setBookingLabId] = useState<string | null>(null);
@@ -149,12 +146,6 @@ export function UserWorkspace({ children, mode = "user" }: { children: ReactNode
 		router.push(userRouteBySection.orders);
 	}
 
-	function toggleLike(id: string) {
-		setLikedPosts((current) => current.includes(id)
-			? current.filter((item) => item !== id)
-			: [...current, id]);
-	}
-
 	function sendPrompt(event: FormEvent<HTMLFormElement>) {
 		event.preventDefault();
 		const trimmed = prompt.trim();
@@ -189,8 +180,6 @@ export function UserWorkspace({ children, mode = "user" }: { children: ReactNode
 		updateAccount,
 		orders,
 		addOrder,
-		likedPosts,
-		toggleLike,
 		prompt,
 		setPrompt,
 		chat,

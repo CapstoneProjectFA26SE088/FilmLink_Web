@@ -25,6 +25,11 @@ function allowedGetPath(path: string[]) {
     joined === "consignment-listings" ||
     /^consignment-listings\/\d+$/.test(joined) ||
     /^film-labs\/\d+\/consignment-slots$/.test(joined) ||
+    /^film-labs\/\d+\/posts$/.test(joined) ||
+    joined === "feed/posts" ||
+    /^feed\/posts\/\d+(\/comments)?$/.test(joined) ||
+    joined === "expert-articles" ||
+    /^expert-articles\/\d+$/.test(joined) ||
     joined === "payments/vnpay/return"
   )
 }
@@ -34,7 +39,10 @@ function backendPath(path: string[]) {
   return joined === "film-labs" ||
     joined.startsWith("film-labs/") ||
     joined === "consignment-listings" ||
-    joined.startsWith("consignment-listings/")
+    joined.startsWith("consignment-listings/") ||
+    joined.startsWith("feed/") ||
+    joined === "expert-articles" ||
+    joined.startsWith("expert-articles/")
     ? `public/${joined}`
     : joined
 }

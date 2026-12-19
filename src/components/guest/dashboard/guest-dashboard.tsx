@@ -13,7 +13,6 @@ import { WorkspaceShell } from "@/components/shared/layout/workspace-shell";
 export function GuestDashboard() {
 	const router = useRouter();
 	const [active, setActive] = useState<Section>("home");
-	const [likedPosts, setLikedPosts] = useState<string[]>([]);
 	const [labSearch, setLabSearch] = useState<LabSearch>({});
 
 	/** Đổi mục và đưa trang về đầu (khung cuộn desktop và mobile). */
@@ -55,16 +54,8 @@ export function GuestDashboard() {
 			{active === "orders" && <LoginRequiredSection section="orders" />}
 			{active === "community" && (
 				<CommunitySection
-					likedPosts={likedPosts}
 					onExploreLabs={() => setActive("services")}
 					onOpenAssistant={() => setActive("assistant")}
-					onLike={(id) =>
-						setLikedPosts((current) =>
-							current.includes(id)
-								? current.filter((item) => item !== id)
-								: [...current, id],
-						)
-					}
 				/>
 			)}
 			{active === "assistant" && <LoginRequiredSection section="assistant" />}

@@ -23,6 +23,7 @@ import {
 import { useUserWorkspace } from "../user-workspace";
 import { LabCompareDialog } from "./lab-compare-dialog";
 import { LabRecommendationStrip } from "./lab-recommendation-strip";
+import { FeedPostList } from "@/components/shared/community/feed-post-list";
 import { LabReviews } from "./lab-reviews";
 import {
 	errorMessage,
@@ -724,6 +725,10 @@ function LabDetail({
 					</div>
 				</div>
 			) : null}
+			<section className="grid gap-3" aria-labelledby="lab-posts-title">
+				<h2 id="lab-posts-title" className="text-lg font-semibold">Bài đăng của lab</h2>
+				<FeedPostList source={{ kind: "lab", labId: lab.id }} signedIn emptyText="Lab chưa đăng bài nào." />
+			</section>
 			<LabReviews labId={lab.id} labName={lab.labName} />
 		</section>
 	);

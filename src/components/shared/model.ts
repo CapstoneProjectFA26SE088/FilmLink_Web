@@ -180,30 +180,3 @@ export const orders = [
 		progress: 0,
 	},
 ];
-
-export const posts = [
-	{
-		id: "post-kodak-gold-walk",
-		initials: "ML",
-		name: "Minh Lâm",
-		time: "2 giờ trước",
-		title: "Một chiều lang thang với Kodak Gold 200",
-		copy: "Ánh nắng cuối ngày lúc nào cũng khiến mình muốn chụp thêm một cuộn nữa.",
-		film: "Kodak Gold 200",
-		color: "community-photo-one",
-		likes: 24,
-		comments: 13,
-	},
-	{
-		id: "post-ilford-hp5",
-		initials: "TH",
-		name: "Thu Hà",
-		time: "Hôm qua",
-		title: "Lần đầu tự tráng phim đen trắng",
-		copy: "Có ai có mẹo để kiểm soát nhiệt độ nước ổn định hơn không?",
-		film: "Ilford HP5 Plus",
-		color: "community-photo-two",
-		likes: 18,
-		comments: 7,
-	},
-];

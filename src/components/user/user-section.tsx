@@ -21,8 +21,6 @@ export function UserSection({ section }: { section: Section }) {
 		updateAccount,
 		orders,
 		addOrder,
-		likedPosts,
-		toggleLike,
 		prompt,
 		setPrompt,
 		chat,
@@ -67,12 +65,9 @@ export function UserSection({ section }: { section: Section }) {
 			{section === "marketplace" && <MarketplaceSection />}
 			{section === "community" && (
 				<CommunitySection
-					likedPosts={likedPosts}
 					accountName={account?.fullName || account?.email}
-					isExpert={account?.role === "PHOTOGRAPHY_EXPERT" || account?.role === "EXPERT"}
 					onExploreLabs={() => navigateTo("services")}
 					onOpenAssistant={() => navigateTo("assistant")}
-					onLike={toggleLike}
 				/>
 			)}
 			{section === "assistant" && <AssistantSection chat={chat} prompt={prompt} onPrompt={setPrompt} onSubmit={sendPrompt} />}

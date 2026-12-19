@@ -2,6 +2,7 @@ import { z } from "zod";
 import { createPageResponseSchema } from "@/lib/api-schemas";
 import { buildQuery } from "@/lib/format";
 import { ExpertArticlePageSchema, ExpertArticleSchema } from "@/lib/moderation-api";
+import { readPublic } from "@/lib/feed-api";
 import { PhotographerApiError, requestBackend } from "@/lib/photographer-api";
 
 export const ARTICLE_TITLE_MIN = 10;
@@ -72,11 +73,8 @@ export const expertApi = {
 	removeArticle: (id: number) => requestBackend(`expert-articles/${id}`, z.unknown(), { method: "DELETE" }),
 	submitToKnowledgeBase: (id: number) =>
 		requestBackend(`expert-articles/${id}/knowledge-base-submission`, ExpertArticleSchema, { method: "POST" }),
-	publicArticles: (params: { category?: string; q?: string; page?: number; size?: number }) =>
-		requestBackend(
-			`public/expert-articles${buildQuery({ page: 0, size: 10, ...params })}`,
-			ExpertArticlePageSchema,
-		),
+	publicArticles: (params: { category?: string; q?: string; page?: number; size?: number }, guest = false) =>
+		readPublic(`expert-articles${buildQuery({ page: 0, size: 10, ...params })}`, ExpertArticlePageSchema, guest),
 	adminApplications: (status: string, page = 0) =>
 		requestBackend(
 			`admin/expert-applications${buildQuery({ status: status || undefined, page, size: 20 })}`,

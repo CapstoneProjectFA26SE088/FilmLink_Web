@@ -25,6 +25,7 @@ import { isExpertRole } from "@/lib/expert-access";
 import { formatDateOnly } from "@/lib/format";
 import { errorMessage, isPhotographerRole } from "@/lib/photographer-api";
 import { ChangePasswordForm } from "./change-password-form";
+import { FeedPostList } from "@/components/shared/community/feed-post-list";
 import { MyReports } from "./my-reports";
 import { MyReviews } from "./my-reviews";
 import { hasNotificationSettings, NotificationSettings } from "./notification-settings";
@@ -86,6 +87,9 @@ export function AccountSection({ account, loaded, onAccountChange }: {
 						<MyReviews />
 					</Setting>
 				)}
+				<Setting title="Bài đăng của tôi" description="Ảnh bạn đã chia sẻ trên Cộng đồng, kể cả bài đang bị ẩn.">
+					<FeedPostList source={{ kind: "mine" }} signedIn emptyText="Bạn chưa đăng bài nào." />
+				</Setting>
 				<Setting title="Báo cáo của tôi" description="Nội dung bạn đã báo cáo và kết quả xử lý.">
 					<MyReports />
 				</Setting>
