@@ -2,11 +2,10 @@
 
 import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { Sparkles, SlidersHorizontal } from "lucide-react";
+import { SlidersHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { StitchDropdown } from "@/components/shared/stitch-dropdown";
 import { InlineMessage } from "@/components/shared/feedback/inline-message";
-import { StatusBadge } from "@/components/shared/status/status-badge";
 import {
 	errorMessage,
 	photographerApi,
@@ -19,12 +18,48 @@ import {
 	PAPER_SURFACE_LABELS,
 	PRINT_INT_FIELDS,
 	PROFILE_FIELD_LABELS,
-	PROFILE_SOURCE_LABELS,
 	SCAN_INT_FIELDS,
 	type PaperSurface,
-	type ProfileSource,
 	type ScanPrintProfile,
 } from "@/lib/scan-print-profile";
+import styles from "./booking.module.css";
+
+function ProfileSlider({
+	label,
+	spec,
+	value,
+	digits = 0,
+	explanation,
+	disabled,
+	onChange,
+}: {
+	label: string;
+	spec: { min: number; max: number; step: number };
+	value: number;
+	digits?: number;
+	explanation?: string;
+	disabled: boolean;
+	onChange: (value: number) => void;
+}) {
+	return (
+		<label className={styles.slider}>
+			<span>
+				{label}
+				<output>{value.toFixed(digits)}</output>
+			</span>
+			<input
+				type="range"
+				min={spec.min}
+				max={spec.max}
+				step={spec.step}
+				disabled={disabled}
+				value={value}
+				onChange={(event) => onChange(Number(event.target.value))}
+			/>
+			{explanation ? <small>{explanation}</small> : null}
+		</label>
+	);
+}
 
 export function BookingProfileAssistant({
 	labId,
@@ -72,7 +107,6 @@ export function BookingProfileAssistant({
 
 	const ranges = rangesQuery.data ?? DEFAULT_SCAN_PRINT_RANGES;
 	const activeProfile: ScanPrintProfile = value?.profile ?? NEUTRAL_SCAN_PRINT_PROFILE;
-	const activeSource: ProfileSource = value?.source ?? "MANUAL";
 
 	function requestSuggestion() {
 		const trimmed = prompt.trim();
@@ -139,177 +173,119 @@ export function BookingProfileAssistant({
 		});
 	}
 
+	const explanations: Record<string, string | undefined> = suggestionMeta?.explanations ?? {};
+
 	return (
-		<section className="my-4 rounded-xl border border-border bg-background p-4" aria-labelledby="booking-profile-heading">
-			<div className="flex flex-wrap items-center justify-between gap-2">
+		<section className={styles.section} aria-labelledby="booking-profile-heading">
+			<div className={styles.sectionHead}>
 				<div>
-					<h2 id="booking-profile-heading" className="flex items-center gap-2 text-base font-semibold">
-						<Sparkles className="size-4 text-brand" aria-hidden="true" /> AI Gợi ý Scan &amp; In (tùy chọn)
-					</h2>
-					<p className="text-xs text-muted-foreground">
-						Hồ sơ chỉnh màu giúp lab scan/in sát gu ảnh của bạn và không làm thay đổi giá đơn.
-					</p>
+					<h2 id="booking-profile-heading">Màu ảnh mong muốn</h2>
+					<p>Không bắt buộc, không tính thêm tiền. AI đổi mô tả của bạn thành thông số scan và in gửi cho lab.</p>
 				</div>
 				{value ? (
-					<div className="flex items-center gap-2">
-						<StatusBadge label={PROFILE_SOURCE_LABELS[activeSource]} tone={activeSource === "AI" ? "info" : "neutral"} />
-						<Button
-							type="button"
-							size="sm"
-							variant="ghost"
-							disabled={disabled}
-							onClick={() => {
-								setSuggestionMeta(null);
-								setPromptError(null);
-								onChange(null);
-							}}
-						>
-							Bỏ đính kèm
-						</Button>
-					</div>
+					<Button
+						type="button"
+						variant="ghost"
+						disabled={disabled}
+						onClick={() => {
+							setSuggestionMeta(null);
+							setPromptError(null);
+							onChange(null);
+						}}
+					>
+						Bỏ thông số màu
+					</Button>
 				) : (
-					<Button type="button" size="sm" variant="outline" disabled={disabled} onClick={enableManualMode}>
-						<SlidersHorizontal className="size-3.5" aria-hidden="true" /> Tự chỉnh 10 thông số
+					<Button type="button" variant="ghost" disabled={disabled} onClick={enableManualMode}>
+						<SlidersHorizontal aria-hidden="true" /> Tự chỉnh thông số
 					</Button>
 				)}
 			</div>
 
-			<div className="mt-3 flex flex-col gap-2 sm:flex-row">
+			<div className={styles.prompt}>
 				<input
 					type="text"
 					maxLength={300}
 					disabled={disabled || suggestMutation.isPending}
 					value={prompt}
 					onChange={(event) => setPrompt(event.target.value)}
-					placeholder="Ví dụ: tông ấm nhẹ, tương phản mềm, in giấy mờ..."
-					aria-label="Mô tả màu scan và in mong muốn"
-					className="flex-1 rounded-md border border-border bg-surface px-3 py-2 text-sm"
+					onKeyDown={(event) => {
+						if (event.key === "Enter" && !event.nativeEvent.isComposing) {
+							event.preventDefault();
+							requestSuggestion();
+						}
+					}}
+					placeholder="Ví dụ: tông ấm nhẹ, tương phản mềm, in giấy mờ"
+					aria-label="Mô tả màu ảnh mong muốn"
 				/>
-				<Button
-					type="button"
-					variant="secondary"
-					disabled={disabled || suggestMutation.isPending}
-					onClick={requestSuggestion}
-				>
-					{suggestMutation.isPending ? "Đang gợi ý…" : "Xin gợi ý AI"}
+				<Button type="button" variant="outline" disabled={disabled || suggestMutation.isPending} onClick={requestSuggestion}>
+					{suggestMutation.isPending ? "Đang gợi ý…" : "Gợi ý thông số"}
 				</Button>
 			</div>
 
-			{promptError ? (
-				<InlineMessage tone="error" className="mt-2">
-					{promptError}
-				</InlineMessage>
-			) : null}
-
+			{promptError ? <InlineMessage tone="error">{promptError}</InlineMessage> : null}
 			{suggestionMeta?.fallbackMessage ? (
-				<InlineMessage tone="warning" className="mt-2">
-					{suggestionMeta.fallbackMessage}
-				</InlineMessage>
+				<InlineMessage tone="warning">{suggestionMeta.fallbackMessage}</InlineMessage>
 			) : null}
-
 			{suggestionMeta?.clampedFields?.length ? (
-				<InlineMessage tone="info" className="mt-2">
-					Một số chỉ số AI vượt ngưỡng đã được kẹp an toàn về biên:{" "}
+				<InlineMessage tone="info">
+					Đã đưa về mức lab làm được:{" "}
 					{suggestionMeta.clampedFields.map((field) => PROFILE_FIELD_LABELS[field] ?? field).join(", ")}.
 				</InlineMessage>
 			) : null}
 
 			{value ? (
-				<div className="mt-4 grid gap-4 border-t border-border pt-3">
-					<div className="grid gap-3 md:grid-cols-2">
-						<div className="grid gap-2">
-							<h3 className="text-sm font-semibold">Thông số Scan</h3>
-							{SCAN_INT_FIELDS.map((field) => {
-								const spec = ranges.scan[field] ?? DEFAULT_SCAN_PRINT_RANGES.scan[field];
-								const val = activeProfile.scan[field];
-								const explanation = suggestionMeta?.explanations?.[field];
-								return (
-									<label key={field} className="grid gap-1 text-xs">
-										<span className="flex justify-between gap-2 font-medium">
-											<span>{PROFILE_FIELD_LABELS[field]}</span>
-											<strong className="tabular-nums">{val}</strong>
-										</span>
-										<input
-											type="range"
-											min={spec.min}
-											max={spec.max}
-											step={spec.step}
-											disabled={disabled}
-											value={val}
-											onChange={(event) => updateScanField(field, Number(event.target.value))}
-										/>
-										{explanation ? <small className="text-muted-foreground">{explanation}</small> : null}
-									</label>
-								);
-							})}
-							{(() => {
-								const spec = ranges.scan.density ?? DEFAULT_SCAN_PRINT_RANGES.scan.density;
-								const val = activeProfile.scan.density;
-								const explanation = suggestionMeta?.explanations?.density;
-								return (
-									<label className="grid gap-1 text-xs">
-										<span className="flex justify-between gap-2 font-medium">
-											<span>{PROFILE_FIELD_LABELS.density}</span>
-											<strong className="tabular-nums">{val.toFixed(1)}</strong>
-										</span>
-										<input
-											type="range"
-											min={spec.min}
-											max={spec.max}
-											step={spec.step}
-											disabled={disabled}
-											value={val}
-											onChange={(event) => updateScanField("density", Number(event.target.value))}
-										/>
-										{explanation ? <small className="text-muted-foreground">{explanation}</small> : null}
-									</label>
-								);
-							})()}
-						</div>
-
-						<div className="grid gap-2">
-							<h3 className="text-sm font-semibold">Thông số In ảnh</h3>
-							{PRINT_INT_FIELDS.map((field) => {
-								const spec = ranges.print[field] ?? DEFAULT_SCAN_PRINT_RANGES.print[field];
-								const val = activeProfile.print[field];
-								const explanation = suggestionMeta?.explanations?.[field];
-								return (
-									<label key={field} className="grid gap-1 text-xs">
-										<span className="flex justify-between gap-2 font-medium">
-											<span>{PROFILE_FIELD_LABELS[field]}</span>
-											<strong className="tabular-nums">{val}</strong>
-										</span>
-										<input
-											type="range"
-											min={spec.min}
-											max={spec.max}
-											step={spec.step}
-											disabled={disabled}
-											value={val}
-											onChange={(event) => updatePrintField(field, Number(event.target.value))}
-										/>
-										{explanation ? <small className="text-muted-foreground">{explanation}</small> : null}
-									</label>
-								);
-							})}
-							<div className="grid gap-1 text-xs">
-								<span className="font-medium">{PROFILE_FIELD_LABELS.paperSurface}</span>
-								<StitchDropdown
-									ariaLabel={PROFILE_FIELD_LABELS.paperSurface}
-									disabled={disabled}
-									value={activeProfile.print.paperSurface ?? ranges.defaultPaperSurface}
-									onValueChange={(value) => {
-										if (value) updatePaperSurface(value as PaperSurface);
-									}}
-									options={ranges.paperSurfaces.map((surface) => ({
-										value: surface,
-										label: PAPER_SURFACE_LABELS[surface] ?? surface,
-									}))}
-								/>
-								{suggestionMeta?.explanations?.paperSurface ? (
-									<small className="text-muted-foreground">{suggestionMeta.explanations.paperSurface}</small>
-								) : null}
-							</div>
+				<div className={styles.sliders}>
+					<div>
+						<h3>Scan</h3>
+						{SCAN_INT_FIELDS.map((field) => (
+							<ProfileSlider
+								key={field}
+								label={PROFILE_FIELD_LABELS[field]}
+								spec={ranges.scan[field] ?? DEFAULT_SCAN_PRINT_RANGES.scan[field]}
+								value={activeProfile.scan[field]}
+								explanation={explanations[field]}
+								disabled={disabled}
+								onChange={(next) => updateScanField(field, next)}
+							/>
+						))}
+						<ProfileSlider
+							label={PROFILE_FIELD_LABELS.density}
+							spec={ranges.scan.density ?? DEFAULT_SCAN_PRINT_RANGES.scan.density}
+							value={activeProfile.scan.density}
+							digits={1}
+							explanation={explanations.density}
+							disabled={disabled}
+							onChange={(next) => updateScanField("density", next)}
+						/>
+					</div>
+					<div>
+						<h3>In ảnh</h3>
+						{PRINT_INT_FIELDS.map((field) => (
+							<ProfileSlider
+								key={field}
+								label={PROFILE_FIELD_LABELS[field]}
+								spec={ranges.print[field] ?? DEFAULT_SCAN_PRINT_RANGES.print[field]}
+								value={activeProfile.print[field]}
+								explanation={explanations[field]}
+								disabled={disabled}
+								onChange={(next) => updatePrintField(field, next)}
+							/>
+						))}
+						<div className={styles.slider}>
+							<span>{PROFILE_FIELD_LABELS.paperSurface}</span>
+							<StitchDropdown
+								ariaLabel={PROFILE_FIELD_LABELS.paperSurface}
+								disabled={disabled}
+								value={activeProfile.print.paperSurface ?? ranges.defaultPaperSurface}
+								onValueChange={(next) => updatePaperSurface(next as PaperSurface)}
+								options={ranges.paperSurfaces.map((surface) => ({
+									value: surface,
+									label: PAPER_SURFACE_LABELS[surface] ?? surface,
+								}))}
+								triggerClassName={styles.select}
+							/>
+							{explanations.paperSurface ? <small>{explanations.paperSurface}</small> : null}
 						</div>
 					</div>
 				</div>

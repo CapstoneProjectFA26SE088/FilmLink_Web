@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { PhotographerOrderDetail } from "@/components/user/orders/photographer-orders";
+import { PhotographerOrderDetail } from "@/components/user/orders/photographer-order-detail";
 
 export default async function OrderDetailPage({ params }: { params: Promise<{ id: string }> }) {
 	const { id } = await params;

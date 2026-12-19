@@ -293,6 +293,19 @@ export const FilmRollSchema = z
     archiveRollId: PositiveIdSchema.nullable().optional().default(null),
     scanProfile: ScanProfileSchema.nullable().optional().default(null),
     scanProfileSource: ProfileSourceSchema.nullable().optional().default(null),
+    damageNote: z.string().nullable().optional().default(null),
+    // .catch(null): chỉ để hiển thị, backend đổi trường này không được làm hỏng cả trang đơn.
+    film: z
+      .object({
+        displayName: z.string().min(1),
+        filmStock: z.object({ manufacturer: z.string(), name: z.string().min(1) }).nullable().optional().default(null),
+        format: z.object({ code: z.string().min(1), displayName: z.string().min(1) }),
+        process: z.object({ code: z.string().min(1), displayName: z.string().min(1) }),
+      })
+      .nullable()
+      .optional()
+      .default(null)
+      .catch(null),
   });
 
 export const OrderPrintLineSchema = z.object({

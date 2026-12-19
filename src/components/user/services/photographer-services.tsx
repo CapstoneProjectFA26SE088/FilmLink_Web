@@ -31,6 +31,7 @@ import {
 } from "@/lib/lab-compare";
 import { useUserWorkspace } from "../user-workspace";
 import { LabCompareDialog } from "./lab-compare-dialog";
+import { LabDetail } from "./lab-detail";
 import { LabFinderToolbar } from "./lab-finder-toolbar";
 import { LabRecommendationStrip } from "./lab-recommendation-strip";
 import {
@@ -38,9 +39,7 @@ import {
 	isPhotographerRole,
 	photographerApi,
 	type CatalogItem,
-	type FilmLab,
 	type FilmLabSummary,
-	type ServicePackage,
 } from "@/lib/photographer-api";
 
 export type Catalogs = {
@@ -53,7 +52,7 @@ const NOT_PHOTOGRAPHER_TITLE = "Khu vực này chỉ dành cho tài khoản Phot
 
 function BookingPanelSkeleton() {
 	return (
-		<section className="service-booking-page space-y-4" aria-busy="true" aria-label="Đang tải biểu mẫu đặt dịch vụ">
+		<section className="space-y-4 py-5" aria-busy="true" aria-label="Đang tải biểu mẫu đặt dịch vụ">
 			<Skeleton className="h-9 w-44" />
 			<Skeleton className="h-8 w-64" />
 			<div className="grid gap-6 md:grid-cols-[1fr_20rem]">
@@ -89,24 +88,40 @@ export function PhotographerServices({ initialCatalogs }: { initialCatalogs?: Ca
 	const page = Math.max(0, Number.parseInt(searchParams.get("page") ?? "0", 10) || 0);
 	const compareIds = useMemo(() => parseCompareIdsParam(searchParams.get("compare")), [searchParams]);
 	const selectedLabId = parseOptionalPositiveId(searchParams.get("lab"));
+	const bookingPackageId = parseOptionalPositiveId(searchParams.get("package"));
 
 	const [coordinates, setCoordinates] = useState<{ lat: number; lng: number } | null>(null);
 	const [compareOpen, setCompareOpen] = useState(false);
-	const [bookingPackage, setBookingPackage] = useState<ServicePackage | null>(null);
 	const [notice, setNotice] = useState<string | null>(null);
 
 	const sort = rawSort === "distance" && coordinates ? "distance" : "price";
 	const canAccess = accountLoaded && isPhotographerRole(account?.role);
 
 	const updateSearchParams = useCallback(
-		(mutator: (next: URLSearchParams) => void) => {
+		(mutator: (next: URLSearchParams) => void, history: "replace" | "push" = "replace") => {
 			const next = new URLSearchParams(searchParams.toString());
 			mutator(next);
 			const qs = next.toString();
-			router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+			router[history](qs ? `${pathname}?${qs}` : pathname, { scroll: false });
 		},
 		[pathname, router, searchParams],
 	);
+
+	/** Mỗi bước (lab, gói) là một mục lịch sử để nút Quay lại của trình duyệt lùi đúng một bước. */
+	function openLab(labId: number, packageId?: number) {
+		updateSearchParams((next) => {
+			next.set("lab", String(labId));
+			if (packageId) next.set("package", String(packageId));
+			else next.delete("package");
+		}, "push");
+	}
+
+	function closeLab() {
+		updateSearchParams((next) => {
+			next.delete("lab");
+			next.delete("package");
+		});
+	}
 
 	const catalogsQuery = useQuery({
 		queryKey: ["photographer", "catalogs"],
@@ -178,10 +193,7 @@ export function PhotographerServices({ initialCatalogs }: { initialCatalogs?: Ca
 					<Button
 						variant="ghost"
 						className="lf-back"
-						onClick={() => {
-							setBookingPackage(null);
-							updateSearchParams((next) => next.delete("lab"));
-						}}
+						onClick={closeLab}
 					>
 						<ArrowLeft data-icon="inline-start" /> Danh sách Film Lab
 					</Button>
@@ -195,10 +207,7 @@ export function PhotographerServices({ initialCatalogs }: { initialCatalogs?: Ca
 					<Button
 						variant="ghost"
 						className="lf-back"
-						onClick={() => {
-							setBookingPackage(null);
-							updateSearchParams((next) => next.delete("lab"));
-						}}
+						onClick={closeLab}
 					>
 						<ArrowLeft data-icon="inline-start" /> Danh sách Film Lab
 					</Button>
@@ -211,6 +220,7 @@ export function PhotographerServices({ initialCatalogs }: { initialCatalogs?: Ca
 				</section>
 			);
 		}
+		const bookingPackage = selectedLab.packages.find((pkg) => pkg.id === bookingPackageId);
 		if (bookingPackage) {
 			return (
 				<PhotographerBookingPanel
@@ -218,18 +228,15 @@ export function PhotographerServices({ initialCatalogs }: { initialCatalogs?: Ca
 					lab={selectedLab}
 					initialPackage={bookingPackage}
 					phone={account?.phoneNumber}
-					onBack={() => setBookingPackage(null)}
+					onBack={() => updateSearchParams((next) => next.delete("package"))}
 				/>
 			);
 		}
 		return (
 			<LabDetail
 				lab={selectedLab}
-				onBack={() => {
-					setBookingPackage(null);
-					updateSearchParams((next) => next.delete("lab"));
-				}}
-				onBook={setBookingPackage}
+				onBack={closeLab}
+				onBook={(pkg) => openLab(selectedLab.id, pkg.id)}
 			/>
 		);
 	}
@@ -339,10 +346,7 @@ export function PhotographerServices({ initialCatalogs }: { initialCatalogs?: Ca
 					coordinates={coordinates}
 					filmFormatId={parseOptionalPositiveId(filmFormatId)}
 					filmProcessId={parseOptionalPositiveId(filmProcessId)}
-					onOpenLab={(labId) => {
-						setBookingPackage(null);
-						updateSearchParams((next) => next.set("lab", String(labId)));
-					}}
+					onOpenLab={openLab}
 				/>
 			) : null}
 
@@ -396,10 +400,7 @@ export function PhotographerServices({ initialCatalogs }: { initialCatalogs?: Ca
 									lab={lab}
 									compared={compareIds.includes(lab.id)}
 									onToggleCompare={() => handleToggleCompare(lab.id)}
-									onOpen={() => {
-										setBookingPackage(null);
-										updateSearchParams((next) => next.set("lab", String(lab.id)));
-									}}
+									onOpen={() => openLab(lab.id)}
 								/>
 							</li>
 						))}
@@ -521,13 +522,11 @@ export function PhotographerServices({ initialCatalogs }: { initialCatalogs?: Ca
 				onRemoveLab={handleToggleCompare}
 				onOpenLab={(labId) => {
 					setCompareOpen(false);
-					setBookingPackage(null);
-					updateSearchParams((next) => next.set("lab", String(labId)));
+					openLab(labId);
 				}}
 				onBookLab={(lab, preferredPackage) => {
 					setCompareOpen(false);
-					setBookingPackage(preferredPackage);
-					updateSearchParams((next) => next.set("lab", String(lab.id)));
+					openLab(lab.id, preferredPackage?.id);
 				}}
 			/>
 		</section>
@@ -604,151 +603,5 @@ function LabCard({
 				</div>
 			</div>
 		</article>
-	);
-}
-
-function LabDetail({
-	lab,
-	onBack,
-	onBook,
-}: {
-	lab: FilmLab;
-	onBack: () => void;
-	onBook: (pkg: ServicePackage) => void;
-}) {
-	const address = [lab.addressLine, lab.district, lab.province].filter(Boolean).join(", ");
-	const cover = [...lab.images].sort((a, b) => a.displayOrder - b.displayOrder)[0]?.url ?? null;
-	const minPrice = lab.packages.length ? Math.min(...lab.packages.map((pkg) => pkg.priceVnd)) : null;
-	const fastest = lab.packages.length ? Math.min(...lab.packages.map((pkg) => pkg.turnaroundDays)) : null;
-
-	return (
-		<section className="lab-finder lf-detail">
-			<Button variant="ghost" onClick={onBack} className="lf-back">
-				<ArrowLeft data-icon="inline-start" aria-hidden="true" /> Danh sách Film Lab
-			</Button>
-
-			<header className="lf-detail__hero">
-				<div className="lf-detail__copy">
-					<h1>{lab.labName}</h1>
-					<p className="lf-detail__address">
-						<MapPin aria-hidden="true" />
-						{address || "Đang cập nhật địa chỉ"}
-					</p>
-					<p className="lf-detail__desc">{lab.description || "Lab chưa viết phần giới thiệu."}</p>
-					{lab.packages.length ? (
-						<dl className="lf-detail__facts">
-							<div>
-								<dt>Giá tráng từ</dt>
-								<dd className="tabular-nums">{formatMoney(minPrice ?? 0)} / cuộn</dd>
-							</div>
-							<div>
-								<dt>Trả nhanh nhất</dt>
-								<dd className="tabular-nums">{fastest} ngày</dd>
-							</div>
-							<div>
-								<dt>Gói dịch vụ</dt>
-								<dd className="tabular-nums">{lab.packages.length} gói</dd>
-							</div>
-						</dl>
-					) : null}
-				</div>
-				<div className="lf-detail__photo lf-print">
-					<div className="lf-print__photo">
-						<SignedMediaImage
-							src={cover}
-							alt={`Ảnh Film Lab ${lab.labName}`}
-							priority
-							sizes="(max-width: 900px) 100vw, 420px"
-							fallback={<LabCoverFallback name={lab.labName} />}
-						/>
-					</div>
-				</div>
-			</header>
-
-			<section aria-labelledby="lab-packages-title" className="lf-section">
-				<div className="lf-section__head">
-					<h2 id="lab-packages-title">Chọn gói tráng phim</h2>
-					<p>Giá tính theo cuộn. Bạn chọn scan, push/pull và in ảnh ở bước tiếp theo.</p>
-				</div>
-				{lab.packages.length === 0 ? (
-					<StatePanel
-						variant="empty"
-						title="Lab chưa mở bán gói dịch vụ"
-						description="Quay lại danh sách để chọn một lab khác."
-					/>
-				) : (
-					<ul className="lf-packages">
-						{lab.packages.map((pkg) => (
-							<li key={pkg.id} className="lf-package">
-								<span className="lf-package__format">{pkg.filmFormat.displayName}</span>
-								<div className="lf-package__main">
-									<h3>{pkg.packageName}</h3>
-									<p>
-										{pkg.serviceType.displayName}, quy trình {pkg.filmProcess.displayName}
-									</p>
-									<ul className="lf-package__tags">
-										<li>{pkg.scanOptions.length ? `${pkg.scanOptions.length} lựa chọn scan` : "Không kèm scan"}</li>
-										<li>{pkg.pushPullAvailable ? "Nhận push/pull" : "Không nhận push/pull"}</li>
-									</ul>
-								</div>
-								<p className="lf-package__days tabular-nums">
-									<strong>{pkg.turnaroundDays}</strong> ngày
-								</p>
-								<p className="lf-package__price">
-									<strong className="tabular-nums">{formatMoney(pkg.priceVnd)}</strong>
-									<small>/ cuộn</small>
-								</p>
-								<Button
-									className="lf-package__cta"
-									aria-label={`Chọn gói ${pkg.packageName}`}
-									onClick={() => onBook(pkg)}
-								>
-									Chọn gói
-								</Button>
-							</li>
-						))}
-					</ul>
-				)}
-			</section>
-
-			{lab.printPrices?.length ? (
-				<section aria-labelledby="lab-prints-title" className="lf-section">
-					<div className="lf-section__head">
-						<h2 id="lab-prints-title">Bảng giá in ảnh</h2>
-						<p>Đặt càng nhiều tấm cùng khổ, giá mỗi tấm càng giảm.</p>
-					</div>
-					<div className="lf-table-wrap">
-						<table className="lf-table">
-							<thead>
-								<tr>
-									<th scope="col">Khổ ảnh</th>
-									<th scope="col">Đơn giá theo số lượng</th>
-								</tr>
-							</thead>
-							<tbody>
-								{lab.printPrices.map((size) => (
-									<tr key={size.printSizeId}>
-										<th scope="row">
-											<strong>{size.displayName}</strong>
-											<small>{size.code}</small>
-										</th>
-										<td>
-											<ul className="lf-tiers">
-												{size.tiers.map((tier) => (
-													<li key={tier.minQuantity} className="tabular-nums">
-														<small>Từ {tier.minQuantity} tấm</small>
-														<strong>{formatMoney(tier.unitPriceVnd)}</strong>
-													</li>
-												))}
-											</ul>
-										</td>
-									</tr>
-								))}
-							</tbody>
-						</table>
-					</div>
-				</section>
-			) : null}
-		</section>
 	);
 }

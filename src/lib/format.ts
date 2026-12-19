@@ -6,6 +6,7 @@ const dateTimeFormatter = new Intl.DateTimeFormat("vi-VN", {
 	timeStyle: "short",
 });
 const dateOnlyFormatter = new Intl.DateTimeFormat("vi-VN", { dateStyle: "short" });
+const dayFormatter = new Intl.DateTimeFormat("vi-VN", { weekday: "long", day: "2-digit", month: "2-digit" });
 
 function toValidDate(value: string | number | Date | null | undefined) {
 	if (value === null || value === undefined || value === "") return null;
@@ -29,6 +30,12 @@ export function formatDate(value: string | number | Date | null | undefined) {
 export function formatDateOnly(value: string | number | Date | null | undefined) {
 	const date = toValidDate(value);
 	return date ? dateOnlyFormatter.format(date) : EMPTY_VALUE;
+}
+
+/** Weekday and day for promised dates. Example: "Thứ Bảy, 26/12". Invalid or empty -> "—". */
+export function formatDay(value: string | number | Date | null | undefined) {
+	const date = toValidDate(value);
+	return date ? dayFormatter.format(date) : EMPTY_VALUE;
 }
 
 /** Human-readable file size (KB / MB). */

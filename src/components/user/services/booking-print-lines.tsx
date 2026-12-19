@@ -1,14 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import { Printer, Trash2 } from "lucide-react";
+import { Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { StitchDropdown } from "@/components/shared/stitch-dropdown";
-import { InlineMessage } from "@/components/shared/feedback/inline-message";
 import { formatMoney } from "@/lib/format";
 import type { FilmLab, PrintLineDraftInput } from "@/lib/photographer-api";
 import { resolveTierUnitPrice } from "@/lib/scan-print-profile";
+import styles from "./booking.module.css";
 
 const MAX_PRINT_LINES = 20;
 
@@ -28,19 +28,7 @@ export function BookingPrintLines({
 	const [draftQuantities, setDraftQuantities] = useState<Record<number, string>>({});
 	const availableSizes = lab.printPrices ?? [];
 
-	if (availableSizes.length === 0) {
-		return (
-			<div className="my-4 rounded-xl border border-border bg-surface-muted p-4">
-				<div className="flex items-center gap-2 text-sm font-semibold">
-					<Printer className="size-4 text-muted-foreground" aria-hidden="true" />
-					<span>In ảnh vật lý</span>
-				</div>
-				<p className="mt-1 text-xs text-muted-foreground">
-					{lab.labName} hiện chưa cấu hình bảng giá in ảnh, nên đơn này chỉ đặt tráng &amp; scan.
-				</p>
-			</div>
-		);
-	}
+	if (availableSizes.length === 0) return null;
 
 	function addLine() {
 		if (lines.length >= MAX_PRINT_LINES || disabled) return;
@@ -66,61 +54,43 @@ export function BookingPrintLines({
 	}
 
 	return (
-		<section className="my-4 rounded-xl border border-border bg-background p-4" aria-labelledby="booking-print-heading">
-			<div className="flex flex-wrap items-center justify-between gap-2">
+		<section className={styles.section} aria-labelledby="booking-print-heading">
+			<div className={styles.sectionHead}>
 				<div>
-					<h2 id="booking-print-heading" className="flex items-center gap-2 text-base font-semibold">
-						<Printer className="size-4 text-brand" aria-hidden="true" /> Đặt in ảnh kèm theo (tùy chọn)
-					</h2>
-					<p className="text-xs text-muted-foreground">
-						Đơn giá tự động áp theo bậc số lượng của {lab.labName}. Tối đa {MAX_PRINT_LINES} dòng in.
-					</p>
+					<h2 id="booking-print-heading">In ảnh kèm theo</h2>
+					<p>Không bắt buộc. In càng nhiều tấm cùng khổ, giá mỗi tấm càng giảm.</p>
 				</div>
-				<Button
-					type="button"
-					size="sm"
-					variant="outline"
-					disabled={disabled || lines.length >= MAX_PRINT_LINES}
-					onClick={addLine}
-				>
-					+ Thêm dòng in ({lines.length}/{MAX_PRINT_LINES})
+				<Button type="button" variant="outline" disabled={disabled || lines.length >= MAX_PRINT_LINES} onClick={addLine}>
+					<Plus aria-hidden="true" /> Thêm khổ ảnh
 				</Button>
 			</div>
 
-			{lines.length === 0 ? (
-				<p className="mt-3 text-xs text-muted-foreground">
-					Chưa chọn in ảnh. Nhấn “+ Thêm dòng in” để chọn khổ ảnh ({availableSizes.map((s) => s.code).join(", ")}).
-				</p>
-			) : (
-				<div className="mt-3 grid gap-3">
+			{lines.length ? (
+				<ul className={styles.prints}>
 					{lines.map((line, index) => {
-						const sizeConfig = availableSizes.find((s) => s.printSizeId === line.printSizeId) ?? availableSizes[0];
-						const tierUnitPrice = sizeConfig ? resolveTierUnitPrice(sizeConfig.tiers, line.quantity) : null;
-						const lineEstimate = tierUnitPrice != null && line.quantity > 0 ? tierUnitPrice * line.quantity : null;
+						const size = availableSizes.find((item) => item.printSizeId === line.printSizeId) ?? availableSizes[0];
+						const unitPrice = resolveTierUnitPrice(size.tiers, line.quantity);
+						const nextTier = size.tiers
+							.filter((tier) => tier.minQuantity > line.quantity)
+							.sort((a, b) => a.minQuantity - b.minQuantity)[0];
 						return (
-							<div
-								key={index}
-								className="grid items-end gap-2 rounded-lg border border-border bg-surface-muted p-3 sm:grid-cols-[1.2fr_0.9fr_1fr_auto]"
-							>
-								<div className="service-order-field">
-									<span>Khổ ảnh #{index + 1}</span>
+							<li key={index}>
+								<div className={styles.field}>
+									<span>Khổ ảnh</span>
 									<StitchDropdown
-										ariaLabel={`Khổ ảnh #${index + 1}`}
+										ariaLabel={`Khổ ảnh dòng ${index + 1}`}
 										disabled={disabled}
 										value={String(line.printSizeId)}
-										onValueChange={(value) => {
-											if (value) updateLine(index, { printSizeId: Number(value) });
-										}}
-										options={availableSizes.map((size) => ({
-											value: String(size.printSizeId),
-											label: `${size.code} · ${size.displayName}`,
-										}))}
+										onValueChange={(value) => updateLine(index, { printSizeId: Number(value) })}
+										options={availableSizes.map((item) => ({ value: String(item.printSizeId), label: item.displayName }))}
+										triggerClassName={styles.select}
 									/>
 								</div>
-								<label className="service-order-field">
-									<span>Số tấm (1–500)</span>
+								<label className={styles.field}>
+									<span>Số tấm</span>
 									<Input
 										type="number"
+										inputMode="numeric"
 										min={1}
 										max={500}
 										disabled={disabled}
@@ -128,20 +98,13 @@ export function BookingPrintLines({
 										onChange={(event) => {
 											const raw = event.target.value;
 											setDraftQuantities((prev) => ({ ...prev, [index]: raw }));
-											const parsed = Number(raw);
-											if (raw.trim() !== "" && Number.isFinite(parsed) && parsed >= 1) {
-												updateLine(index, { quantity: Math.min(500, Math.round(parsed)) });
-											}
+											const parsed = Math.round(Number(raw));
+											if (parsed >= 1) updateLine(index, { quantity: Math.min(500, parsed) });
 										}}
 										onBlur={() => {
 											const raw = draftQuantities[index];
 											if (raw === undefined) return;
-											const parsed = Number(raw);
-											const clamped =
-												raw.trim() === "" || !Number.isFinite(parsed)
-													? 1
-													: Math.max(1, Math.min(500, Math.round(parsed)));
-											updateLine(index, { quantity: clamped });
+											updateLine(index, { quantity: Math.max(1, Math.min(500, Math.round(Number(raw)) || 1)) });
 											setDraftQuantities((prev) => {
 												const next = { ...prev };
 												delete next[index];
@@ -150,60 +113,40 @@ export function BookingPrintLines({
 										}}
 									/>
 								</label>
-								<div className="service-order-field">
-									<span>Áp dụng cho</span>
+								<div className={styles.field}>
+									<span>In từ</span>
 									<StitchDropdown
-										ariaLabel="Áp dụng cho"
+										ariaLabel={`Cuộn dùng để in dòng ${index + 1}`}
 										disabled={disabled}
 										value={line.rollSequence == null ? "" : String(line.rollSequence)}
-										onValueChange={(value) =>
-											updateLine(index, {
-												rollSequence: !value ? null : Number(value),
-											})
-										}
+										onValueChange={(value) => updateLine(index, { rollSequence: value ? Number(value) : null })}
 										options={[
-											{ value: "", label: "In cho cả đơn" },
-											...Array.from({ length: rollCount }, (_, i) => i + 1).map(
-												(seq) => ({
-													value: String(seq),
-													label: `Chỉ cuộn ${seq}`,
-												}),
-											),
+											{ value: "", label: "Cả đơn" },
+											...Array.from({ length: rollCount }, (_, i) => ({ value: String(i + 1), label: `Cuộn ${i + 1}` })),
 										]}
+										triggerClassName={styles.select}
 									/>
 								</div>
 								<Button
 									type="button"
-									size="sm"
+									size="icon"
 									variant="ghost"
 									disabled={disabled}
-									aria-label={`Xóa dòng in ${index + 1}`}
+									aria-label={`Xoá dòng in ${index + 1}`}
 									onClick={() => removeLine(index)}
 								>
-									<Trash2 className="size-4" aria-hidden="true" />
+									<Trash2 aria-hidden="true" />
 								</Button>
-								<div className="sm:col-span-4 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-									<span>
-										{sizeConfig
-											? `Bậc giá: ${sizeConfig.tiers.map((t) => `≥${t.minQuantity}: ${formatMoney(t.unitPriceVnd)}`).join(" · ")}`
-											: "Khổ ảnh chưa có bảng giá"}
-									</span>
-									<strong className="text-foreground">
-										{lineEstimate != null && tierUnitPrice != null
-											? `${formatMoney(tierUnitPrice)}/tấm → ${formatMoney(lineEstimate)}`
-											: "Chưa tính được tạm tính"}
-									</strong>
-								</div>
-							</div>
+								<p className={styles.hint}>
+									{unitPrice == null
+										? "Lab chưa có giá cho số lượng này."
+										: `${formatMoney(unitPrice)} mỗi tấm.${nextTier ? ` Từ ${nextTier.minQuantity} tấm còn ${formatMoney(nextTier.unitPriceVnd)}.` : ""}`}
+								</p>
+							</li>
 						);
 					})}
-					{rollCount > 0 && lines.some((line) => line.rollSequence != null && line.rollSequence > rollCount) ? (
-						<InlineMessage tone="warning">
-							Có dòng in đang trỏ tới số cuộn lớn hơn số cuộn hiện tại. Vui lòng chọn lại cuộn áp dụng.
-						</InlineMessage>
-					) : null}
-				</div>
-			)}
+				</ul>
+			) : null}
 		</section>
 	);
 }
