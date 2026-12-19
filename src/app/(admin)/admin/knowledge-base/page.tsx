@@ -1,7 +1,5 @@
-import { AdminQueueScreen } from "@/components/admin/admin-pages";
-import { KnowledgeBaseReindexCard } from "@/components/admin/knowledge-base-reindex-card";
+import { KnowledgeBasePage } from "@/components/admin/pages/knowledge-base-page";
 
 export default function Page() {
-	return <AdminQueueScreen section="knowledge-base" beforeQueue={<KnowledgeBaseReindexCard />} />;
+	return <KnowledgeBasePage />;
 }
-

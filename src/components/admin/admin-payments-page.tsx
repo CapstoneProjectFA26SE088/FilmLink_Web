@@ -7,7 +7,8 @@ import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { InlineMessage } from "@/components/shared/feedback/inline-message";
 import { adminApi } from "@/lib/admin-api";
-import styles from "@/components/finance/finance.module.css";
+import { PageHeader } from "./shared/admin-ui";
+import styles from "./admin.module.css";
 
 type LabOption = { id: number; labName: string };
 
@@ -76,12 +77,7 @@ function AdminLabDebts() {
 export function AdminPaymentsPage() {
 	return (
 		<div className={styles.page}>
-			<header className={styles.heading}>
-				<div>
-					<h1>Thanh toán & công nợ</h1>
-					<p>Chi trả cho Film Lab, người bán và công nợ hoa hồng của từng lab.</p>
-				</div>
-			</header>
+			<PageHeader title="Thanh toán & công nợ" description="Chi trả cho Film Lab, người bán và công nợ hoa hồng của từng lab." />
 			<Tabs defaultValue="payouts">
 				<TabsList aria-label="Thanh toán và công nợ">
 					<TabsTrigger value="payouts">Chi trả</TabsTrigger>

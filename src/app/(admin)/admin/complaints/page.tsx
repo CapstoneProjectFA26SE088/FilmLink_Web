@@ -1,6 +1,5 @@
-import { AdminQueueScreen } from "@/components/admin/admin-pages";
+import { ComplaintsPage } from "@/components/admin/pages/complaints-page";
 
 export default function Page() {
-	return <AdminQueueScreen section="complaints" />;
+	return <ComplaintsPage />;
 }
-

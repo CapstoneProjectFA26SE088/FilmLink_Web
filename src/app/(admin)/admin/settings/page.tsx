@@ -1,6 +1,5 @@
-import { AdminSystemParametersPage } from "@/components/admin/admin-api-workflows";
+import { SettingsPage } from "@/components/admin/pages/settings-page";
 
 export default function Page() {
-	return <AdminSystemParametersPage />;
+	return <SettingsPage />;
 }
-

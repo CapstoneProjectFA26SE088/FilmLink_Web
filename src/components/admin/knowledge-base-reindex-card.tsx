@@ -14,7 +14,8 @@ import {
 	DialogTitle,
 } from "@/components/ui/dialog";
 import { AdminApiError, adminApi } from "@/lib/admin-api";
-import styles from "./admin-pages.module.css";
+import { Facts } from "./shared/admin-ui";
+import styles from "./admin.module.css";
 
 type ReindexResult = {
 	articleCount: number;
@@ -63,7 +64,7 @@ export function KnowledgeBaseReindexCard() {
 	}
 
 	return (
-		<section className={`${styles.panel} ${styles.reindexCard}`} aria-labelledby="knowledge-base-reindex-title">
+		<section className={styles.panel} aria-labelledby="knowledge-base-reindex-title">
 			<div className={styles.reindexBody}>
 				<div className={styles.reindexIcon} aria-hidden="true"><DatabaseZap /></div>
 				<div className={styles.reindexCopy}>
@@ -81,20 +82,24 @@ export function KnowledgeBaseReindexCard() {
 				</p>
 			)}
 			{result !== null && (
-				<div className={styles.reindexResult} role="status" aria-label="Kết quả tái lập chỉ mục">
-					<div><span>Bài viết</span><strong>{result.articleCount.toLocaleString("vi-VN")}</strong></div>
-					<div><span>Đoạn nội dung</span><strong>{result.chunkCount.toLocaleString("vi-VN")}</strong></div>
-					<div><span>Embedding model</span><strong>{result.embeddingModel || "—"}</strong></div>
+				<div className={styles.panelBody} role="status" aria-label="Kết quả tái lập chỉ mục">
+					<Facts
+						items={[
+							["Bài viết", result.articleCount.toLocaleString("vi-VN")],
+							["Đoạn nội dung", result.chunkCount.toLocaleString("vi-VN")],
+							["Mô hình embedding", result.embeddingModel],
+						]}
+					/>
 				</div>
 			)}
 			{failure && (
-				<InlineMessage
+				<div className={styles.panelBody}><InlineMessage
 					tone="error"
 					title={failure.uncertain ? "Chưa thể xác nhận kết quả." : "Không thể bắt đầu tác vụ."}
 				>
 					{failure.message}
 					{failure.uncertain && <p>Kết nối chỉ chờ tối đa 20 giây; dịch vụ có thể đã nhận yêu cầu và vẫn đang chạy hoặc đã hoàn thành một phần. Không chạy lại ngay—hãy kiểm tra trạng thái backend trước.</p>}
-				</InlineMessage>
+				</InlineMessage></div>
 			)}
 
 			<Dialog open={confirmationOpen} onOpenChange={setConfirmationOpen}>

@@ -17,6 +17,7 @@ export const ALLOWED_BACKEND_PREFIXES = new Set([
   "film-stocks",
   "lab",
   "me",
+  "moderation",
   "notifications",
   "orders",
   "payments",

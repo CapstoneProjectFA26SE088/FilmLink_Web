@@ -1,7 +1,5 @@
-import { AdminUsersPage } from "@/components/admin/admin-pages";
-import { AdminCreateAccountForm } from "@/components/admin/admin-api-workflows";
+import { UsersPage } from "@/components/admin/pages/users-page";
 
 export default function Page() {
-	return <><AdminUsersPage /><div className="mx-auto max-w-7xl px-6 pb-8"><AdminCreateAccountForm /></div></>;
+	return <UsersPage />;
 }
-
