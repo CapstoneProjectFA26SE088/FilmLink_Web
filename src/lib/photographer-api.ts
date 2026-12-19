@@ -12,6 +12,7 @@ import {
 	FilmStockSchema,
 	FilmSimulationResponseSchema,
 	FilmLabComparisonSchema,
+	AddressSuggestionSchema,
 	GeocodeSchema,
 	LabRecommendationResponseSchema,
 	NegativeConversionPageSchema,
@@ -122,6 +123,7 @@ export type NegativeFilmType = NegativeConversion["filmType"];
 export type LabRecommendations = z.infer<typeof LabRecommendationResponseSchema>;
 export type FilmLabComparison = z.infer<typeof FilmLabComparisonSchema>;
 export type Geocode = z.infer<typeof GeocodeSchema>;
+export type AddressSuggestion = z.infer<typeof AddressSuggestionSchema>;
 export type Citation = { articleId: number; title: string };
 export type ChatMessage = z.infer<typeof ChatMessageSchema>;
 export type ChatAnswer = z.infer<typeof ChatAnswerSchema>;
@@ -253,6 +255,8 @@ export const photographerApi = {
 			FilmLabComparisonSchema,
 		),
 	geocodeForward: (address: string) => request(`delivery/geocoding/forward${query({ address })}`, GeocodeSchema),
+	geocodeAutocomplete: (input: string) =>
+		request(`delivery/geocoding/autocomplete${query({ input })}`, z.array(AddressSuggestionSchema)),
 	geocodeReverse: (lat: number, lng: number) =>
 		request(`delivery/geocoding/reverse${query({ lat, lng })}`, GeocodeSchema),
 	labs: (params: Record<string, string | number | null | undefined>) =>

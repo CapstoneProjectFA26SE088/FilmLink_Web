@@ -73,6 +73,22 @@ export function parseFormattedAddress(units: readonly ProvinceUnit[], formatted:
 	return { addressLine, district: ward, province: province.name };
 }
 
+/**
+ * Prefers the province and ward the backend already parsed; falls back to reading the formatted
+ * address. The backend ward can use old boundaries, so a miss leaves the field empty for the user.
+ */
+export function resolveGeocode(
+	units: readonly ProvinceUnit[],
+	result: { formattedAddress: string; province?: string | null; ward?: string | null },
+): AddressValue {
+	const parsed = parseFormattedAddress(units, result.formattedAddress);
+	const province = result.province ? matchProvince(units, result.province) : null;
+	if (!province) return parsed;
+	const ward = (result.ward ? matchWard(province, result.ward) : null)
+		?? (parsed.province === province.name ? parsed.district : "");
+	return { addressLine: parsed.addressLine, district: ward, province: province.name };
+}
+
 /** Identifies the address a pair of coordinates was taken for. */
 export function addressKey({ addressLine, district, province }: AddressValue) {
 	return [addressLine, district, province].map(canonical).join("|");

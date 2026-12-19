@@ -1061,5 +1061,16 @@ export const GeocodeSchema = z.object({
   latitude: z.number(),
   longitude: z.number(),
   placeId: z.string().nullish(),
+  /** Backend-parsed administrative units; district/ward follow the pre-2025 boundaries. */
+  province: z.string().nullish(),
+  district: z.string().nullish(),
+  ward: z.string().nullish(),
+});
+
+export const AddressSuggestionSchema = z.object({
+  placeId: z.string().min(1),
+  description: z.string(),
+  mainText: z.string().nullish(),
+  secondaryText: z.string().nullish(),
 });
 
