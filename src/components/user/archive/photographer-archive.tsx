@@ -8,6 +8,7 @@ import { InlineMessage } from "@/components/shared/feedback/inline-message";
 import { StatePanel } from "@/components/shared/feedback/state-panel";
 import { MediaLightboxDialog } from "@/components/shared/media/media-lightbox-dialog";
 import { SignedMediaImage } from "@/components/shared/media/signed-media-image";
+import { RollImageAnalysis } from "./roll-image-analysis";
 import { formatDate, formatFileSize, shortSha256 } from "@/lib/format";
 import { useUserWorkspace } from "../user-workspace";
 import { NegativeConversionArchive } from "./negative-conversion-archive";
@@ -321,6 +322,7 @@ export function PhotographerArchiveDetail({ archiveRollId }: { archiveRollId: nu
 				onClose={() => setLightboxIndex(null)}
 				onRefreshUrl={load}
 			/>
+			<RollImageAnalysis roll={roll} />
 		</section>
 	);
 }

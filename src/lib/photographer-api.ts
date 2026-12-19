@@ -15,7 +15,10 @@ import {
 	AddressSuggestionSchema,
 	GeocodeSchema,
 	LabRecommendationResponseSchema,
+	ImageAnalysisSchema,
+	LabRecommendationCriteriaSchema,
 	LabReviewPageSchema,
+	SimilarImageSchema,
 	LabReviewSchema,
 	LabReviewSummarySchema,
 	MyContentReportPageSchema,
@@ -135,6 +138,9 @@ export type LabReviewDraft = { rating: number; content: string; photos: File[]; 
 export type ReportTargetType = z.infer<typeof ReportTargetTypeSchema>;
 export type ViolationType = z.infer<typeof ViolationTypeSchema>;
 export type MyContentReport = z.infer<typeof MyContentReportSchema>;
+export type ImageAnalysis = z.infer<typeof ImageAnalysisSchema>;
+export type SimilarImage = z.infer<typeof SimilarImageSchema>;
+export type LabRecommendationCriteria = z.infer<typeof LabRecommendationCriteriaSchema>;
 export type Geocode = z.infer<typeof GeocodeSchema>;
 export type AddressSuggestion = z.infer<typeof AddressSuggestionSchema>;
 export type Citation = { articleId: number; title: string };
@@ -268,6 +274,19 @@ export const photographerApi = {
 	},
 	saveNegativeConversion: (id: number, balance: { temperature: number; tint: number }) =>
 		request(`ai/negative-conversions/${id}/save`, NegativeConversionSchema, json(balance)),
+	labRecommendationCriteria: () => request("ai/lab-recommendations/criteria", LabRecommendationCriteriaSchema),
+	imageAnalyses: (archiveRollId: number) =>
+		request(`ai/image-analyses${query({ archiveRollId })}`, z.array(ImageAnalysisSchema)),
+	requestImageAnalysis: (archiveRollId: number) =>
+		request("ai/image-analyses", z.array(ImageAnalysisSchema), json({ archiveRollId })),
+	confirmImageAnalysis: (id: number, payload: { styleTags: string[]; filmStockId: number | null }) =>
+		request(`ai/image-analyses/${id}/confirmation`, ImageAnalysisSchema, {
+			method: "PUT",
+			headers: { "content-type": "application/json" },
+			body: JSON.stringify(payload),
+		}),
+	similarImages: (id: number, limit = 8) =>
+		request(`ai/image-analyses/${id}/similar${query({ limit })}`, z.array(SimilarImageSchema)),
 	labRecommendations: (params: Record<string, string | number | null | undefined>) =>
 		request(`ai/lab-recommendations${query(params)}`, LabRecommendationResponseSchema),
 	compareLabs: (ids: number[], coords?: { lat: number; lng: number } | null) =>
