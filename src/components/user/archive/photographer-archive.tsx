@@ -2,13 +2,13 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { ArrowLeft, Images } from "lucide-react";
+import { ArrowLeft, ImageOff, Images } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { InlineMessage } from "@/components/shared/feedback/inline-message";
 import { StatePanel } from "@/components/shared/feedback/state-panel";
 import { MediaLightboxDialog } from "@/components/shared/media/media-lightbox-dialog";
 import { SignedMediaImage } from "@/components/shared/media/signed-media-image";
-import { formatDate, formatFileSize, shortSha256 } from "@/lib/format";
+import { formatDate, formatDateOnly, formatFileSize } from "@/lib/format";
 import { useUserWorkspace } from "../user-workspace";
 import { NegativeConversionArchive } from "./negative-conversion-archive";
 import {
@@ -18,6 +18,7 @@ import {
 	type ArchiveRoll,
 	type ArchiveSummary,
 } from "@/lib/photographer-api";
+import styles from "./archive-roll.module.css";
 
 const NOT_PHOTOGRAPHER_TITLE = "Khu vực này chỉ dành cho tài khoản Photographer.";
 
@@ -179,14 +180,14 @@ export function PhotographerArchiveDetail({ archiveRollId }: { archiveRollId: nu
 	}
 
 	const backLink = (
-		<Link className={`${buttonVariants({ variant: "ghost" })} order-detail-back`} href="/archive">
-			<ArrowLeft aria-hidden="true" /> Quay lại kho ảnh
+		<Link className={`${buttonVariants({ variant: "ghost" })} ${styles.back}`} href="/archive">
+			<ArrowLeft aria-hidden="true" /> Kho ảnh số
 		</Link>
 	);
 
 	if (!roll) {
 		return (
-			<section className="subpage-section">
+			<section className={styles.page}>
 				{backLink}
 				{loading ? (
 					<StatePanel variant="loading" rows={3} label="Đang tải cuộn phim…" />
@@ -209,118 +210,113 @@ export function PhotographerArchiveDetail({ archiveRollId }: { archiveRollId: nu
 		);
 	}
 
+	const stockName = roll.filmStockName || "Cuộn phim chưa rõ loại";
+	const shotDetails = [
+		["Máy ảnh", roll.camera],
+		["Ống kính", roll.lens],
+		["Ngày chụp", roll.shotOn ? formatDateOnly(roll.shotOn) : null],
+		["Địa điểm", roll.location],
+		["Ghi chú", roll.note],
+	].filter(([, value]) => value);
+
 	return (
-		<section className="subpage-section">
+		<article className={styles.page}>
 			{backLink}
-			<p className="eyebrow photographer-eyebrow">
-				Cuộn {roll.rollSequence} · {roll.orderCode}
-			</p>
-			<div className="subpage-title-row">
-				<div>
-					<h1>{roll.filmStockName || "Cuộn phim"}</h1>
-					<p>
-						{roll.filmFormatName || "Khổ phim chưa xác định"} · {roll.exposureCount} kiểu · {roll.labName}
-					</p>
-				</div>
-			</div>
+			<header className={styles.head}>
+				<h1>{stockName}</h1>
+				<p>
+					{[roll.filmFormatName, `${roll.exposureCount} kiểu`].filter(Boolean).join(", ")}. {roll.labName} giao ảnh lúc{" "}
+					{formatDate(roll.deliveredAt)}.
+				</p>
+				<p>
+					Cuộn {roll.rollSequence} của <Link href={`/orders/${roll.serviceOrderId}`}>đơn {roll.orderCode}</Link>
+				</p>
+			</header>
 
-			{error ? (
-				<InlineMessage tone="error" className="photographer-message">
-					{error}
-				</InlineMessage>
-			) : null}
+			{error ? <InlineMessage tone="error">Chưa cập nhật được cuộn phim. {error}</InlineMessage> : null}
 
-			<h2 className="sr-only">Thông tin cuộn phim</h2>
-			<dl className="archive-metadata">
-				<div>
-					<dt>Máy ảnh</dt>
-					<dd>{roll.camera || "—"}</dd>
-				</div>
-				<div>
-					<dt>Ống kính</dt>
-					<dd>{roll.lens || "—"}</dd>
-				</div>
-				<div>
-					<dt>Ngày chụp</dt>
-					<dd>{roll.shotOn || "—"}</dd>
-				</div>
-				<div>
-					<dt>Địa điểm</dt>
-					<dd>{roll.location || "—"}</dd>
-				</div>
-				<div>
-					<dt>Giao scan</dt>
-					<dd>{formatDate(roll.deliveredAt)}</dd>
-				</div>
-				<div>
-					<dt>Link kiểm tra</dt>
-					<dd>{formatDate(roll.linkVerifiedAt)}</dd>
-				</div>
-			</dl>
-			{roll.note ? <p className="archive-note">{roll.note}</p> : null}
-			{roll.frameCountDiscrepancyNote ? (
-				<InlineMessage tone="warning" className="photographer-message">
-					Ghi chú lệch số khung: {roll.frameCountDiscrepancyNote}
-				</InlineMessage>
-			) : null}
-
-			<h2 className="archive-section-title">Ảnh xem trước &amp; Chứng nhận bản quyền</h2>
-			<InlineMessage tone="info" className="photographer-message">
-				Ảnh xem trước gắn watermark bảo vệ bản quyền và kèm mã băm SHA-256 kiểm chứng toàn vẹn từng khung hình.
-			</InlineMessage>
-			{roll.previews.length ? (
-				<div className="archive-preview-grid">
-					{roll.previews.map((preview, index) => (
-						<button
-							type="button"
-							key={preview.id}
-							onClick={() => setLightboxIndex(index)}
-							className="archive-preview text-left"
-							aria-label={`Xem lớn ảnh khung ${preview.frameNumber}, ${preview.widthPx}×${preview.heightPx}`}
-						>
-							<div className="relative overflow-hidden">
-								<SignedMediaImage
-									src={preview.url}
-									alt={`Ảnh khung ${preview.frameNumber}`}
-									className="absolute inset-0"
-									sizes="(max-width: 760px) 100vw, 25vw"
-									fallback={<Images aria-hidden="true" />}
-									onRefreshUrl={load}
-								/>
-							</div>
-							<span>
-								Khung {preview.frameNumber} · {preview.widthPx}×{preview.heightPx} · {formatFileSize(preview.sizeBytes)}
-							</span>
-							<span className="text-[11px] font-mono text-muted-foreground" title={preview.checksumSha256}>
-								SHA-256: {shortSha256(preview.checksumSha256)}
-							</span>
-						</button>
+			{shotDetails.length ? (
+				<dl className={styles.facts}>
+					{shotDetails.map(([label, value]) => (
+						<div key={label}>
+							<dt>{label}</dt>
+							<dd>{value}</dd>
+						</div>
 					))}
-				</div>
-			) : (
-				<StatePanel
-					variant="empty"
-					icon={Images}
-					title="Chưa có ảnh xem trước"
-					description="Cuộn này chưa có ảnh xem trước hiện hành."
-				/>
-			)}
+				</dl>
+			) : null}
+
+			<section aria-labelledby="archive-frames-heading">
+				<h2 id="archive-frames-heading">{roll.previews.length ? `${roll.previews.length} ảnh xem trước` : "Ảnh xem trước"}</h2>
+				{roll.frameCountDiscrepancyNote ? (
+					<InlineMessage tone="warning" className={styles.notice}>
+						Số ảnh khác số kiểu đã khai báo. Lab ghi chú: {roll.frameCountDiscrepancyNote}
+					</InlineMessage>
+				) : null}
+				{roll.previews.length ? (
+					<>
+						<p className={styles.lead}>Bấm vào khung để xem lớn. Mỗi ảnh được đóng dấu tên bạn để giữ bản quyền.</p>
+						<ul
+							className={styles.sheet}
+							data-few={roll.previews.length <= 3 || undefined}
+							data-unperforated={/120/.test(roll.filmFormatName ?? "") || undefined}
+						>
+							{roll.previews.map((preview, index) => (
+								<li key={preview.id}>
+									<button type="button" onClick={() => setLightboxIndex(index)} aria-label={`Xem lớn khung ${preview.frameNumber}`}>
+										<span className={styles.frame}>
+											<SignedMediaImage
+												src={preview.url}
+												alt=""
+												decorative
+												imgClassName="object-contain"
+												sizes="(max-width: 760px) 50vw, 25vw"
+												fallback={<ImageOff aria-hidden="true" />}
+												onRefreshUrl={load}
+											/>
+										</span>
+										<span className={styles.number}>{preview.frameNumber}</span>
+									</button>
+								</li>
+							))}
+						</ul>
+					</>
+				) : (
+					<StatePanel
+						variant="empty"
+						icon={Images}
+						title="Chưa có ảnh xem trước"
+						description={`${roll.labName} chưa đăng ảnh xem trước cho cuộn này.`}
+					/>
+				)}
+			</section>
 
 			<MediaLightboxDialog
 				items={roll.previews.map((preview) => ({
 					src: preview.url,
-					alt: `Ảnh khung ${preview.frameNumber}`,
-					title: `Khung ${preview.frameNumber} · ${roll.filmStockName || "Cuộn phim"}`,
-					meta: `${preview.widthPx}×${preview.heightPx} px · ${formatFileSize(preview.sizeBytes)} · SHA-256 ${shortSha256(preview.checksumSha256)} · ${roll.orderCode}`,
+					alt: `Khung ${preview.frameNumber}`,
+					title: `Khung ${preview.frameNumber}`,
+					meta: stockName,
+					frameLabel: String(preview.frameNumber),
+					details: [
+						{ label: "Kích thước", value: `${preview.widthPx} × ${preview.heightPx} px` },
+						{ label: "Dung lượng", value: formatFileSize(preview.sizeBytes) },
+						{ label: "Đơn hàng", value: roll.orderCode },
+						{
+							label: "Mã SHA-256",
+							value: preview.checksumSha256,
+							hint: "Dùng để chứng minh file ảnh chưa bị chỉnh sửa.",
+							copyable: true,
+						},
+					],
 				}))}
 				activeIndex={lightboxIndex}
-				fallbackTitle="Ảnh xem trước"
 				prevLabel="Khung trước"
 				nextLabel="Khung sau"
 				onIndexChange={setLightboxIndex}
 				onClose={() => setLightboxIndex(null)}
 				onRefreshUrl={load}
 			/>
-		</section>
+		</article>
 	);
 }

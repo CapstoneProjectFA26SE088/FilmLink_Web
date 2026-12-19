@@ -847,21 +847,12 @@
 .archive-cover { display: flex; min-height: 11rem; align-items: center; justify-content: center; background-position: center; background-size: cover; color: var(--text-muted); }
 .archive-card > div:last-child { display: flex; flex-direction: column; gap: .2rem; padding: .75rem; }
 .archive-card span, .archive-card small { color: var(--text-secondary); font-size: .68rem; }
-.archive-metadata { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .7rem; padding: 1rem; border: 1px solid var(--border); border-radius: .8rem; background: var(--surface); }
-.archive-metadata div { min-width: 0; }
-.archive-metadata dt { color: var(--text-muted); font-size: .65rem; }
-.archive-metadata dd { margin: .15rem 0 0; overflow-wrap: anywhere; font-size: .75rem; }
-.archive-preview-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .7rem; margin-top: 1rem; }
-.archive-preview { overflow: hidden; border: 1px solid var(--border); border-radius: .7rem; color: var(--text-secondary); background: var(--surface); text-decoration: none; }
-.archive-preview div { min-height: 9rem; background-position: center; background-size: cover; }
-.archive-preview span { display: block; padding: .5rem; font-size: .65rem; }
 .assistant-fallback { display: block; margin-top: .4rem; color: var(--text-muted); }
 .assistant-citations { margin: .45rem 0 0; padding-left: 1rem; color: var(--text-secondary); font-size: .65rem; }
 .assistant-error { width: min(42rem, 100%); margin: .5rem auto; }
 
 @media (max-width: 760px) {
-  .archive-grid, .archive-preview-grid { grid-template-columns: 1fr; }
-  .archive-metadata { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .archive-grid { grid-template-columns: 1fr; }
 }
 
 /* WF-01 photographer polish: sentence-case eyebrows, 12px text floor, 40/44px controls, focus, shared state layout */
@@ -945,17 +936,12 @@
 .order-payment-row__side p { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0.35rem; }
 .order-scan-row > span { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; font-size: 0.9375rem; }
 .order-scan-link { min-height: 2.75rem; font-size: 0.875rem; }
-.order-scan-link:focus-visible, .archive-card:focus-visible, .archive-preview:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.order-scan-link:focus-visible, .archive-card:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 
 .archive-card span, .archive-card small { font-size: 0.8125rem; }
 .archive-card strong { font-size: 0.9375rem; }
 .archive-card:hover { border-color: var(--brand); }
-.archive-metadata dt { font-size: 0.8125rem; }
-.archive-metadata dd { font-size: 0.9375rem; }
-.archive-note { max-width: 48rem; margin: 1rem 0 0; color: var(--text-secondary); font-size: 0.9375rem; line-height: 1.55; }
 .archive-section-title { margin: 1.5rem 0 0; font-size: 1.125rem; font-weight: 600; }
-.archive-preview span { font-size: 0.8125rem; }
-.archive-preview:hover { border-color: var(--brand); }
 
 .empty-state { text-align: center; }
 .empty-state strong { font-size: 1rem; }

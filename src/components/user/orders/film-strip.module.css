@@ -4,7 +4,6 @@
 :global(.dark) .metal { fill: #0f0d0b; stroke: #5a5247; stroke-width: 1; }
 
 .strip {
-  --hole: linear-gradient(var(--perf), var(--perf));
   position: relative;
   display: flex;
   min-width: 0;

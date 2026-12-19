@@ -375,12 +375,14 @@ function RollItem({ roll, servicePackage }: { roll: FilmRoll; servicePackage: Se
 }
 
 function PrintItem({ line }: { line: PrintLine }) {
-	const size = line.widthMm != null && line.heightMm != null ? ` (${line.widthMm}×${line.heightMm} mm)` : "";
+	const name = line.displayName ?? line.code ?? "ảnh in";
+	// Nhiều lab đã ghi kích thước ngay trong tên khổ, ví dụ "4R (10x15 cm)".
+	const size = line.widthMm != null && line.heightMm != null && !/\d\s*[x×]\s*\d/i.test(name) ? ` (${line.widthMm}×${line.heightMm} mm)` : "";
 	return (
 		<li data-free={!line.billable || undefined}>
 			<div>
 				<h3>
-					{line.quantity} tấm {line.displayName ?? line.code ?? "ảnh in"}
+					{line.quantity} tấm {name}
 					{size}
 				</h3>
 				<p>{line.rollSequence ? `In từ cuộn ${line.rollSequence}` : "In từ cả đơn"}</p>

@@ -16,6 +16,10 @@ export function labAddress(lab: OrderDetail["lab"]) {
 	return lab ? [lab.addressLine, lab.district, lab.province].filter(Boolean).join(", ") : "";
 }
 
+function isPastDay(value: string, now = new Date()) {
+	return new Date(value).setHours(23, 59, 59, 999) < now.getTime();
+}
+
 /** Câu đầu trang: đơn đang ở đâu và bước tiếp theo là gì, nói theo góc nhìn của khách. */
 export function orderHeadline(order: OrderDetail): { title: string; detail: string } {
 	const lab = order.lab?.labName ?? "Film Lab";
@@ -23,9 +27,14 @@ export function orderHeadline(order: OrderDetail): { title: string; detail: stri
 	const rolls = `${order.rolls.length} cuộn phim`;
 	const due = order.promisedReturnAt ?? order.expectedReturnAt;
 	const changePending = order.scheduleChanges.some((change) => awaitingCustomerResponse(change));
+	const overdue = Boolean(due) && isPastDay(due!);
 	const dueText = changePending
 		? "Lab xin dời ngày trả phim, hãy trả lời ở bên dưới."
-		: due ? `Hẹn trả phim ${formatDay(due)}.` : "Lab chưa báo ngày trả phim.";
+		: due
+			? overdue
+				? `Đã quá ngày hẹn trả ${formatDay(due)}. Liên hệ ${lab} để hỏi ngày mới.`
+				: `Hẹn trả phim ${formatDay(due)}.`
+			: "Lab chưa báo ngày trả phim.";
 
 	switch (order.status) {
 		case "AWAITING_PAYMENT":
@@ -55,7 +64,7 @@ export function orderHeadline(order: OrderDetail): { title: string; detail: stri
 			const stage = order.stages.at(-1)?.stage;
 			return {
 				title: stage ? (STAGE_TITLE[stage] ?? stageLabel(stage)) : "Lab đang xử lý phim",
-				detail: changePending ? dueText : `Bạn chưa cần làm gì. ${dueText}`,
+				detail: changePending || overdue ? dueText : `Bạn chưa cần làm gì. ${dueText}`,
 			};
 		}
 		case "AWAITING_TOP_UP":
