@@ -25,6 +25,7 @@ import { isExpertRole } from "@/lib/expert-access";
 import { formatDateOnly } from "@/lib/format";
 import { errorMessage, isPhotographerRole } from "@/lib/photographer-api";
 import { ChangePasswordForm } from "./change-password-form";
+import { MyReports } from "./my-reports";
 import { MyReviews } from "./my-reviews";
 import { hasNotificationSettings, NotificationSettings } from "./notification-settings";
 import { ProfileDetails } from "./profile-details";
@@ -85,6 +86,9 @@ export function AccountSection({ account, loaded, onAccountChange }: {
 						<MyReviews />
 					</Setting>
 				)}
+				<Setting title="Báo cáo của tôi" description="Nội dung bạn đã báo cáo và kết quả xử lý.">
+					<MyReports />
+				</Setting>
 				{seller && (
 					<Setting title="Nhận tiền ký gửi" description="FPT-Film chuyển tiền bán đồ ký gửi vào tài khoản này.">
 						<Payout />

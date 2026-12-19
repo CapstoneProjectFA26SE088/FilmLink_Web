@@ -18,6 +18,10 @@ import {
 	LabReviewPageSchema,
 	LabReviewSchema,
 	LabReviewSummarySchema,
+	MyContentReportPageSchema,
+	MyContentReportSchema,
+	ReportTargetTypeSchema,
+	ViolationTypeSchema,
 	NegativeConversionPageSchema,
 	NegativeConversionSchema,
 	OrderDetailSchema,
@@ -128,6 +132,9 @@ export type FilmLabComparison = z.infer<typeof FilmLabComparisonSchema>;
 export type LabReview = z.infer<typeof LabReviewSchema>;
 export type LabReviewSummary = z.infer<typeof LabReviewSummarySchema>;
 export type LabReviewDraft = { rating: number; content: string; photos: File[]; keepPhotoIds?: number[] };
+export type ReportTargetType = z.infer<typeof ReportTargetTypeSchema>;
+export type ViolationType = z.infer<typeof ViolationTypeSchema>;
+export type MyContentReport = z.infer<typeof MyContentReportSchema>;
 export type Geocode = z.infer<typeof GeocodeSchema>;
 export type AddressSuggestion = z.infer<typeof AddressSuggestionSchema>;
 export type Citation = { articleId: number; title: string };
@@ -327,6 +334,13 @@ export const photographerApi = {
 			LabReviewPageSchema,
 		),
 	labReviewSummary: (labId: number) => request(`public/film-labs/${labId}/reviews/summary`, LabReviewSummarySchema),
+	reportContent: (payload: {
+		targetType: ReportTargetType;
+		targetId: number;
+		violationType: ViolationType;
+		description?: string;
+	}) => request("content-reports", MyContentReportSchema, json(payload)),
+	myReports: (page = 0) => request(`me/content-reports${query({ page, size: 10 })}`, MyContentReportPageSchema),
 	archive: (page = 0) => request(`me/archive${query({ page, size: 20 })}`, ArchiveSummaryPageSchema),
 	archiveRoll: (id: number) => request(`me/archive/rolls/${id}`, ArchiveRollSchema),
 	ask: (question: string, sessionId?: number) =>

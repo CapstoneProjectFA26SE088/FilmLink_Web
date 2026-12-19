@@ -1110,3 +1110,33 @@ export const LabReviewSummarySchema = z.object({
   reviewCount: z.number().int().nonnegative(),
   distribution: z.record(z.string(), z.number().int().nonnegative()).nullish(),
 });
+
+// ---- Content reports (UC49) ----
+export const ReportTargetTypeSchema = z.enum([
+  "PHOTO_FEED_POST",
+  "PHOTO_FEED_COMMENT",
+  "LAB_REVIEW",
+  "FORUM_THREAD",
+  "FORUM_ANSWER",
+  "CONSIGNMENT_LISTING",
+]);
+export const ViolationTypeSchema = z.enum([
+  "SPAM",
+  "FRAUD",
+  "INAPPROPRIATE_CONTENT",
+  "MISINFORMATION",
+  "COPYRIGHT_INFRINGEMENT",
+  "OTHER",
+]);
+export const MyContentReportSchema = z.object({
+  id: z.number().int(),
+  targetType: z.string(),
+  targetId: z.number().int(),
+  violationType: z.string(),
+  description: z.string().nullish(),
+  status: z.string(),
+  outcome: z.string().nullish(),
+  createdAt: z.string(),
+  handledAt: z.string().nullish(),
+});
+export const MyContentReportPageSchema = createPageResponseSchema(MyContentReportSchema);

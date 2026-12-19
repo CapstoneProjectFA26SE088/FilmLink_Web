@@ -18,6 +18,7 @@ import { InlineMessage } from "@/components/shared/feedback/inline-message";
 import { StatePanel } from "@/components/shared/feedback/state-panel";
 import { MediaLightboxDialog, type MediaLightboxItem } from "@/components/shared/media/media-lightbox-dialog";
 import { SignedMediaImage } from "@/components/shared/media/signed-media-image";
+import { ReportContentButton } from "@/components/shared/feedback/report-content-dialog";
 import { useUserWorkspace } from "@/components/user/user-workspace";
 import {
 	CONDITION_CHECK_LABELS,
@@ -171,9 +172,12 @@ export function MarketplaceProductDetail({
 					<h1>{listing.title}</h1>
 					<p>Kiểm định và lưu giữ bởi {listing.labName || `Lab #${listing.filmLabId}`}</p>
 				</div>
-				<Link href="/marketplace" className={buttonVariants({ variant: "outline" })}>
-					<ArrowLeft data-icon="inline-start" /> Quay lại chợ
-				</Link>
+				<div className="flex flex-wrap items-center gap-2">
+					{account ? <ReportContentButton targetType="CONSIGNMENT_LISTING" targetId={listing.id} /> : null}
+					<Link href="/marketplace" className={buttonVariants({ variant: "outline" })}>
+						<ArrowLeft data-icon="inline-start" /> Quay lại chợ
+					</Link>
+				</div>
 			</div>
 
 			<div className="marketplace-product-detail">

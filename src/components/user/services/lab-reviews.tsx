@@ -4,6 +4,7 @@ import { useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { MessageSquareText } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { ReportContentButton } from "@/components/shared/feedback/report-content-dialog";
 import { StatePanel } from "@/components/shared/feedback/state-panel";
 import { ReviewCard } from "@/components/shared/reviews/review-card";
 import { StarRating } from "@/components/shared/reviews/star-rating";
@@ -105,7 +106,12 @@ export function LabReviews({ labId, labName }: { labId: number; labName: string 
 				<>
 					<div className="grid gap-3" aria-busy={listQuery.isFetching}>
 						{reviews.content.map((review) => (
-							<ReviewCard key={review.id} review={review} onRefreshUrl={() => void listQuery.refetch()} />
+							<ReviewCard
+								key={review.id}
+								review={review}
+								onRefreshUrl={() => void listQuery.refetch()}
+								actions={<ReportContentButton targetType="LAB_REVIEW" targetId={review.id} size="xs" />}
+							/>
 						))}
 					</div>
 					{page > 0 || reviews.hasNext ? (
