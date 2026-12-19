@@ -1,57 +1,196 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { BookOpenCheck, CircleCheck, Info, X } from "lucide-react";
+import { useState } from "react";
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
+import { BookOpenCheck, CircleCheck, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { InlineMessage } from "@/components/shared/feedback/inline-message";
-import { articleFixtures, readDemoArticles, saveDemoArticles, type ExpertArticle } from "@/components/shared/expert-demo/demo-session";
+import { StatePanel } from "@/components/shared/feedback/state-panel";
+import { formatDate } from "@/lib/format";
+import {
+	ARTICLE_CATEGORY_LABELS,
+	KB_STATUS_LABELS,
+	moderationApi,
+	moderationErrorMessage,
+	moderationQueryKeys,
+	type ExpertArticle,
+} from "@/lib/moderation-api";
 import styles from "../moderator-workspace.module.css";
 
-export function KnowledgeBaseReview() {
-	const [articles, setArticles] = useState<ExpertArticle[]>(articleFixtures);
-	const [reasons, setReasons] = useState<Record<string, string>>({});
-	const [hydrated, setHydrated] = useState(false);
-	const [message, setMessage] = useState("");
-	const [error, setError] = useState<Record<string, string>>({});
-	useEffect(() => {
-		setArticles(readDemoArticles());
-		setHydrated(true);
-	}, []);
-	useEffect(() => {
-		if (hydrated) saveDemoArticles(articles);
-	}, [articles, hydrated]);
-	const pending = articles.filter((article) => article.status === "Công khai" && article.kb === "Chờ Moderator duyệt");
+const TABS = [
+	{ value: "PENDING_REVIEW", label: "Chờ duyệt" },
+	{ value: "APPROVED", label: "Trong Knowledge Base" },
+	{ value: "REJECTED", label: "Đã từ chối" },
+] as const;
+const REASON_MIN = 10;
+const REASON_MAX = 500;
 
-	function review(id: string, decision: "Đã duyệt" | "Từ chối") {
-		const reason = reasons[id]?.trim() ?? "";
-		if (decision === "Từ chối" && !reason) {
-			setError((current) => ({ ...current, [id]: "Vui lòng ghi lý do từ chối đề xuất." }));
-			return;
-		}
-		setArticles((current) => current.map((article) => article.id === id
-			? { ...article, kb: decision, kbRejectionReason: decision === "Từ chối" ? reason : undefined }
-			: article));
-		setMessage(decision === "Đã duyệt" ? "Đã duyệt bài vào Knowledge Base trong phiên demo." : "Đã từ chối đề xuất trong phiên demo.");
-		setError((current) => ({ ...current, [id]: "" }));
-	}
+/** UC44: approve, reject or withdraw expert articles proposed for the chatbot's knowledge base. */
+export function KnowledgeBaseReview() {
+	const [status, setStatus] = useState<(typeof TABS)[number]["value"]>("PENDING_REVIEW");
+	const [page, setPage] = useState(0);
+	const [notice, setNotice] = useState<string | null>(null);
+
+	const query = useQuery({
+		queryKey: moderationQueryKeys.kb(status, page),
+		queryFn: () => moderationApi.kbArticles(status, page),
+		placeholderData: keepPreviousData,
+	});
 
 	return (
 		<main className={styles.page}>
-			<header className={styles.heading}><div><p className={styles.eyebrow}>Kiểm duyệt · Knowledge Base</p><h1>Duyệt đề xuất kiến thức</h1><p>Chỉ bài viết đã công khai của Expert mới xuất hiện trong hàng chờ này.</p></div></header>
-			<p className={styles.note}><Info aria-hidden="true" /> Quyết định được lưu trong sessionStorage của tab để mô phỏng luồng; chưa cập nhật backend. Việc duyệt Knowledge Base không thay đổi trạng thái xuất bản bài viết.</p>
-			{message && <p className={styles.message} role="status">{message}</p>}
+			<header className={styles.heading}>
+				<div>
+					<p className={styles.eyebrow}>Kiểm duyệt · Knowledge Base</p>
+					<h1>Duyệt đề xuất kiến thức</h1>
+					<p>Bài được duyệt sẽ được chatbot dùng để trả lời. Duyệt không thay đổi trạng thái công khai của bài.</p>
+				</div>
+			</header>
+			<div className={styles.toolbarGroup} role="group" aria-label="Lọc theo trạng thái">
+				{TABS.map((tab) => (
+					<Button
+						key={tab.value}
+						size="sm"
+						variant={status === tab.value ? "default" : "outline"}
+						aria-pressed={status === tab.value}
+						onClick={() => { setStatus(tab.value); setPage(0); setNotice(null); }}
+					>
+						{tab.label}
+					</Button>
+				))}
+			</div>
+			{notice ? <p className={styles.message} role="status">{notice}</p> : null}
 			<section className={styles.panel}>
-				<div className={styles.panelHead}><div><h2>Chờ xem xét</h2><p>{pending.length} đề xuất</p></div><BookOpenCheck aria-hidden="true" /></div>
-				{pending.length ? <div className={styles.reportList}>{pending.map((article) => <article className={styles.card} key={article.id}>
-					<div className={styles.panelHead}><div><p className={styles.eyebrow}>{article.category} · {article.author}</p><h2>{article.title}</h2></div><span className={`${styles.badge} ${styles.badgeWarning}`}>Chờ duyệt</span></div>
-					<p className={styles.contentQuote}>{article.content}</p>
-					<div className={styles.reviewForm}>
-						<label className={styles.reviewField}><span className={styles.fieldLabel}>Lý do từ chối (bắt buộc nếu từ chối)</span><textarea className={styles.textarea} maxLength={500} value={reasons[article.id] ?? ""} onChange={(event) => { setReasons((current) => ({ ...current, [article.id]: event.target.value })); setError((current) => ({ ...current, [article.id]: "" })); }} placeholder="Nêu nội dung cần bổ sung hoặc chưa phù hợp…" /></label>
-						{error[article.id] && <InlineMessage tone="error">{error[article.id]}</InlineMessage>}
-						<div className={styles.formActions}><Button size="sm" variant="outline" onClick={() => review(article.id, "Từ chối")}><X data-icon="inline-start" />Từ chối</Button><Button size="sm" onClick={() => review(article.id, "Đã duyệt")}><CircleCheck data-icon="inline-start" />Duyệt vào Knowledge Base</Button></div>
+				<div className={styles.panelHead}>
+					<div>
+						<h2>{TABS.find((tab) => tab.value === status)?.label}</h2>
+						<p>{query.data ? `${query.data.totalElements} bài` : "Đang tải…"}</p>
 					</div>
-				</article>)}</div> : <p className={styles.empty}>Không có đề xuất nào đang chờ.</p>}
+					<BookOpenCheck aria-hidden="true" />
+				</div>
+				{query.isError ? (
+					<StatePanel variant="error" title="Không tải được danh sách" description={moderationErrorMessage(query.error)} onRetry={() => void query.refetch()} />
+				) : !query.data ? (
+					<StatePanel variant="loading" rows={3} />
+				) : query.data.content.length === 0 ? (
+					<p className={styles.empty}>Không có bài nào.</p>
+				) : (
+					<div className={styles.reportList}>
+						{query.data.content.map((article) => (
+							<ArticleReview key={article.id} article={article} onDone={setNotice} />
+						))}
+					</div>
+				)}
+				{query.data && (page > 0 || query.data.hasNext) ? (
+					<div className={styles.formActions}>
+						<Button size="sm" variant="outline" disabled={page === 0} onClick={() => setPage((p) => p - 1)}>Trang trước</Button>
+						<Button size="sm" variant="outline" disabled={!query.data.hasNext} onClick={() => setPage((p) => p + 1)}>Trang sau</Button>
+					</div>
+				) : null}
 			</section>
 		</main>
+	);
+}
+
+function ArticleReview({ article, onDone }: { article: ExpertArticle; onDone: (message: string) => void }) {
+	const queryClient = useQueryClient();
+	const [expanded, setExpanded] = useState(false);
+	const [reason, setReason] = useState("");
+	const [pending, setPending] = useState(false);
+	const [error, setError] = useState<string | null>(null);
+
+	// The list has no content; read the full article only when the moderator opens it.
+	const full = useQuery({
+		queryKey: ["moderation", "article", article.id],
+		queryFn: () => moderationApi.article(article.id),
+		enabled: expanded,
+	});
+
+	async function run(action: () => Promise<unknown>, message: string) {
+		setPending(true);
+		setError(null);
+		try {
+			await action();
+			onDone(message);
+			await queryClient.invalidateQueries({ queryKey: ["moderation", "kb"] });
+		} catch (cause) {
+			setError(moderationErrorMessage(cause));
+		} finally {
+			setPending(false);
+		}
+	}
+
+	function reject() {
+		const text = reason.trim();
+		if (text.length < REASON_MIN || text.length > REASON_MAX) {
+			setError(`Lý do từ chối cần từ ${REASON_MIN} đến ${REASON_MAX} ký tự.`);
+			return;
+		}
+		void run(() => moderationApi.rejectArticle(article.id, article.version, text), `Đã từ chối "${article.title}".`);
+	}
+
+	const kbStatus = article.kbStatus ?? "";
+	return (
+		<article className={styles.card}>
+			<div className={styles.panelHead}>
+				<div>
+					<p className={styles.eyebrow}>
+						{ARTICLE_CATEGORY_LABELS[article.category] ?? article.category} · {article.author?.displayName ?? "Expert"} · {formatDate(article.updatedAt ?? article.createdAt)}
+					</p>
+					<h2>{article.title}</h2>
+				</div>
+				<span className={`${styles.badge} ${kbStatus === "APPROVED" ? styles.badgeSuccess : kbStatus === "REJECTED" ? styles.badgeDanger : styles.badgeWarning}`}>
+					{KB_STATUS_LABELS[kbStatus] ?? kbStatus}
+				</span>
+			</div>
+			{article.excerpt ? <p>{article.excerpt}</p> : null}
+			<div>
+				<Button size="sm" variant="ghost" aria-expanded={expanded} onClick={() => setExpanded((value) => !value)}>
+					{expanded ? "Thu gọn" : "Đọc toàn văn"}
+				</Button>
+			</div>
+			{expanded ? (
+				full.isError ? (
+					<InlineMessage tone="error">{moderationErrorMessage(full.error)}</InlineMessage>
+				) : !full.data ? (
+					<StatePanel variant="loading" rows={2} />
+				) : (
+					<div className={`${styles.contentQuote} whitespace-pre-line`}>{full.data.content}</div>
+				)
+			) : null}
+			{article.kbRejectionReason ? <p className={styles.note}>Lý do từ chối: {article.kbRejectionReason}</p> : null}
+
+			{kbStatus === "PENDING_REVIEW" ? (
+				<div className={styles.reviewForm}>
+					<label className={styles.reviewField}>
+						<span className={styles.fieldLabel}>Lý do từ chối (bắt buộc nếu từ chối, {REASON_MIN}–{REASON_MAX} ký tự)</span>
+						<textarea className={styles.textarea} maxLength={REASON_MAX} value={reason} onChange={(event) => { setReason(event.target.value); setError(null); }} placeholder="Nêu nội dung cần bổ sung hoặc chưa phù hợp…" />
+					</label>
+					{error ? <InlineMessage tone="error">{error}</InlineMessage> : null}
+					<div className={styles.formActions}>
+						<Button size="sm" variant="outline" disabled={pending} onClick={reject}><X data-icon="inline-start" />Từ chối</Button>
+						<Button
+							size="sm"
+							disabled={pending}
+							onClick={() => void run(() => moderationApi.approveArticle(article.id, article.version), `Đã duyệt "${article.title}" vào Knowledge Base.`)}
+						>
+							<CircleCheck data-icon="inline-start" />Duyệt vào Knowledge Base
+						</Button>
+					</div>
+				</div>
+			) : kbStatus === "APPROVED" ? (
+				<div className={styles.formActions}>
+					{error ? <InlineMessage tone="error">{error}</InlineMessage> : null}
+					<Button
+						size="sm"
+						variant="outline"
+						disabled={pending}
+						onClick={() => void run(() => moderationApi.withdrawArticle(article.id), `Đã rút "${article.title}" khỏi Knowledge Base.`)}
+					>
+						{pending ? "Đang rút…" : "Rút khỏi Knowledge Base"}
+					</Button>
+				</div>
+			) : null}
+		</article>
 	);
 }
