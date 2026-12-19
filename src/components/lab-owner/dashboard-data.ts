@@ -5,6 +5,7 @@ import {
 	ClipboardList,
 	ContactRound,
 	LayoutDashboard,
+	MessageSquareText,
 	SlidersHorizontal,
 	UsersRound,
 	WalletCards,
@@ -19,6 +20,7 @@ export type LabOwnerSection =
 	| "consignments"
 	| "revenue"
 	| "customers"
+	| "reviews"
 	| "settlements"
 	| "profile";
 
@@ -36,6 +38,7 @@ export const labOwnerNavigation: { id: LabOwnerSection; label: string; icon: Luc
 	{ id: "consignments", label: "Ký gửi", icon: Archive },
 	{ id: "revenue", label: "Doanh thu", icon: ChartColumnIncreasing },
 	{ id: "customers", label: "Khách hàng", icon: UsersRound },
+	{ id: "reviews", label: "Đánh giá", icon: MessageSquareText },
 	{ id: "settlements", label: "Công nợ", icon: WalletCards },
 	{ id: "profile", label: "Hồ sơ Film Lab", icon: ContactRound },
 ];

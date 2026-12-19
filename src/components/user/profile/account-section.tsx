@@ -23,8 +23,9 @@ import { accountApi, accountQueryKeys, initialsOf, maskBankNumber } from "@/lib/
 import { consignmentApi, consignmentQueryKeys } from "@/lib/consignment-api";
 import { isExpertRole } from "@/lib/expert-access";
 import { formatDateOnly } from "@/lib/format";
-import { errorMessage } from "@/lib/photographer-api";
+import { errorMessage, isPhotographerRole } from "@/lib/photographer-api";
 import { ChangePasswordForm } from "./change-password-form";
+import { MyReviews } from "./my-reviews";
 import { hasNotificationSettings, NotificationSettings } from "./notification-settings";
 import { ProfileDetails } from "./profile-details";
 import styles from "./account-section.module.css";
@@ -77,6 +78,11 @@ export function AccountSection({ account, loaded, onAccountChange }: {
 				{hasNotificationSettings(account) && (
 					<Setting title="Thông báo" description="Chọn nơi nhận tin về đơn hàng và cuộn phim.">
 						<NotificationSettings account={account} onSaved={onAccountChange} />
+					</Setting>
+				)}
+				{isPhotographerRole(account.role) && (
+					<Setting title="Đánh giá của tôi" description="Đánh giá bạn đã viết cho các Film Lab; sửa được trong 7 ngày.">
+						<MyReviews />
 					</Setting>
 				)}
 				{seller && (

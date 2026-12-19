@@ -45,6 +45,7 @@ const sectionByPath: Record<string, LabOwnerSection | ""> = {
 	"/lab-owner/consignments": "consignments",
 	"/lab-owner/revenue": "revenue",
 	"/lab-owner/customers": "customers",
+	"/lab-owner/reviews": "reviews",
 	"/lab-owner/settlements": "settlements",
 	"/lab-owner/profile": "profile",
 };
@@ -57,6 +58,7 @@ const pathBySection: Record<LabOwnerSection, string> = {
 	consignments: "/lab-owner/consignments",
 	revenue: "/lab-owner/revenue",
 	customers: "/lab-owner/customers",
+	reviews: "/lab-owner/reviews",
 	settlements: "/lab-owner/settlements",
 	profile: "/lab-owner/profile",
 };

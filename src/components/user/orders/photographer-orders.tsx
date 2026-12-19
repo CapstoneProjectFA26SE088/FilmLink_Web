@@ -44,6 +44,7 @@ import {
 } from "@/lib/order-cancel";
 import { useUserWorkspace } from "../user-workspace";
 import { OrderPaymentPanel } from "./order-payment-panel";
+import { OrderReview } from "./order-review";
 import { ScheduleChangeAnswer } from "./schedule-change-answer";
 import {
 	errorMessage,
@@ -710,6 +711,8 @@ export function PhotographerOrderDetail({ orderId }: { orderId: number }) {
 			</div>
 
 			<OrderPayments key={order.id} orderId={order.id} />
+
+			<OrderReview key={`review-${order.id}`} orderId={order.id} status={order.status} />
 
 			{scannedRolls.length ? (
 				<section className="order-tracking-card" aria-labelledby="order-scans-heading">

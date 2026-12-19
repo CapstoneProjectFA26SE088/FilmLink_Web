@@ -1074,3 +1074,39 @@ export const AddressSuggestionSchema = z.object({
   secondaryText: z.string().nullish(),
 });
 
+
+// ---- Lab reviews (UC37, UC38) ----
+export const CommunityPhotoSchema = z.object({
+  id: z.number().int(),
+  displayOrder: z.number().int().nullish(),
+  url: z.string().min(1),
+});
+
+export const LabReviewStatusSchema = z.enum(["VISIBLE", "HIDDEN", "REMOVED"]);
+
+export const LabReviewSchema = z.object({
+  id: z.number().int(),
+  serviceOrderId: z.number().int().nullish(),
+  orderCode: z.string().nullish(),
+  filmLabId: z.number().int().nullish(),
+  labName: z.string().nullish(),
+  rating: z.number().int().min(1).max(5),
+  content: z.string(),
+  photos: z.array(CommunityPhotoSchema).nullish().transform((photos) => photos ?? []),
+  status: LabReviewStatusSchema.nullish(),
+  author: z
+    .object({ id: z.number().int().nullish(), displayName: z.string().nullish(), avatarUrl: z.string().nullish() })
+    .nullish(),
+  labReply: z.string().nullish(),
+  labRepliedAt: z.string().nullish(),
+  createdAt: z.string(),
+  updatedAt: z.string().nullish(),
+  editableUntil: z.string().nullish(),
+});
+export const LabReviewPageSchema = createPageResponseSchema(LabReviewSchema);
+
+export const LabReviewSummarySchema = z.object({
+  averageRating: z.number().nullish(),
+  reviewCount: z.number().int().nonnegative(),
+  distribution: z.record(z.string(), z.number().int().nonnegative()).nullish(),
+});

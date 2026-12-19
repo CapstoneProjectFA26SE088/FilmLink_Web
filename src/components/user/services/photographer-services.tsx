@@ -23,6 +23,7 @@ import {
 import { useUserWorkspace } from "../user-workspace";
 import { LabCompareDialog } from "./lab-compare-dialog";
 import { LabRecommendationStrip } from "./lab-recommendation-strip";
+import { LabReviews } from "./lab-reviews";
 import {
 	errorMessage,
 	isPhotographerRole,
@@ -723,6 +724,7 @@ function LabDetail({
 					</div>
 				</div>
 			) : null}
+			<LabReviews labId={lab.id} labName={lab.labName} />
 		</section>
 	);
 }
