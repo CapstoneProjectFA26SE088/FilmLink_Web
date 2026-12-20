@@ -15,6 +15,16 @@ import {
 	AddressSuggestionSchema,
 	GeocodeSchema,
 	LabRecommendationResponseSchema,
+	ImageAnalysisSchema,
+	LabRecommendationCriteriaSchema,
+	LabReviewPageSchema,
+	SimilarImageSchema,
+	LabReviewSchema,
+	LabReviewSummarySchema,
+	MyContentReportPageSchema,
+	MyContentReportSchema,
+	ReportTargetTypeSchema,
+	ViolationTypeSchema,
 	NegativeConversionPageSchema,
 	NegativeConversionSchema,
 	OrderDetailSchema,
@@ -122,6 +132,15 @@ export type NegativeConversion = z.infer<typeof NegativeConversionSchema>;
 export type NegativeFilmType = NegativeConversion["filmType"];
 export type LabRecommendations = z.infer<typeof LabRecommendationResponseSchema>;
 export type FilmLabComparison = z.infer<typeof FilmLabComparisonSchema>;
+export type LabReview = z.infer<typeof LabReviewSchema>;
+export type LabReviewSummary = z.infer<typeof LabReviewSummarySchema>;
+export type LabReviewDraft = { rating: number; content: string; photos: File[]; keepPhotoIds?: number[] };
+export type ReportTargetType = z.infer<typeof ReportTargetTypeSchema>;
+export type ViolationType = z.infer<typeof ViolationTypeSchema>;
+export type MyContentReport = z.infer<typeof MyContentReportSchema>;
+export type ImageAnalysis = z.infer<typeof ImageAnalysisSchema>;
+export type SimilarImage = z.infer<typeof SimilarImageSchema>;
+export type LabRecommendationCriteria = z.infer<typeof LabRecommendationCriteriaSchema>;
 export type Geocode = z.infer<typeof GeocodeSchema>;
 export type AddressSuggestion = z.infer<typeof AddressSuggestionSchema>;
 export type Citation = { articleId: number; title: string };
@@ -201,6 +220,14 @@ async function answerScheduleChange(
 	}
 }
 
+/** Multipart body for reviews: a JSON `data` part plus optional photos. */
+function reviewForm(data: Record<string, unknown>, photos: File[]) {
+	const formData = new FormData();
+	formData.append("data", new Blob([JSON.stringify(data)], { type: "application/json" }), "data.json");
+	for (const photo of photos) formData.append("photos", photo, photo.name);
+	return formData;
+}
+
 const CatalogListSchema = z.array(CatalogItemSchema);
 const FilmStockListSchema = z.array(FilmStockSchema);
 const OrderPaymentListSchema = z.array(OrderPaymentRecordSchema);
@@ -247,6 +274,19 @@ export const photographerApi = {
 	},
 	saveNegativeConversion: (id: number, balance: { temperature: number; tint: number }) =>
 		request(`ai/negative-conversions/${id}/save`, NegativeConversionSchema, json(balance)),
+	labRecommendationCriteria: () => request("ai/lab-recommendations/criteria", LabRecommendationCriteriaSchema),
+	imageAnalyses: (archiveRollId: number) =>
+		request(`ai/image-analyses${query({ archiveRollId })}`, z.array(ImageAnalysisSchema)),
+	requestImageAnalysis: (archiveRollId: number) =>
+		request("ai/image-analyses", z.array(ImageAnalysisSchema), json({ archiveRollId })),
+	confirmImageAnalysis: (id: number, payload: { styleTags: string[]; filmStockId: number | null }) =>
+		request(`ai/image-analyses/${id}/confirmation`, ImageAnalysisSchema, {
+			method: "PUT",
+			headers: { "content-type": "application/json" },
+			body: JSON.stringify(payload),
+		}),
+	similarImages: (id: number, limit = 8) =>
+		request(`ai/image-analyses/${id}/similar${query({ limit })}`, z.array(SimilarImageSchema)),
 	labRecommendations: (params: Record<string, string | number | null | undefined>) =>
 		request(`ai/lab-recommendations${query(params)}`, LabRecommendationResponseSchema),
 	compareLabs: (ids: number[], coords?: { lat: number; lng: number } | null) =>
@@ -288,6 +328,38 @@ export const photographerApi = {
 	cancelQuote: (id: number) => request(`orders/${id}/cancellation-quote`, CancellationQuoteSchema),
 	cancelOrder: (id: number, reason: string) => request(`orders/${id}/cancel`, OrderDetailSchema, json({ reason })),
 	confirmReceipt: (id: number) => request(`orders/${id}/confirm-receipt`, OrderDetailSchema, json({})),
+	orderReview: (orderId: number) => request(`orders/${orderId}/review`, LabReviewSchema),
+	createReview: (orderId: number, draft: LabReviewDraft) =>
+		request(`orders/${orderId}/review`, LabReviewSchema, {
+			method: "POST",
+			body: reviewForm({ rating: draft.rating, content: draft.content }, draft.photos),
+		}),
+	updateReview: (reviewId: number, draft: LabReviewDraft) =>
+		request(`reviews/${reviewId}`, LabReviewSchema, {
+			method: "PUT",
+			body: reviewForm(
+				{
+					rating: draft.rating,
+					content: draft.content,
+					...(draft.keepPhotoIds ? { keepPhotoIds: draft.keepPhotoIds } : {}),
+				},
+				draft.photos,
+			),
+		}),
+	myReviews: (page = 0) => request(`me/reviews${query({ page, size: 10 })}`, LabReviewPageSchema),
+	labReviews: (labId: number, params: { page?: number; rating?: number | null }) =>
+		request(
+			`public/film-labs/${labId}/reviews${query({ page: params.page ?? 0, size: 5, rating: params.rating ?? undefined })}`,
+			LabReviewPageSchema,
+		),
+	labReviewSummary: (labId: number) => request(`public/film-labs/${labId}/reviews/summary`, LabReviewSummarySchema),
+	reportContent: (payload: {
+		targetType: ReportTargetType;
+		targetId: number;
+		violationType: ViolationType;
+		description?: string;
+	}) => request("content-reports", MyContentReportSchema, json(payload)),
+	myReports: (page = 0) => request(`me/content-reports${query({ page, size: 10 })}`, MyContentReportPageSchema),
 	archive: (page = 0) => request(`me/archive${query({ page, size: 20 })}`, ArchiveSummaryPageSchema),
 	archiveRoll: (id: number) => request(`me/archive/rolls/${id}`, ArchiveRollSchema),
 	ask: (question: string, sessionId?: number) =>

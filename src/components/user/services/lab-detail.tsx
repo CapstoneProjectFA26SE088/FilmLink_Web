@@ -8,7 +8,9 @@ import { SignedMediaImage } from "@/components/shared/media/signed-media-image";
 import { formatMoney } from "@/lib/format";
 import type { FilmLab, ServicePackage } from "@/lib/photographer-api";
 import { groupOpeningHours, openingStatus } from "@/lib/roll-booking";
+import { FeedPostList } from "@/components/shared/community/feed-post-list";
 import { FilmCanister } from "./film-canister";
+import { LabReviews } from "./lab-reviews";
 import styles from "./lab-detail.module.css";
 
 function directionsUrl(lab: FilmLab, address: string) {
@@ -218,6 +220,15 @@ export function LabDetail({
 							</ul>
 						</section>
 					) : null}
+
+					<LabReviews labId={lab.id} />
+
+					<section aria-labelledby="lab-posts-title">
+						<h2 id="lab-posts-title">Bài đăng của lab</h2>
+						<div className="mt-4">
+							<FeedPostList source={{ kind: "lab", labId: lab.id }} signedIn emptyText="Lab chưa đăng bài nào." />
+						</div>
+					</section>
 				</div>
 			</div>
 		</section>

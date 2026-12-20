@@ -1087,3 +1087,155 @@ export const AddressSuggestionSchema = z.object({
   secondaryText: z.string().nullish(),
 });
 
+
+// ---- Lab reviews (UC37, UC38) ----
+export const CommunityPhotoSchema = z.object({
+  id: z.number().int(),
+  displayOrder: z.number().int().nullish(),
+  url: z.string().min(1),
+});
+
+export const LabReviewStatusSchema = z.enum(["VISIBLE", "HIDDEN", "REMOVED"]);
+
+export const LabReviewSchema = z.object({
+  id: z.number().int(),
+  serviceOrderId: z.number().int().nullish(),
+  orderCode: z.string().nullish(),
+  filmLabId: z.number().int().nullish(),
+  labName: z.string().nullish(),
+  rating: z.number().int().min(1).max(5),
+  content: z.string(),
+  photos: z.array(CommunityPhotoSchema).nullish().transform((photos) => photos ?? []),
+  status: LabReviewStatusSchema.nullish(),
+  author: z
+    .object({ id: z.number().int().nullish(), displayName: z.string().nullish(), avatarUrl: z.string().nullish() })
+    .nullish(),
+  labReply: z.string().nullish(),
+  labRepliedAt: z.string().nullish(),
+  createdAt: z.string(),
+  updatedAt: z.string().nullish(),
+  editableUntil: z.string().nullish(),
+});
+export const LabReviewPageSchema = createPageResponseSchema(LabReviewSchema);
+
+export const LabReviewSummarySchema = z.object({
+  averageRating: z.number().nullish(),
+  reviewCount: z.number().int().nonnegative(),
+  distribution: z.record(z.string(), z.number().int().nonnegative()).nullish(),
+});
+
+// ---- Content reports (UC49) ----
+export const ReportTargetTypeSchema = z.enum([
+  "PHOTO_FEED_POST",
+  "PHOTO_FEED_COMMENT",
+  "LAB_REVIEW",
+  "FORUM_THREAD",
+  "FORUM_ANSWER",
+  "CONSIGNMENT_LISTING",
+]);
+export const ViolationTypeSchema = z.enum([
+  "SPAM",
+  "FRAUD",
+  "INAPPROPRIATE_CONTENT",
+  "MISINFORMATION",
+  "COPYRIGHT_INFRINGEMENT",
+  "OTHER",
+]);
+export const MyContentReportSchema = z.object({
+  id: z.number().int(),
+  targetType: z.string(),
+  targetId: z.number().int(),
+  violationType: z.string(),
+  description: z.string().nullish(),
+  status: z.string(),
+  outcome: z.string().nullish(),
+  createdAt: z.string(),
+  handledAt: z.string().nullish(),
+});
+export const MyContentReportPageSchema = createPageResponseSchema(MyContentReportSchema);
+
+// ---- AI image analysis (UC40) ----
+const ImageAnalysisFilmStockSchema = z.object({ id: z.number().int(), name: z.string().nullish() });
+export const ImageAnalysisSchema = z.object({
+  id: z.number().int(),
+  scanFileId: z.number().int(),
+  status: z.enum(["PENDING", "RETRYING", "COMPLETED", "FAILED"]),
+  attemptCount: z.number().int().nullish(),
+  suggestedFilmStock: ImageAnalysisFilmStockSchema.nullish(),
+  confidence: z.number().nullish(),
+  lowConfidence: z.boolean().nullish(),
+  styleTags: z.array(z.string()).nullish().transform((tags) => tags ?? []),
+  description: z.string().nullish(),
+  confirmed: z.boolean().nullish(),
+  confirmedStyleTags: z.array(z.string()).nullish(),
+  correctedFilmStock: ImageAnalysisFilmStockSchema.nullish(),
+  confirmedAt: z.string().nullish(),
+  correctedAt: z.string().nullish(),
+});
+export const SimilarImageSchema = z.object({
+  analysisId: z.number().int(),
+  scanFileId: z.number().int(),
+  archiveRollId: z.number().int(),
+  previewUrl: z.string().nullish(),
+  similarity: z.number(),
+  filmStock: ImageAnalysisFilmStockSchema.nullish(),
+});
+
+// ---- Lab recommendation criteria (UC18) ----
+export const LabRecommendationCriteriaSchema = z.object({
+  scoreRange: z.string().nullish(),
+  deterministic: z.boolean().nullish(),
+  criteria: z
+    .array(z.object({ code: z.string().nullish(), label: z.string().nullish(), weight: z.number().nullish(), description: z.string().nullish() }))
+    .nullish()
+    .transform((items) => items ?? []),
+  neutralValue: z.number().nullish(),
+  neutralRule: z.string().nullish(),
+  missingLocationRule: z.string().nullish(),
+  hardFilters: z.array(z.string()).nullish(),
+  exclusions: z.array(z.string()).nullish(),
+  notUsed: z.array(z.string()).nullish(),
+  tieBreak: z.string().nullish(),
+  aiRole: z.string().nullish(),
+});
+
+// ---- Lab order progress tree (UC22, N-10) ----
+const ProgressStateSchema = z.enum(["DONE", "CURRENT", "UPCOMING", "SKIPPED", "CANCELLED"]);
+export const LabOrderProgressSchema = z.object({
+  orderId: z.number().int(),
+  orderCode: z.string().nullish(),
+  status: z.string(),
+  currentStep: z.string().nullish(),
+  blocked: z.object({ reason: z.string().nullish(), statusBeforeSuspension: z.string().nullish() }).nullish(),
+  steps: z
+    .array(
+      z.object({
+        code: z.string(),
+        label: z.string().nullish(),
+        state: ProgressStateSchema,
+        at: z.string().nullish(),
+        dueAt: z.string().nullish(),
+        overdue: z.boolean().nullish(),
+        note: z.string().nullish(),
+        children: z
+          .array(z.object({ code: z.string(), label: z.string().nullish(), state: ProgressStateSchema, at: z.string().nullish() }))
+          .nullish(),
+      }),
+    )
+    .nullish()
+    .transform((steps) => steps ?? []),
+  rollSummary: z
+    .object({
+      total: z.number().int().nullish(),
+      received: z.number().int().nullish(),
+      notReceived: z.number().int().nullish(),
+      damaged: z.number().int().nullish(),
+      readyForDelivery: z.number().int().nullish(),
+    })
+    .nullish(),
+  actions: z
+    .array(z.object({ code: z.string(), label: z.string().nullish(), enabled: z.boolean().nullish(), disabledReason: z.string().nullish() }))
+    .nullish()
+    .transform((actions) => actions ?? []),
+  generatedAt: z.string().nullish(),
+});

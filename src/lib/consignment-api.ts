@@ -350,6 +350,14 @@ export const consignmentApi = {
     requestAuth(`me/payouts${buildQuery({ page: 0, size: 20, ...params })}`, PayoutPageSchema),
   acceptOffer: (offerId: number) =>
     requestAuth(`consignments/offers/${offerId}/accept`, PriceOfferResponseSchema, jsonInit("POST", {})),
+  counterOffer: (offerId: number, payload: { priceVnd: number; justification: string }) =>
+    requestAuth(`consignments/offers/${offerId}/counter`, PriceOfferResponseSchema, jsonInit("POST", payload)),
+  rejectOffer: (offerId: number, reason?: string) =>
+    requestAuth(
+      `consignments/offers/${offerId}/reject`,
+      PriceOfferResponseSchema,
+      jsonInit("POST", reason ? { reason } : {}),
+    ),
   createPurchase: (listingId: number, payload: CreateConsignmentPurchaseInput) =>
     requestAuth(
       `consignment-listings/${listingId}/purchases`,

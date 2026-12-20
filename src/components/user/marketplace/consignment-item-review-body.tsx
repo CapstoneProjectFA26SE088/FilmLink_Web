@@ -20,6 +20,7 @@ import { InlineMessage } from "@/components/shared/feedback/inline-message";
 import { MediaLightboxDialog } from "@/components/shared/media/media-lightbox-dialog";
 import { SignedMediaImage } from "@/components/shared/media/signed-media-image";
 import { ConsignmentOfferTimeline } from "@/components/shared/consignment/consignment-offer-timeline";
+import { OfferResponseActions } from "@/components/shared/consignment/offer-response-actions";
 import {
 	CONDITION_CHECK_LABELS,
 	CONDITION_CONCLUSION_LABELS,
@@ -99,6 +100,24 @@ export function ConsignmentItemReviewBody({
 					createdAt: item.pendingOffer.responseDueAt,
 				}
 			: null);
+
+	/** Only an offer from the lab waits on the seller; the seller's own counter waits on the lab. */
+	const awaitingSeller = pendingOffer?.offeredByParty === "LAB";
+
+	function afterResponse() {
+		void queryClient.invalidateQueries({ queryKey: ["consignments"] });
+		void queryClient.invalidateQueries({ queryKey: consignmentQueryKeys.sellerItemDetail(detail.item.id) });
+		onRefreshDetail();
+	}
+
+	async function respond(action: () => Promise<unknown>) {
+		try {
+			await action();
+		} catch (cause) {
+			throw new Error(mapConsignmentErrorMessage(cause));
+		}
+		afterResponse();
+	}
 
 	const deadline = pendingOffer ? getOfferDeadlineState(pendingOffer.responseDueAt) : null;
 	const offerSplitPreview = pendingOffer
@@ -346,41 +365,32 @@ export function ConsignmentItemReviewBody({
 						</InlineMessage>
 					) : null}
 
-					<div className="flex flex-wrap items-center gap-2">
-						<Button
-							type="button"
-							disabled={
-								acceptMutation.isPending ||
-								Boolean(deadline?.expired) ||
-								acceptMutation.isSuccess
+					{awaitingSeller ? (
+						<OfferResponseActions
+							currentPriceVnd={pendingOffer.priceVnd}
+							justificationMin={1}
+							justificationMax={500}
+							disabled={acceptMutation.isPending || acceptMutation.isSuccess || Boolean(deadline?.expired)}
+							onCounter={(input) => respond(() => consignmentApi.counterOffer(pendingOffer.id, input))}
+							onReject={(reason) => respond(() => consignmentApi.rejectOffer(pendingOffer.id, reason || undefined))}
+							acceptButton={
+								<Button
+									type="button"
+									disabled={acceptMutation.isPending || Boolean(deadline?.expired) || acceptMutation.isSuccess}
+									onClick={() => acceptMutation.mutate(pendingOffer.id)}
+								>
+									<CheckCircle2 className="size-4" aria-hidden="true" />
+									<span>{acceptMutation.isPending ? "Đang xác nhận…" : "Chấp nhận đề nghị giá"}</span>
+								</Button>
 							}
-							onClick={() => acceptMutation.mutate(pendingOffer.id)}
-						>
-							<CheckCircle2 className="size-4" aria-hidden="true" />
-							<span>
-								{acceptMutation.isPending ? "Đang xác nhận…" : "Chấp nhận đề nghị giá"}
-							</span>
-						</Button>
-						<Button
-							type="button"
-							variant="outline"
-							disabled
-							title="Backend upcoming — tính năng đang được bổ sung"
-						>
-							Đề xuất mức giá khác
-						</Button>
-						<Button
-							type="button"
-							variant="outline"
-							disabled
-							title="Backend upcoming — tính năng đang được bổ sung"
-						>
-							Từ chối
-						</Button>
-					</div>
-
+						/>
+					) : (
+						<InlineMessage tone="info">
+							Bạn đã gửi đề xuất giá này. Film Lab sẽ chấp nhận, đề xuất lại hoặc từ chối trước hạn phản hồi.
+						</InlineMessage>
+					)}
 					<p className="m-0 text-xs text-text-secondary">
-						Backend upcoming: nút <strong>Đề xuất mức giá khác</strong> và <strong>Từ chối</strong> hiện chưa có API hỗ trợ trực tuyến. Nếu chưa đồng ý mức giá này, vui lòng liên hệ trực tiếp Film Lab trước hạn phản hồi.
+						Từ chối sẽ kết thúc thương lượng; bạn đến Film Lab nhận lại thiết bị trước hạn nhận lại.
 					</p>
 
 					{acceptMutation.error ? (

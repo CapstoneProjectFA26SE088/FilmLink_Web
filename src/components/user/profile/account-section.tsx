@@ -23,8 +23,11 @@ import { accountApi, accountQueryKeys, initialsOf, maskBankNumber } from "@/lib/
 import { consignmentApi, consignmentQueryKeys } from "@/lib/consignment-api";
 import { isExpertRole } from "@/lib/expert-access";
 import { formatDateOnly } from "@/lib/format";
-import { errorMessage } from "@/lib/photographer-api";
+import { errorMessage, isPhotographerRole } from "@/lib/photographer-api";
 import { ChangePasswordForm } from "./change-password-form";
+import { FeedPostList } from "@/components/shared/community/feed-post-list";
+import { MyReports } from "./my-reports";
+import { MyReviews } from "./my-reviews";
 import { hasNotificationSettings, NotificationSettings } from "./notification-settings";
 import { ProfileDetails } from "./profile-details";
 import styles from "./account-section.module.css";
@@ -79,6 +82,17 @@ export function AccountSection({ account, loaded, onAccountChange }: {
 						<NotificationSettings account={account} onSaved={onAccountChange} />
 					</Setting>
 				)}
+				{isPhotographerRole(account.role) && (
+					<Setting title="Đánh giá của tôi" description="Đánh giá bạn đã viết cho các Film Lab; sửa được trong 7 ngày.">
+						<MyReviews />
+					</Setting>
+				)}
+				<Setting title="Bài đăng của tôi" description="Ảnh bạn đã chia sẻ trên Cộng đồng, kể cả bài đang bị ẩn.">
+					<FeedPostList source={{ kind: "mine" }} signedIn emptyText="Bạn chưa đăng bài nào." />
+				</Setting>
+				<Setting title="Báo cáo của tôi" description="Nội dung bạn đã báo cáo và kết quả xử lý.">
+					<MyReports />
+				</Setting>
 				{seller && (
 					<Setting title="Nhận tiền ký gửi" description="FPT-Film chuyển tiền bán đồ ký gửi vào tài khoản này.">
 						<Payout />

@@ -19,6 +19,7 @@ import {
 	type ArchiveSummary,
 } from "@/lib/photographer-api";
 import styles from "./archive-roll.module.css";
+import { RollImageAnalysis } from "./roll-image-analysis";
 
 const NOT_PHOTOGRAPHER_TITLE = "Khu vực này chỉ dành cho tài khoản Photographer.";
 
@@ -290,6 +291,8 @@ export function PhotographerArchiveDetail({ archiveRollId }: { archiveRollId: nu
 					/>
 				)}
 			</section>
+
+			<RollImageAnalysis roll={roll} />
 
 			<MediaLightboxDialog
 				items={roll.previews.map((preview) => ({

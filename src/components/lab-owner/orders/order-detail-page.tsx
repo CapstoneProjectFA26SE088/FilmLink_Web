@@ -27,6 +27,7 @@ import {
 	formatScanProfileSummary,
 } from "@/lib/scan-print-profile";
 import { scheduleConfirmationBody } from "./schedule-confirmation";
+import { OrderProgressPanel } from "./order-progress-panel";
 import { RejectOrderDialog } from "./reject-order-dialog";
 import { ScheduleProposalPanel } from "./schedule-proposal-panel";
 import { useCatalogNames } from "./use-catalog-names";
@@ -385,6 +386,7 @@ export function OrderDetailPage({ orderId }: { orderId: string }) {
 				{!scheduleChangesLoading && scheduleChanges.length > 0 && <div className={styles.tableWrap}><table className={styles.table}><caption className="sr-only">Lịch thay đổi ngày hẹn trả của đơn</caption><thead><tr><th scope="col">Phiếu</th><th scope="col">Ngày hẹn cũ → mới</th><th scope="col">Hạn phản hồi</th><th scope="col">Trạng thái</th><th scope="col">Khách phản hồi</th></tr></thead><tbody>{scheduleChanges.map((change) => <tr key={change.id}><td>#{change.id}</td><td>{formatDate(change.oldPromisedAt)} → {formatDate(change.newPromisedAt)}</td><td>{change.requiresResponse ? formatDate(change.responseDueAt) : "—"}</td><td>{responseLabel(change)}</td><td>{change.respondedAt ? <>{formatDate(change.respondedAt)}{change.customerNote ? <><br /><small>{change.customerNote}</small></> : null}</> : "—"}</td></tr>)}</tbody></table></div>}
 				{!scheduleChangesLoading && !scheduleChangesError && scheduleChanges.length === 0 && <p className={styles.empty}>Chưa có phiếu đổi lịch liên quan.</p>}
 			</article>
+			<OrderProgressPanel orderId={order.id} refreshKey={`${order.status}-${order.stages.length}-${order.handovers.length}`} />
 			<article className={styles.panel}><div className={styles.panelHeader}><h2>Tiến trình xử lý</h2></div><ol className={styles.timeline}>{order.stages.length ? order.stages.map((item, index) => <li className={`${styles.timelineStep} ${styles.timelineStepActive}`} key={item.id ?? index}><span className={styles.timelineDot} aria-hidden="true" />{stageLabel(item.stage)}<small>{formatDate(item.recordedAt ?? item.createdAt)}</small></li>) : <li className={styles.empty}>Chưa có công đoạn nào được ghi nhận.</li>}</ol></article>
 			<article className={styles.panel}><div className={styles.panelHeader}><h2>Lịch sử bàn giao</h2></div><div className={styles.detailBody}>{order.handovers.length ? order.handovers.map((handover) => <div className={styles.notice} key={handover.id}><div><strong>{handoverPointLabel(handover.handoverPoint)}</strong><br /><span>{handover.rollCount} cuộn · {formatDate(handover.occurredAt)} · {handover.performedByName}</span>{handover.note && <><br /><span>{handover.note}</span></>}{handover.photos.length > 0 && <MediaThumbnailGallery items={handover.photos.map((photo) => ({ key: photo.id, src: safeHttpUrl(photo.url), alt: `Ảnh bàn giao ${photo.displayOrder}`, title: `Ảnh bàn giao ${photo.displayOrder}` }))} />}</div></div>) : <p className={styles.empty}>Chưa có bàn giao.</p>}</div></article>
 		</aside></section>

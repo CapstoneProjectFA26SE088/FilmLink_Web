@@ -1,9 +1,11 @@
 "use client";
 
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { MapPin, Star } from "lucide-react";
+import { Skeleton } from "@/components/ui/skeleton";
 import { formatMoney } from "@/lib/format";
-import { photographerApi } from "@/lib/photographer-api";
+import { errorMessage, photographerApi } from "@/lib/photographer-api";
 
 const RADIUS_KM = 10;
 
@@ -61,6 +63,7 @@ export function LabRecommendationStrip({
 							? "Dựa trên vị trí, bộ lọc đang chọn và đánh giá của photographer khác."
 							: "Dựa trên bộ lọc đang chọn và đánh giá của photographer khác."}
 				</p>
+				<RecommendationCriteria />
 			</div>
 
 			{!data ? (
@@ -112,5 +115,47 @@ export function LabRecommendationStrip({
 
 			{data?.fallback ? <p className="lf-strip__foot">Lý do gợi ý được tạo tự động.</p> : null}
 		</section>
+	);
+}
+
+/** UC18: explains how the suggestions are scored; static content, loaded only when opened. */
+function RecommendationCriteria() {
+	const [open, setOpen] = useState(false);
+	const criteria = useQuery({
+		queryKey: ["ai", "lab-recommendation-criteria"],
+		queryFn: () => photographerApi.labRecommendationCriteria(),
+		enabled: open,
+		staleTime: Infinity,
+	});
+	const data = criteria.data;
+
+	return (
+		<details className="mt-2 text-sm" onToggle={(event) => setOpen(event.currentTarget.open)}>
+			<summary className="w-fit cursor-pointer text-[color:var(--lf-film-ink)] underline underline-offset-4">
+				Gợi ý dựa trên những gì?
+			</summary>
+			<div className="mt-2 grid gap-2 rounded-lg border border-border bg-surface p-3 text-foreground">
+				{criteria.isError ? (
+					<p className="text-destructive">{errorMessage(criteria.error)}</p>
+				) : !data ? (
+					<Skeleton className="h-16 w-full" />
+				) : (
+					<>
+						<ul className="grid gap-1.5">
+							{data.criteria.map((item, index) => (
+								<li key={item.code ?? index}>
+									<strong>{item.label ?? item.code}</strong>
+									{item.weight != null ? <span className="text-muted-foreground"> · trọng số {Math.round(item.weight)}%</span> : null}
+									{item.description ? <p className="text-muted-foreground">{item.description}</p> : null}
+								</li>
+							))}
+						</ul>
+						{data.missingLocationRule ? <p className="text-muted-foreground">{data.missingLocationRule}</p> : null}
+						{data.neutralRule ? <p className="text-muted-foreground">{data.neutralRule}</p> : null}
+						{data.aiRole ? <p className="text-muted-foreground">{data.aiRole}</p> : null}
+					</>
+				)}
+			</div>
+		</details>
 	);
 }

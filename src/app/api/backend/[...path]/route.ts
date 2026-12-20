@@ -49,6 +49,22 @@ type ConsignmentUpload = "condition-report" | "handover"
 
 const MAX_CONSIGNMENT_PHOTOS = 20
 
+type CommunityUpload = { photoKey: "photos" | "images"; minPhotos: number; maxPhotos: number; label: string }
+
+/** Review and feed uploads: a JSON `data` part plus JPG/PNG photos, at most 10 MB each. */
+function communityUploadFor(method: string, path: string): CommunityUpload | null {
+  if (method === "POST" && /^orders\/\d+\/review$/.test(path)) {
+    return { photoKey: "photos", minPhotos: 0, maxPhotos: 5, label: "Ảnh đánh giá" }
+  }
+  if (method === "PUT" && /^reviews\/\d+$/.test(path)) {
+    return { photoKey: "photos", minPhotos: 0, maxPhotos: 5, label: "Ảnh đánh giá" }
+  }
+  if (method === "POST" && path === "feed/posts") {
+    return { photoKey: "images", minPhotos: 1, maxPhotos: 10, label: "Ảnh bài đăng" }
+  }
+  return null
+}
+
 function consignmentUploadFor(path: string): ConsignmentUpload | null {
   if (/^lab\/consignments\/items\/\d+\/condition-report$/.test(path)) return "condition-report"
   if (/^lab\/consignments\/sales\/\d+\/handover$/.test(path)) return "handover"
@@ -229,6 +245,35 @@ async function prepareConsignmentMultipart(request: NextRequest, action: Consign
   return incoming
 }
 
+async function prepareCommunityMultipart(request: NextRequest, upload: CommunityUpload) {
+  const maxBytes = upload.maxPhotos * MAX_LAB_IMAGE_BYTES + 1024 * 1024
+  const incoming = await readBoundedFormData(
+    request,
+    maxBytes,
+    "Yêu cầu tải ảnh phải dùng multipart/form-data.",
+    `Tổng dung lượng tải lên không được vượt quá ${Math.round(maxBytes / 1024 / 1024)} MB.`,
+    "Dữ liệu tải lên không hợp lệ."
+  )
+  if (incoming instanceof NextResponse) return incoming
+
+  if ([...incoming.keys()].some((key) => key !== "data" && key !== upload.photoKey)) {
+    return uploadError("Trường dữ liệu tải lên không hợp lệ.")
+  }
+  const jsonPart = await readJsonDataPart(incoming)
+  if (!jsonPart.ok) return jsonPart.response
+
+  const photos = incoming.getAll(upload.photoKey)
+  if (
+    photos.length < upload.minPhotos
+    || photos.length > upload.maxPhotos
+    || (await hasInvalidFiles(photos, MAX_LAB_IMAGE_BYTES, HANDOVER_IMAGE_TYPES))
+  ) {
+    const range = upload.minPhotos > 0 ? `${upload.minPhotos}–${upload.maxPhotos}` : `tối đa ${upload.maxPhotos}`
+    return uploadError(`${upload.label}: ${range} ảnh JPG/PNG, mỗi ảnh tối đa 10 MB.`)
+  }
+  return incoming
+}
+
 async function prepareSimulationMultipart(request: NextRequest) {
   const maxBytes = MAX_LAB_IMAGE_BYTES + 64 * 1024
   const incoming = await readBoundedFormData(
@@ -380,7 +425,12 @@ async function proxy(request: NextRequest, context: RouteContext) {
     const backendPath = path.join("/")
     const orderUpload = method === "POST" ? orderUploadFor(backendPath) : null
     const consignmentUpload = method === "POST" ? consignmentUploadFor(backendPath) : null
-    if (orderUpload) {
+    const communityUpload = communityUploadFor(method, backendPath)
+    if (communityUpload) {
+      const prepared = await prepareCommunityMultipart(request, communityUpload)
+      if (prepared instanceof NextResponse) return prepared
+      body = prepared
+    } else if (orderUpload) {
       const prepared = await prepareOrderMultipart(request, orderUpload)
       if (prepared instanceof NextResponse) return prepared
       body = prepared

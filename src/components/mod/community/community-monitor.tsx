@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { Activity, Info, MessageCircle, ShoppingBag, Star, UsersRound } from "lucide-react";
-import { reportFixtures, readModerationReports, type ModerationReport, type ReportTarget } from "@/components/mod/data/moderation-demo";
+import Link from "next/link";
+import { useQueries } from "@tanstack/react-query";
+import { Activity, MessageCircle, ShoppingBag, Star, UsersRound } from "lucide-react";
+import { moderationApi, moderationQueryKeys } from "@/lib/moderation-api";
 import styles from "../moderator-workspace.module.css";
 
-const monitoredTypes: { type: ReportTarget; label: string; description: string; icon: typeof UsersRound }[] = [
+const monitoredTypes: { type: string; label: string; description: string; icon: typeof UsersRound }[] = [
 	{ type: "PHOTO_FEED_POST", label: "Bài viết Photo Feed", description: "Bài chia sẻ hình ảnh và câu chuyện nhiếp ảnh phim.", icon: UsersRound },
 	{ type: "PHOTO_FEED_COMMENT", label: "Bình luận Photo Feed", description: "Trao đổi và phản hồi trong cộng đồng.", icon: MessageCircle },
 	{ type: "FORUM_THREAD", label: "Chủ đề forum", description: "Câu hỏi, thảo luận và kinh nghiệm chụp phim.", icon: Activity },
@@ -14,30 +15,63 @@ const monitoredTypes: { type: ReportTarget; label: string; description: string; 
 	{ type: "CONSIGNMENT_LISTING", label: "Tin ký gửi", description: "Sản phẩm được đăng bán trong chợ ký gửi.", icon: ShoppingBag },
 ];
 
+/** Moderation overview: how many items of each content type currently have open reports. */
 export function CommunityMonitor() {
-	const [reports, setReports] = useState<ModerationReport[]>(reportFixtures);
-	useEffect(() => setReports(readModerationReports()), []);
-	const openReports = reports.filter((report) => report.status === "OPEN");
-	const resolved = reports.filter((report) => report.status !== "OPEN").sort((a, b) => (b.handledAt || "").localeCompare(a.handledAt || ""));
+	const counts = useQueries({
+		queries: monitoredTypes.map(({ type }) => {
+			const params = { targetType: type, page: 0, minReports: 1 };
+			return {
+				queryKey: moderationQueryKeys.queue(params),
+				queryFn: () => moderationApi.queue(params),
+			};
+		}),
+	});
+	const total = counts.reduce((sum, query) => sum + (query.data?.totalElements ?? 0), 0);
+	const loading = counts.some((query) => query.isPending);
+	const failed = counts.some((query) => query.isError);
+
 	return (
 		<main className={styles.page}>
-			<header className={styles.heading}><div><p className={styles.eyebrow}>Kiểm duyệt · Cộng đồng</p><h1>Theo dõi cộng đồng</h1><p>Tổng quan các nhóm nội dung được kiểm duyệt và hoạt động xử lý gần đây.</p></div></header>
-			<p className={styles.note}><Info aria-hidden="true" /> Đây là màn giám sát kiểm duyệt, không phải Photo Feed dành cho thành viên. Dữ liệu hiện lấy từ fixture trong phiên demo.</p>
+			<header className={styles.heading}>
+				<div>
+					<p className={styles.eyebrow}>Kiểm duyệt · Cộng đồng</p>
+					<h1>Theo dõi cộng đồng</h1>
+					<p>Số nội dung đang có báo cáo mở theo từng nhóm nội dung.</p>
+				</div>
+			</header>
+			{failed ? <p className={styles.error} role="alert">Một số nhóm chưa tải được số liệu. Vui lòng tải lại trang.</p> : null}
 			<section className={styles.metrics} aria-label="Tình hình kiểm duyệt cộng đồng">
-				<div className={styles.metric}><span>Báo cáo đang mở</span><strong>{openReports.length}</strong><small>Cần được Mod xem xét</small></div>
-				<div className={styles.metric}><span>Đã có quyết định</span><strong>{resolved.length}</strong><small>Trong dữ liệu phiên hiện tại</small></div>
-				<div className={styles.metric}><span>Nhóm nội dung theo dõi</span><strong>{monitoredTypes.length}</strong><small>Căn cứ các loại target trong schema</small></div>
+				<div className={styles.metric}>
+					<span>Nội dung đang bị báo cáo</span>
+					<strong>{loading ? "–" : total}</strong>
+					<small>Cần được Mod xem xét</small>
+				</div>
+				<div className={styles.metric}>
+					<span>Nhóm nội dung theo dõi</span>
+					<strong>{monitoredTypes.length}</strong>
+					<small>Các loại có thể bị báo cáo</small>
+				</div>
 			</section>
 			<section className={styles.panel}>
-				<div className={styles.panelHead}><div><h2>Phạm vi theo dõi</h2><p>Các loại nội dung có thể được gửi báo cáo</p></div><UsersRound aria-hidden="true" /></div>
-				<div className={styles.activityGrid}>{monitoredTypes.map(({ type, label, description, icon: Icon }) => {
-					const count = reports.filter((report) => report.targetType === type).length;
-					return <article className={styles.activityCard} key={type}><Icon aria-hidden="true" className="size-4 text-primary" /><h3>{label}</h3><p>{description}</p><span className={styles.badge}>{count} báo cáo trong fixture</span></article>;
-				})}</div>
-			</section>
-			<section className={styles.panel}>
-				<div className={styles.panelHead}><div><h2>Lịch sử xử lý gần đây</h2><p>Quyết định được ghi nhận trong phiên hiện tại</p></div></div>
-				<div className={styles.panelBody}>{resolved.length ? resolved.map((report) => <div className={styles.historyItem} key={report.id}><strong>{report.targetTitle} · {report.id}</strong><small>{report.decision === "KEEP" ? "Giữ nội dung / đóng báo cáo" : report.decision === "HIDE" ? "Ẩn nội dung" : "Gỡ nội dung"} · {report.handledAt || "Thời gian chưa ghi nhận"} · {report.reason || "Không có lý do"}</small></div>) : <p className={styles.empty}>Chưa có lịch sử xử lý.</p>}</div>
+				<div className={styles.panelHead}>
+					<div><h2>Phạm vi theo dõi</h2><p>Mở hàng đợi báo cáo để xử lý từng nội dung</p></div>
+					<UsersRound aria-hidden="true" />
+				</div>
+				<div className={styles.activityGrid}>
+					{monitoredTypes.map(({ type, label, description, icon: Icon }, index) => (
+						<article className={styles.activityCard} key={type}>
+							<Icon aria-hidden="true" className="size-4 text-primary" />
+							<h3>{label}</h3>
+							<p>{description}</p>
+							<span className={styles.badge}>
+								{counts[index].data ? `${counts[index].data.totalElements} nội dung bị báo cáo` : counts[index].isError ? "Chưa tải được" : "Đang tải…"}
+							</span>
+						</article>
+					))}
+				</div>
+				<div className={styles.formActions}>
+					<Link className="text-link" href="/moderation/reports">Mở hàng đợi báo cáo</Link>
+				</div>
 			</section>
 		</main>
 	);

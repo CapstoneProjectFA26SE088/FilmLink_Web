@@ -10,7 +10,11 @@ export const ALLOWED_BACKEND_PREFIXES = new Set([
   "consignment-listings",
   "consignment-sales",
   "consignments",
+  "content-reports",
   "delivery",
+  "expert-applications",
+  "expert-articles",
+  "feed",
   "film-formats",
   "film-labs",
   "film-processes",
@@ -23,6 +27,7 @@ export const ALLOWED_BACKEND_PREFIXES = new Set([
   "payments",
   "print-sizes",
   "public",
+  "reviews",
   "service-types",
 ])
 

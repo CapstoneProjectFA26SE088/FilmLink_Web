@@ -47,6 +47,7 @@ import { FilmStrip } from "./film-strip";
 import { OrderCancelDialog } from "./order-cancel-dialog";
 import { labAddress, orderHeadline } from "./order-headline";
 import { OrderPaymentPanel } from "./order-payment-panel";
+import { OrderReview } from "./order-review";
 import { ScheduleChangeAnswer } from "./schedule-change-answer";
 import styles from "./orders.module.css";
 
@@ -160,6 +161,8 @@ export function PhotographerOrderDetail({ orderId }: { orderId: number }) {
 							onAnswered={refresh}
 						/>
 					) : null}
+
+					<OrderReview key={order.id} orderId={order.id} status={order.status} />
 
 					<section aria-labelledby="order-rolls-heading">
 						<h2 id="order-rolls-heading">{order.rolls.length} cuộn phim</h2>
