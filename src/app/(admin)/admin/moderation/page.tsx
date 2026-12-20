@@ -1,6 +1,5 @@
-import { AdminQueueScreen } from "@/components/admin/admin-pages";
+import { ModerationPage } from "@/components/admin/pages/moderation-page";
 
 export default function Page() {
-	return <AdminQueueScreen section="moderation" />;
+	return <ModerationPage />;
 }
-

@@ -4,10 +4,19 @@ import dynamic from "next/dynamic";
 import { useCallback, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeft, ArrowRight, Camera, Check, GitCompareArrows, MapPin, RotateCcw, X } from "lucide-react";
+import {
+	ArrowLeft,
+	ArrowRight,
+	Camera,
+	Check,
+	GitCompareArrows,
+	LocateFixed,
+	MapPin,
+	RotateCcw,
+	X,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { LabFilterBar } from "@/components/shared/services/lab-filter-bar";
 import { InlineMessage } from "@/components/shared/feedback/inline-message";
 import { StatePanel } from "@/components/shared/feedback/state-panel";
 import { SignedMediaImage } from "@/components/shared/media/signed-media-image";
@@ -22,17 +31,15 @@ import {
 } from "@/lib/lab-compare";
 import { useUserWorkspace } from "../user-workspace";
 import { LabCompareDialog } from "./lab-compare-dialog";
+import { LabDetail } from "./lab-detail";
+import { LabFinderToolbar } from "./lab-finder-toolbar";
 import { LabRecommendationStrip } from "./lab-recommendation-strip";
-import { FeedPostList } from "@/components/shared/community/feed-post-list";
-import { LabReviews } from "./lab-reviews";
 import {
 	errorMessage,
 	isPhotographerRole,
 	photographerApi,
 	type CatalogItem,
-	type FilmLab,
 	type FilmLabSummary,
-	type ServicePackage,
 } from "@/lib/photographer-api";
 
 export type Catalogs = {
@@ -45,7 +52,7 @@ const NOT_PHOTOGRAPHER_TITLE = "Khu vực này chỉ dành cho tài khoản Phot
 
 function BookingPanelSkeleton() {
 	return (
-		<section className="service-booking-page space-y-4" aria-busy="true" aria-label="Đang tải biểu mẫu đặt dịch vụ">
+		<section className="space-y-4 py-5" aria-busy="true" aria-label="Đang tải biểu mẫu đặt dịch vụ">
 			<Skeleton className="h-9 w-44" />
 			<Skeleton className="h-8 w-64" />
 			<div className="grid gap-6 md:grid-cols-[1fr_20rem]">
@@ -81,24 +88,40 @@ export function PhotographerServices({ initialCatalogs }: { initialCatalogs?: Ca
 	const page = Math.max(0, Number.parseInt(searchParams.get("page") ?? "0", 10) || 0);
 	const compareIds = useMemo(() => parseCompareIdsParam(searchParams.get("compare")), [searchParams]);
 	const selectedLabId = parseOptionalPositiveId(searchParams.get("lab"));
+	const bookingPackageId = parseOptionalPositiveId(searchParams.get("package"));
 
 	const [coordinates, setCoordinates] = useState<{ lat: number; lng: number } | null>(null);
 	const [compareOpen, setCompareOpen] = useState(false);
-	const [bookingPackage, setBookingPackage] = useState<ServicePackage | null>(null);
 	const [notice, setNotice] = useState<string | null>(null);
 
 	const sort = rawSort === "distance" && coordinates ? "distance" : "price";
 	const canAccess = accountLoaded && isPhotographerRole(account?.role);
 
 	const updateSearchParams = useCallback(
-		(mutator: (next: URLSearchParams) => void) => {
+		(mutator: (next: URLSearchParams) => void, history: "replace" | "push" = "replace") => {
 			const next = new URLSearchParams(searchParams.toString());
 			mutator(next);
 			const qs = next.toString();
-			router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+			router[history](qs ? `${pathname}?${qs}` : pathname, { scroll: false });
 		},
 		[pathname, router, searchParams],
 	);
+
+	/** Mỗi bước (lab, gói) là một mục lịch sử để nút Quay lại của trình duyệt lùi đúng một bước. */
+	function openLab(labId: number, packageId?: number) {
+		updateSearchParams((next) => {
+			next.set("lab", String(labId));
+			if (packageId) next.set("package", String(packageId));
+			else next.delete("package");
+		}, "push");
+	}
+
+	function closeLab() {
+		updateSearchParams((next) => {
+			next.delete("lab");
+			next.delete("package");
+		});
+	}
 
 	const catalogsQuery = useQuery({
 		queryKey: ["photographer", "catalogs"],
@@ -166,13 +189,11 @@ export function PhotographerServices({ initialCatalogs }: { initialCatalogs?: Ca
 	if (selectedLabId !== null) {
 		if (selectedLabQuery.isLoading) {
 			return (
-				<section className="subpage-section space-y-4">
+				<section className="lab-finder lf-detail">
 					<Button
 						variant="ghost"
-						onClick={() => {
-							setBookingPackage(null);
-							updateSearchParams((next) => next.delete("lab"));
-						}}
+						className="lf-back"
+						onClick={closeLab}
 					>
 						<ArrowLeft data-icon="inline-start" /> Danh sách Film Lab
 					</Button>
@@ -182,13 +203,11 @@ export function PhotographerServices({ initialCatalogs }: { initialCatalogs?: Ca
 		}
 		if (selectedLabQuery.error || !selectedLab) {
 			return (
-				<section className="subpage-section space-y-4">
+				<section className="lab-finder lf-detail">
 					<Button
 						variant="ghost"
-						onClick={() => {
-							setBookingPackage(null);
-							updateSearchParams((next) => next.delete("lab"));
-						}}
+						className="lf-back"
+						onClick={closeLab}
 					>
 						<ArrowLeft data-icon="inline-start" /> Danh sách Film Lab
 					</Button>
@@ -201,6 +220,7 @@ export function PhotographerServices({ initialCatalogs }: { initialCatalogs?: Ca
 				</section>
 			);
 		}
+		const bookingPackage = selectedLab.packages.find((pkg) => pkg.id === bookingPackageId);
 		if (bookingPackage) {
 			return (
 				<PhotographerBookingPanel
@@ -208,18 +228,15 @@ export function PhotographerServices({ initialCatalogs }: { initialCatalogs?: Ca
 					lab={selectedLab}
 					initialPackage={bookingPackage}
 					phone={account?.phoneNumber}
-					onBack={() => setBookingPackage(null)}
+					onBack={() => updateSearchParams((next) => next.delete("package"))}
 				/>
 			);
 		}
 		return (
 			<LabDetail
 				lab={selectedLab}
-				onBack={() => {
-					setBookingPackage(null);
-					updateSearchParams((next) => next.delete("lab"));
-				}}
-				onBook={setBookingPackage}
+				onBack={closeLab}
+				onBook={(pkg) => openLab(selectedLab.id, pkg.id)}
 			/>
 		);
 	}
@@ -281,25 +298,31 @@ export function PhotographerServices({ initialCatalogs }: { initialCatalogs?: Ca
 	const hasFilters = Boolean(queryText.trim() || filmProcessId || filmFormatId || serviceTypeId);
 	const loading = labsQuery.isLoading;
 	const error = labsQuery.error ? errorMessage(labsQuery.error) : null;
+	const paginated = page > 0 || hasNext;
 
 	return (
-		<section className="subpage-section film-lab-discovery pb-28">
-			<p className="eyebrow photographer-eyebrow">Đặt dịch vụ · Khám phá Film Lab</p>
-			<div className="subpage-title-row">
+		<section className="lab-finder pb-28">
+			<header className="lf-header">
 				<div>
 					<h1>Tìm Film Lab phù hợp</h1>
-					<p>Tìm kiếm, lọc gói dịch vụ và so sánh song song 2–3 lab trước khi đặt đơn.</p>
+					<p>
+						Lọc theo quy trình tráng và khổ phim, chọn 2 đến 3 lab để so sánh giá và thời gian trả trước
+						khi gửi cuộn.
+					</p>
 				</div>
-				<span
-					role="status"
-					className="!box-border inline-flex items-center rounded-full bg-accent px-3.5 py-1.5 font-mono text-xs font-medium text-accent-foreground tabular-nums"
+				<Button
+					type="button"
+					variant="outline"
+					onClick={requestLocation}
+					aria-pressed={Boolean(coordinates)}
+					className="lf-locate"
 				>
-					{visibleLabs.length} lab hiển thị
-				</span>
-			</div>
+					<LocateFixed aria-hidden="true" />
+					{coordinates ? "Đang dùng vị trí của bạn" : "Tìm lab gần tôi"}
+				</Button>
+			</header>
 
-			<LabFilterBar
-				ariaLabel="Bộ lọc tìm Film Lab"
+			<LabFinderToolbar
 				processes={catalogs?.processes || []}
 				formats={catalogs?.formats || []}
 				serviceTypes={catalogs?.serviceTypes || []}
@@ -307,19 +330,13 @@ export function PhotographerServices({ initialCatalogs }: { initialCatalogs?: Ca
 				formatValue={filmFormatId}
 				serviceTypeValue={serviceTypeId}
 				sortValue={sort}
-				canSortByDistance={Boolean(coordinates)}
-				onProcessChange={(value) => updateFilterParam("process", value)}
-				onFormatChange={(value) => updateFilterParam("format", value)}
-				onServiceTypeChange={(value) => updateFilterParam("type", value)}
-				onSortChange={(value) => updateFilterParam("sort", value)}
-				onUseLocation={requestLocation}
-				locationLabel="Dùng vị trí"
 				searchValue={queryText}
-				onSearchChange={(value) => updateFilterParam("q", value)}
+				canSortByDistance={Boolean(coordinates)}
+				onChange={updateFilterParam}
 			/>
 
 			{notice ? (
-				<InlineMessage tone="warning" className="photographer-message">
+				<InlineMessage tone="warning" className="mt-4">
 					{notice}
 				</InlineMessage>
 			) : null}
@@ -329,14 +346,29 @@ export function PhotographerServices({ initialCatalogs }: { initialCatalogs?: Ca
 					coordinates={coordinates}
 					filmFormatId={parseOptionalPositiveId(filmFormatId)}
 					filmProcessId={parseOptionalPositiveId(filmProcessId)}
-					onOpenLab={(labId) => {
-						setBookingPackage(null);
-						updateSearchParams((next) => next.set("lab", String(labId)));
-					}}
+					onOpenLab={openLab}
 				/>
 			) : null}
 
-			<div className="photographer-list-region" aria-busy={loading}>
+			<div className="lf-results-bar">
+				<div>
+					<h2 role="status" className="tabular-nums">
+						{loading ? "Đang tìm Film Lab…" : `${visibleLabs.length} Film Lab`}
+					</h2>
+					<p>
+						{sort === "distance" ? "Xếp theo khoảng cách, gần bạn nhất trước" : "Xếp theo giá, rẻ nhất trước"}
+						{paginated ? `, trang ${page + 1}` : ""}
+					</p>
+				</div>
+				{hasFilters ? (
+					<Button type="button" variant="ghost" size="sm" onClick={resetAllFilters} className="lf-reset">
+						<RotateCcw aria-hidden="true" />
+						Xoá bộ lọc
+					</Button>
+				) : null}
+			</div>
+
+			<div aria-busy={loading}>
 				{error ? (
 					<StatePanel
 						variant="error"
@@ -345,45 +377,34 @@ export function PhotographerServices({ initialCatalogs }: { initialCatalogs?: Ca
 						onRetry={() => void labsQuery.refetch()}
 					/>
 				) : loading ? (
-					<div
-						className="grid grid-cols-1 gap-6 md:grid-cols-2"
-						aria-label="Đang tải danh sách Film Lab"
-					>
-						{[0, 1, 2, 3].map((index) => (
-							<div
-								key={index}
-								className="!box-border overflow-hidden rounded-2xl border border-border bg-surface"
-							>
-								<Skeleton className="h-44 w-full rounded-none" />
-								<div className="flex flex-col gap-3 p-5">
-									<Skeleton className="h-6 w-2/3" />
-									<Skeleton className="h-4 w-full" />
-									<div className="mt-2 flex items-center justify-between border-t border-border pt-3.5">
-										<Skeleton className="h-5 w-28" />
-										<div className="flex items-center gap-2">
-											<Skeleton className="h-8 w-24 rounded-full" />
-											<Skeleton className="h-8 w-24 rounded-full" />
-										</div>
-									</div>
+					<div className="lf-grid" aria-label="Đang tải danh sách Film Lab">
+						{[0, 1, 2].map((index) => (
+							<div key={index} className="lf-print" aria-hidden="true">
+								<Skeleton className="lf-print__photo rounded-[2px]" />
+								<div className="lf-print__body">
+									<Skeleton className="h-5 w-2/3" />
+									<Skeleton className="mt-2 h-4 w-full" />
+								</div>
+								<div className="lf-print__foot">
+									<Skeleton className="h-5 w-24" />
+									<Skeleton className="h-9 w-24 rounded-full" />
 								</div>
 							</div>
 						))}
 					</div>
 				) : visibleLabs.length ? (
-					<div className="grid grid-cols-1 items-stretch gap-6 md:grid-cols-2">
+					<ul className="lf-grid">
 						{visibleLabs.map((lab) => (
-							<LabCard
-								key={lab.id}
-								lab={lab}
-								compared={compareIds.includes(lab.id)}
-								onToggleCompare={() => handleToggleCompare(lab.id)}
-								onOpen={() => {
-									setBookingPackage(null);
-									updateSearchParams((next) => next.set("lab", String(lab.id)));
-								}}
-							/>
+							<li key={lab.id}>
+								<LabCard
+									lab={lab}
+									compared={compareIds.includes(lab.id)}
+									onToggleCompare={() => handleToggleCompare(lab.id)}
+									onOpen={() => openLab(lab.id)}
+								/>
+							</li>
 						))}
-					</div>
+					</ul>
 				) : (
 					<StatePanel
 						variant="empty"
@@ -411,83 +432,77 @@ export function PhotographerServices({ initialCatalogs }: { initialCatalogs?: Ca
 				)}
 			</div>
 
-			<div className="photographer-pagination">
-				<Button
-					variant="outline"
-					disabled={page === 0 || loading}
-					onClick={() =>
-						updateSearchParams((next) => {
-							const prevPage = page - 1;
-							if (prevPage > 0) next.set("page", String(prevPage));
-							else next.delete("page");
-						})
-					}
-				>
-					Trang trước
-				</Button>
-				<span className="tabular-nums">Trang {page + 1}</span>
-				<Button
-					variant="outline"
-					disabled={!hasNext || loading}
-					onClick={() => updateSearchParams((next) => next.set("page", String(page + 1)))}
-				>
-					Trang sau
-				</Button>
-			</div>
+			{paginated ? (
+				<nav aria-label="Phân trang Film Lab" className="lf-pagination">
+					<Button
+						variant="outline"
+						disabled={page === 0 || loading}
+						onClick={() =>
+							updateSearchParams((next) => {
+								const prevPage = page - 1;
+								if (prevPage > 0) next.set("page", String(prevPage));
+								else next.delete("page");
+							})
+						}
+					>
+						<ArrowLeft data-icon="inline-start" aria-hidden="true" />
+						Trang trước
+					</Button>
+					<span className="tabular-nums">Trang {page + 1}</span>
+					<Button
+						variant="outline"
+						disabled={!hasNext || loading}
+						onClick={() => updateSearchParams((next) => next.set("page", String(page + 1)))}
+					>
+						Trang sau
+						<ArrowRight data-icon="inline-end" aria-hidden="true" />
+					</Button>
+				</nav>
+			) : null}
 
 			{compareIds.length > 0 ? (
-				<aside
-					aria-label="Thanh so sánh Film Lab"
-					className="!box-border fixed bottom-5 max-[760px]:bottom-20 left-1/2 z-40 flex w-[calc(100%-2rem)] max-w-[920px] -translate-x-1/2 flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-surface/95 px-5 py-3 shadow-xl backdrop-blur-md sm:rounded-full"
-				>
-					<div className="flex min-w-0 flex-wrap items-center gap-2">
-						<span className="inline-flex items-center gap-1.5 text-sm font-medium text-foreground tabular-nums">
-							<GitCompareArrows className="size-4 text-primary" aria-hidden="true" />
-							So sánh ({compareIds.length}/{MAX_COMPARE_LABS})
+				<aside aria-label="Thanh so sánh Film Lab" className="lf-compare-bar">
+					<div className="lf-compare-bar__picked">
+						<span className="lf-compare-bar__count tabular-nums">
+							Đã chọn {compareIds.length}/{MAX_COMPARE_LABS} lab
 						</span>
 						{compareIds.map((id) => {
 							const labLabel = summariesById.get(id)?.labName ?? `Lab #${id}`;
 							return (
-								<span
-									key={id}
-									className="!box-border inline-flex items-center gap-1.5 rounded-full border border-border bg-surface-muted px-3 py-1 text-xs font-medium text-foreground"
-								>
-									<span className="max-w-44 truncate">{labLabel}</span>
+								<span key={id} className="lf-compare-chip">
+									<span>{labLabel}</span>
 									<button
 										type="button"
 										aria-label={`Bỏ ${labLabel} khỏi so sánh`}
 										onClick={() => handleToggleCompare(id)}
-										className="inline-flex size-4 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-surface-hover hover:text-foreground"
 									>
-										<X className="size-3" aria-hidden="true" />
+										<X aria-hidden="true" />
 									</button>
 								</span>
 							);
 						})}
 					</div>
-					<div className="flex items-center gap-2">
-						<Button
+					<div className="lf-compare-bar__actions">
+						<button
 							type="button"
-							variant="ghost"
-							size="sm"
-							className="!h-9 !rounded-full !px-3.5 text-muted-foreground hover:text-foreground"
+							className="lf-compare-bar__clear"
 							onClick={() => {
 								setCompareOpen(false);
 								updateSearchParams((next) => next.delete("compare"));
 							}}
 						>
-							Xoá chọn
-						</Button>
+							Bỏ chọn tất cả
+						</button>
 						<Button
 							type="button"
 							size="sm"
-							className="!box-border !h-9 !rounded-full !px-5 font-medium"
+							className="lf-compare-bar__go"
 							disabled={compareIds.length < MIN_COMPARE_LABS}
 							onClick={() => setCompareOpen(true)}
 						>
 							{compareIds.length < MIN_COMPARE_LABS
-								? `Chọn thêm ${MIN_COMPARE_LABS - compareIds.length} lab`
-								: "So sánh ngay"}
+								? `Chọn thêm ${MIN_COMPARE_LABS - compareIds.length} lab để so sánh`
+								: `So sánh ${compareIds.length} lab`}
 						</Button>
 					</div>
 				</aside>
@@ -507,32 +522,32 @@ export function PhotographerServices({ initialCatalogs }: { initialCatalogs?: Ca
 				onRemoveLab={handleToggleCompare}
 				onOpenLab={(labId) => {
 					setCompareOpen(false);
-					setBookingPackage(null);
-					updateSearchParams((next) => next.set("lab", String(labId)));
+					openLab(labId);
 				}}
 				onBookLab={(lab, preferredPackage) => {
 					setCompareOpen(false);
-					setBookingPackage(preferredPackage);
-					updateSearchParams((next) => next.set("lab", String(lab.id)));
+					openLab(lab.id, preferredPackage?.id);
 				}}
 			/>
 		</section>
 	);
 }
 
-function LabCoverFallback() {
+function LabCoverFallback({ name }: { name: string }) {
+	const monogram = name.trim().slice(0, 2).toUpperCase() || "FL";
 	return (
-		<div
-			aria-hidden="true"
-			className="flex size-full items-center justify-center bg-gradient-to-br from-surface-muted via-surface-hover to-accent/50 text-muted-foreground/60"
-		>
-			<div className="flex size-14 items-center justify-center rounded-2xl border border-border/70 bg-surface/75 backdrop-blur-xs">
-				<Camera className="size-6" />
-			</div>
+		<div aria-hidden="true" className="lf-cover-fallback">
+			<Camera />
+			<span>{monogram}</span>
 		</div>
 	);
 }
 
+function formatKm(value: number) {
+	return value.toLocaleString("vi-VN", { maximumFractionDigits: 1 });
+}
+
+/** Thẻ lab trình bày như một tấm ảnh in: viền giấy, ảnh 3:2 của khổ 35mm, chú thích bên dưới. */
 function LabCard({
 	lab,
 	compared,
@@ -545,191 +560,48 @@ function LabCard({
 	onOpen: () => void;
 }) {
 	const address = [lab.addressLine, lab.district, lab.province].filter(Boolean).join(", ");
-	const monogram = lab.labName.trim().slice(0, 2).toUpperCase() || "FL";
 
 	return (
-		<article
-			className={
-				compared
-					? "!box-border flex h-full flex-col overflow-hidden rounded-2xl border-2 border-primary bg-surface shadow-sm transition-colors"
-					: "!box-border flex h-full flex-col overflow-hidden rounded-2xl border border-border bg-surface transition-colors hover:border-border-strong"
-			}
-		>
-			<div className="relative h-44 overflow-hidden bg-surface-muted">
+		<article className="lf-print" data-compared={compared || undefined}>
+			<button type="button" className="lf-print__photo" onClick={onOpen} tabIndex={-1} aria-hidden="true">
 				<SignedMediaImage
 					src={lab.coverImageUrl}
-					alt={lab.labName}
-					className="absolute inset-0 z-0"
-					sizes="(max-width: 760px) 100vw, 50vw"
-					fallback={<LabCoverFallback />}
+					alt=""
+					decorative
+					sizes="(max-width: 760px) 100vw, 360px"
+					fallback={<LabCoverFallback name={lab.labName} />}
 				/>
-				<span
-					aria-hidden="true"
-					className="!box-border absolute top-3 left-3 z-10 flex size-9 items-center justify-center rounded-lg bg-foreground/80 font-mono text-xs font-semibold text-background backdrop-blur-xs"
-				>
-					{monogram}
-				</span>
-				{lab.distanceKm != null ? (
-					<span className="!box-border absolute top-3 right-3 z-10 inline-flex items-center rounded-full border border-border/70 bg-surface/90 px-2.5 py-1 font-mono text-xs font-medium text-foreground tabular-nums backdrop-blur-xs">
-						{lab.distanceKm.toLocaleString("vi-VN", { maximumFractionDigits: 1 })} km
-					</span>
-				) : null}
+				{lab.distanceKm != null ? <span className="lf-print__distance">{formatKm(lab.distanceKm)} km</span> : null}
+			</button>
+
+			<div className="lf-print__body">
+				<h3>{lab.labName}</h3>
+				<p>
+					<MapPin aria-hidden="true" />
+					<span>{address || "Đang cập nhật địa chỉ"}</span>
+				</p>
 			</div>
 
-			<div className="!box-border flex flex-1 flex-col justify-between gap-4 p-5">
-				<div className="flex flex-col gap-1.5">
-					<h2 className="m-0 text-lg font-semibold tracking-tight text-foreground">{lab.labName}</h2>
-					<div className="flex items-start gap-1.5 text-sm text-muted-foreground">
-						<MapPin className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-						<p className="m-0 leading-snug">{address || "Đang cập nhật địa chỉ"}</p>
-					</div>
-				</div>
-
-				<div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3.5">
-					<span className="whitespace-nowrap font-mono text-sm font-semibold text-primary tabular-nums">
-						Từ {formatMoney(lab.minPriceVnd)}{" "}
-						<span className="font-sans text-xs font-normal text-muted-foreground">/ cuộn</span>
-					</span>
-					<div className="flex items-center gap-2">
-						<Button
-							type="button"
-							size="sm"
-							variant={compared ? "secondary" : "outline"}
-							aria-pressed={compared}
-							aria-label={`So sánh ${lab.labName}`}
-							onClick={onToggleCompare}
-							className={
-								compared
-									? "!box-border !h-8 !rounded-full !border-transparent !bg-accent !px-3.5 !text-accent-foreground hover:!bg-accent/80"
-									: "!box-border !h-8 !rounded-full !px-3.5 hover:!border-primary"
-							}
-						>
-							{compared ? (
-								<Check className="size-3.5" aria-hidden="true" />
-							) : (
-								<GitCompareArrows className="size-3.5" aria-hidden="true" />
-							)}
-							{compared ? "Đã chọn" : "So sánh"}
-						</Button>
-						<Button
-							type="button"
-							size="sm"
-							aria-label={`Xem lab ${lab.labName}`}
-							onClick={onOpen}
-							className="!box-border !h-8 !rounded-full !px-3.5"
-						>
-							Xem lab <ArrowRight data-icon="inline-end" aria-hidden="true" />
-						</Button>
-					</div>
+			<div className="lf-print__foot">
+				<p className="lf-price">
+					<small>Từ</small> <strong>{formatMoney(lab.minPriceVnd)}</strong> <small>/ cuộn</small>
+				</p>
+				<div className="lf-print__actions">
+					<button
+						type="button"
+						className="lf-compare-toggle"
+						aria-pressed={compared}
+						aria-label={compared ? `Bỏ ${lab.labName} khỏi so sánh` : `Thêm ${lab.labName} vào so sánh`}
+						title={compared ? "Bỏ khỏi so sánh" : "Thêm vào so sánh"}
+						onClick={onToggleCompare}
+					>
+						{compared ? <Check aria-hidden="true" /> : <GitCompareArrows aria-hidden="true" />}
+					</button>
+					<Button type="button" size="sm" className="lf-open" onClick={onOpen} aria-label={`Xem lab ${lab.labName}`}>
+						Xem lab
+					</Button>
 				</div>
 			</div>
 		</article>
-	);
-}
-
-function LabDetail({
-	lab,
-	onBack,
-	onBook,
-}: {
-	lab: FilmLab;
-	onBack: () => void;
-	onBook: (pkg: ServicePackage) => void;
-}) {
-	return (
-		<section className="subpage-section film-lab-detail">
-			<Button variant="ghost" onClick={onBack}>
-				<ArrowLeft data-icon="inline-start" /> Danh sách Film Lab
-			</Button>
-			<div className="film-lab-profile">
-				<div className="film-lab-profile__copy">
-					<p className="eyebrow photographer-eyebrow">Hồ sơ Film Lab</p>
-					<h1>{lab.labName}</h1>
-					<div className="film-lab-profile__facts">
-						<span>
-							<MapPin aria-hidden="true" />{" "}
-							{[lab.addressLine, lab.district, lab.province].filter(Boolean).join(", ")}
-						</span>
-					</div>
-					<p>{lab.description || "Lab chưa cập nhật phần giới thiệu."}</p>
-				</div>
-			</div>
-			<div className="film-lab-package-heading">
-				<div>
-					<p className="eyebrow photographer-eyebrow">Gói đang cung cấp</p>
-					<h2>Dịch vụ của {lab.labName}</h2>
-				</div>
-				<span>{lab.packages.length} gói</span>
-			</div>
-			{lab.packages.length === 0 ? (
-				<StatePanel
-					variant="empty"
-					title="Chưa có gói dịch vụ"
-					description="Lab hiện chưa có gói dịch vụ đang bán."
-				/>
-			) : (
-				<div className="film-lab-package-list">
-					{lab.packages.map((pkg) => (
-						<article className="film-lab-package" key={pkg.id}>
-							<div className="film-lab-package__icon">
-								<span>{pkg.filmFormat.displayName}</span>
-							</div>
-							<div className="film-lab-package__main">
-								<h3>{pkg.packageName}</h3>
-								<p>
-									{pkg.serviceType.displayName} · {pkg.filmProcess.displayName} · {pkg.turnaroundDays} ngày
-								</p>
-								<small>
-									{pkg.scanOptions.length
-										? `${pkg.scanOptions.length} lựa chọn scan`
-										: "Không có tuỳ chọn scan"}{" "}
-									· {pkg.pushPullAvailable ? "Có push/pull" : "Không nhận push/pull"}
-								</small>
-							</div>
-							<div className="film-lab-package__price">
-								<strong>{formatMoney(pkg.priceVnd)}</strong>
-								<small>/ cuộn</small>
-							</div>
-							<Button aria-label={`Chọn gói ${pkg.packageName}`} onClick={() => onBook(pkg)}>
-								Chọn gói
-							</Button>
-						</article>
-					))}
-				</div>
-			)}
-			{lab.printPrices?.length ? (
-				<div className="mt-6">
-					<div className="film-lab-package-heading">
-						<div>
-							<p className="eyebrow photographer-eyebrow">Bảng giá in ảnh</p>
-							<h2>In ảnh tại {lab.labName}</h2>
-						</div>
-						<span>{lab.printPrices.length} khổ ảnh</span>
-					</div>
-					<div className="film-lab-package-list">
-						{lab.printPrices.map((size) => (
-							<article className="film-lab-package" key={size.printSizeId}>
-								<div className="film-lab-package__icon">
-									<span>{size.code}</span>
-								</div>
-								<div className="film-lab-package__main">
-									<h3>{size.displayName}</h3>
-									<small>
-										{size.tiers
-											.map((tier) => `Từ ${tier.minQuantity} tấm: ${formatMoney(tier.unitPriceVnd)}`)
-											.join(" · ")}
-									</small>
-								</div>
-							</article>
-						))}
-					</div>
-				</div>
-			) : null}
-			<section className="grid gap-3" aria-labelledby="lab-posts-title">
-				<h2 id="lab-posts-title" className="text-lg font-semibold">Bài đăng của lab</h2>
-				<FeedPostList source={{ kind: "lab", labId: lab.id }} signedIn emptyText="Lab chưa đăng bài nào." />
-			</section>
-			<LabReviews labId={lab.id} labName={lab.labName} />
-		</section>
 	);
 }

@@ -1,4 +1,4 @@
-import { ExpertApplicationsPage } from "@/components/admin/expert-applications-page";
+import { ExpertApplicationsPage } from "@/components/admin/pages/expert-applications-page";
 
 export default function Page() {
 	return <ExpertApplicationsPage />;

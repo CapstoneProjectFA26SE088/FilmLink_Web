@@ -81,13 +81,8 @@ export function OrderReview({ orderId, status }: { orderId: number; status: Orde
 	const review = reviewQuery.data ?? null;
 
 	return (
-		<section className="order-tracking-card" aria-labelledby="order-review-heading">
-			<div className="order-detail-section-heading">
-				<div>
-					<p className="eyebrow photographer-eyebrow">Đánh giá</p>
-					<h2 id="order-review-heading">Đánh giá Film Lab</h2>
-				</div>
-			</div>
+		<section aria-labelledby="order-review-heading">
+			<h2 id="order-review-heading">Đánh giá Film Lab</h2>
 			{reviewQuery.isError ? (
 				<StatePanel
 					variant="error"
@@ -117,7 +112,7 @@ export function OrderReview({ orderId, status }: { orderId: number; status: Orde
 				/>
 			) : (
 				<>
-					{!review ? <p className="order-card-description">Chia sẻ trải nghiệm để giúp photographer khác chọn lab phù hợp.</p> : null}
+					{!review ? <p className="mb-3 text-text-secondary">Chia sẻ trải nghiệm để giúp photographer khác chọn lab phù hợp.</p> : null}
 					<ReviewForm
 						key={review?.id ?? "new"}
 						initial={review}

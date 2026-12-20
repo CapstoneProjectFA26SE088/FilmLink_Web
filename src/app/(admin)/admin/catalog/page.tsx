@@ -1,6 +1,5 @@
-import { MasterDataPage } from "@/components/admin/master-data-page";
+import { CatalogPage } from "@/components/admin/pages/catalog-page";
 
 export default function Page() {
-	return <MasterDataPage />;
+	return <CatalogPage />;
 }
-

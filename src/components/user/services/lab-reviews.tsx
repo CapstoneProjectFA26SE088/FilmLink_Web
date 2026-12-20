@@ -13,7 +13,7 @@ import { errorMessage, photographerApi } from "@/lib/photographer-api";
 const FILTERS = [null, 5, 4, 3, 2, 1] as const;
 
 /** Public reviews of a lab: score summary, star distribution and a filterable list. */
-export function LabReviews({ labId, labName }: { labId: number; labName: string }) {
+export function LabReviews({ labId }: { labId: number }) {
 	const [rating, setRating] = useState<number | null>(null);
 	const [page, setPage] = useState(0);
 
@@ -33,14 +33,8 @@ export function LabReviews({ labId, labName }: { labId: number; labName: string 
 	const total = summary?.reviewCount ?? 0;
 
 	return (
-		<section className="mt-6 grid gap-4" aria-labelledby="lab-reviews-heading">
-			<div className="film-lab-package-heading">
-				<div>
-					<p className="eyebrow photographer-eyebrow">Đánh giá</p>
-					<h2 id="lab-reviews-heading">Photographer nói gì về {labName}</h2>
-				</div>
-				<span>{total} đánh giá</span>
-			</div>
+		<section className="grid gap-4" aria-labelledby="lab-reviews-heading">
+			<h2 id="lab-reviews-heading">{total > 0 ? `${total} đánh giá từ photographer` : "Đánh giá từ photographer"}</h2>
 
 			{summary && total > 0 ? (
 				<div className="grid gap-4 rounded-xl border border-border bg-surface p-4 sm:grid-cols-[auto_1fr]">

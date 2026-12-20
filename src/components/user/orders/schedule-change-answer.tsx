@@ -1,176 +1,127 @@
 "use client";
 
-import { useState } from "react";
-import { ChevronDown } from "lucide-react";
+import { useId, useState } from "react";
+import { InlineMessage } from "@/components/shared/feedback/inline-message";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { InlineMessage } from "@/components/shared/feedback/inline-message";
-import {
-	errorMessage,
-	formatDate,
-	photographerApi,
-	type ScheduleChangeChoice,
-} from "@/lib/photographer-api";
-import {
-	answeredChoice,
-	awaitingCustomerResponse,
-	scheduleChangeStatusLabel,
-	type ScheduleChange,
-} from "@/lib/schedule-change";
+import { formatDate, formatDay } from "@/lib/format";
+import { errorMessage, photographerApi, type ScheduleChangeChoice } from "@/lib/photographer-api";
+import { awaitingCustomerResponse, scheduleChangeStatusLabel, type ScheduleChange } from "@/lib/schedule-change";
+import styles from "./orders.module.css";
 
 const NOTE_MAX = 300;
 
-const CHOICES: {
-	value: ScheduleChangeChoice;
-	label: string;
-	hint?: string;
-	supported: boolean;
-}[] = [
-	{
-		value: "WAIT",
-		label: "Đồng ý chờ",
-		hint: "Tiếp tục giữ đơn theo lịch hẹn mới từ lab.",
-		supported: true,
-	},
-	{
-		value: "CANCEL",
-		label: "Hủy đơn (hoàn 100%)",
-		hint: "Hủy đơn không mất phí phạt khi máy gặp sự cố.",
-		supported: true,
-	},
+const CHOICES: { value: ScheduleChangeChoice; label: string; hint: string; submit: string }[] = [
+	{ value: "WAIT", label: "Đồng ý chờ", hint: "Giữ đơn và nhận phim theo ngày hẹn mới.", submit: "Đồng ý chờ" },
+	{ value: "CANCEL", label: "Hủy đơn", hint: "Được hoàn 100%, không mất phí hủy.", submit: "Hủy đơn và hoàn tiền" },
 ];
 
-function responseLabel(change: ScheduleChange, locallyAnswered: boolean) {
-	if (locallyAnswered && !answeredChoice(change)) return "Đã gửi phản hồi";
-	return scheduleChangeStatusLabel(change, "customer");
+function changeText(change: ScheduleChange) {
+	return change.oldPromisedAt
+		? `Ngày hẹn trả dời từ ${formatDay(change.oldPromisedAt)} sang ${formatDay(change.newPromisedAt)}.`
+		: `Ngày hẹn trả mới là ${formatDay(change.newPromisedAt)}.`;
 }
 
+/** Phiếu dời lịch do sự cố máy: phiếu còn chờ thì trả lời tại chỗ, phiếu cũ chỉ hiện kết quả. */
 export function ScheduleChangeAnswer({
 	orderId,
-	changes = [],
+	changes,
+	answerable,
 	onAnswered,
 }: {
 	orderId: number;
-	changes?: readonly ScheduleChange[];
-	onAnswered?: () => void;
+	changes: readonly ScheduleChange[];
+	answerable: boolean;
+	onAnswered: () => void;
 }) {
+	return changes.map((change) =>
+		answerable && awaitingCustomerResponse(change) ? (
+			<PendingChange key={change.id} orderId={orderId} change={change} onAnswered={onAnswered} />
+		) : (
+			<section key={change.id} className={styles.change} aria-label="Lịch hẹn đã đổi">
+				<h2>Lab đã dời ngày trả phim</h2>
+				<p>{changeText(change)}</p>
+				<p className={styles.quiet}>
+					{scheduleChangeStatusLabel(change, "customer")}
+					{change.respondedAt ? ` lúc ${formatDate(change.respondedAt)}` : ""}.
+					{change.customerNote ? ` Ghi chú của bạn: ${change.customerNote}` : ""}
+				</p>
+			</section>
+		),
+	);
+}
+
+function PendingChange({
+	orderId,
+	change,
+	onAnswered,
+}: {
+	orderId: number;
+	change: ScheduleChange;
+	onAnswered: () => void;
+}) {
+	const headingId = useId();
 	const [choice, setChoice] = useState<ScheduleChangeChoice>("WAIT");
 	const [note, setNote] = useState("");
-	const [pendingId, setPendingId] = useState<number | null>(null);
+	const [pending, setPending] = useState(false);
+	const [answered, setAnswered] = useState(false);
 	const [error, setError] = useState("");
-	const [success, setSuccess] = useState("");
-	const [answered, setAnswered] = useState<Record<number, boolean>>({});
 
-	async function answer(changeId: number) {
-		if (!Number.isInteger(changeId) || changeId <= 0 || pendingId !== null) return;
-		setPendingId(changeId);
+	async function submit() {
+		if (pending || answered) return;
+		setPending(true);
 		setError("");
-		setSuccess("");
 		try {
 			const trimmed = note.trim();
-			await photographerApi.answerScheduleChange(orderId, changeId, {
-				choice,
-				...(trimmed ? { note: trimmed } : {}),
-			});
-			setAnswered((current) => ({ ...current, [changeId]: true }));
-			setSuccess(`Đã gửi phản hồi cho phiếu đổi lịch #${changeId}.`);
-			setNote("");
-			onAnswered?.();
+			await photographerApi.answerScheduleChange(orderId, change.id, { choice, ...(trimmed ? { note: trimmed } : {}) });
+			setAnswered(true);
+			onAnswered();
 		} catch (cause) {
 			setError(errorMessage(cause));
 		} finally {
-			setPendingId(null);
+			setPending(false);
 		}
 	}
 
-	const hasPending = changes.some((change) => !answered[change.id] && awaitingCustomerResponse(change));
-
 	return (
-		<details className="order-tracking-card group" open={changes.length > 0 || undefined}>
-			<summary className="flex cursor-pointer list-none items-center justify-between gap-2 font-semibold">
-				<span>Phiếu đổi lịch do sự cố máy</span>
-				<ChevronDown aria-hidden="true" className="size-4 transition-transform group-open:rotate-180" />
-			</summary>
-			<div className="mt-3 grid gap-3">
-				{changes.length ? (
-					<>
-						{hasPending ? (<>
-						<fieldset className="grid gap-2 border-0 p-0">
-							<legend className="mb-1 text-sm">Lựa chọn phản hồi</legend>
-							{CHOICES.map((item) => (
-								<label key={item.value} className="flex items-start gap-2 text-sm">
-									<input
-										type="radio"
-										name={`schedule-choice-${orderId}`}
-										value={item.value}
-										checked={choice === item.value}
-										disabled={!item.supported || pendingId !== null}
-										onChange={() => setChoice(item.value)}
-										className="mt-1"
-									/>
-									<span className="flex flex-col">
-										<span>{item.label}</span>
-										{item.hint ? <span className="text-xs text-muted-foreground">{item.hint}</span> : null}
-									</span>
-								</label>
-							))}
-						</fieldset>
-						<label className="grid gap-1 text-sm">
-							Ghi chú (tùy chọn, tối đa {NOTE_MAX} ký tự)
-							<Textarea
-								maxLength={NOTE_MAX}
-								value={note}
-								disabled={pendingId !== null}
-								onChange={(event) => setNote(event.target.value)}
-							/>
-						</label>
-						</>) : null}
-						<div className="grid gap-2">
-							{changes.map((change) => {
-								const hasAnswered = Boolean(answered[change.id] || answeredChoice(change));
-								const canRespond = !hasAnswered && awaitingCustomerResponse(change);
-								return (
-									<article key={change.id} className="grid gap-2 rounded-lg border border-border bg-surface p-3">
-										<div className="flex flex-wrap items-center justify-between gap-2">
-											<strong className="text-sm">Phiếu đổi lịch #{change.id}</strong>
-											<span className="text-xs text-muted-foreground">{responseLabel(change, Boolean(answered[change.id]))}</span>
-										</div>
-										<p className="m-0 text-sm">
-											Hẹn trả: {formatDate(change.oldPromisedAt)} → {formatDate(change.newPromisedAt)}
-										</p>
-										<p className="m-0 text-xs text-muted-foreground">
-											{change.requiresResponse
-												? `Phản hồi trước ${formatDate(change.responseDueAt)}`
-												: "Phiếu này không yêu cầu phản hồi."}
-										</p>
-										{change.respondedAt ? (
-											<p className="m-0 text-xs text-muted-foreground">
-												Phản hồi lúc {formatDate(change.respondedAt)}
-												{change.customerNote ? ` · Ghi chú: ${change.customerNote}` : ""}
-											</p>
-										) : null}
-										{canRespond ? (
-											<Button
-												type="button"
-												size="sm"
-												className="justify-self-start"
-												disabled={pendingId !== null}
-												onClick={() => void answer(change.id)}
-											>
-												{pendingId === change.id ? "Đang gửi…" : choice === "CANCEL" ? "Gửi yêu cầu hủy đơn" : "Đồng ý chờ"}
-											</Button>
-										) : null}
-									</article>
-								);
-							})}
-						</div>
-					</>
-				) : (
-					<InlineMessage tone="info">Chưa có phiếu đổi lịch cần phản hồi.</InlineMessage>
-				)}
-				{error ? <InlineMessage tone="error">{error}</InlineMessage> : null}
-				{success ? <InlineMessage tone="success">{success}</InlineMessage> : null}
-			</div>
-		</details>
+		<section className={styles.change} data-pending aria-labelledby={headingId}>
+			<h2 id={headingId}>Lab xin dời ngày trả phim</h2>
+			<p>
+				Máy của lab gặp sự cố. {changeText(change)}
+				{change.responseDueAt ? ` Hãy trả lời trước ${formatDate(change.responseDueAt)}.` : ""}
+			</p>
+			{answered ? (
+				<InlineMessage tone="success">Đã gửi câu trả lời cho lab.</InlineMessage>
+			) : (
+				<>
+					<fieldset disabled={pending}>
+						<legend className="sr-only">Câu trả lời của bạn</legend>
+						{CHOICES.map((item) => (
+							<label key={item.value}>
+								<input
+									type="radio"
+									name={`schedule-choice-${change.id}`}
+									value={item.value}
+									checked={choice === item.value}
+									onChange={() => setChoice(item.value)}
+								/>
+								<span>
+									<b>{item.label}</b>
+									<small>{item.hint}</small>
+								</span>
+							</label>
+						))}
+					</fieldset>
+					<label className={styles.note}>
+						Nhắn cho lab (không bắt buộc)
+						<Textarea rows={2} maxLength={NOTE_MAX} value={note} disabled={pending} onChange={(event) => setNote(event.target.value)} />
+					</label>
+					<Button variant={choice === "CANCEL" ? "destructive" : "default"} disabled={pending} onClick={() => void submit()}>
+						{pending ? "Đang gửi…" : CHOICES.find((item) => item.value === choice)?.submit}
+					</Button>
+				</>
+			)}
+			{error ? <InlineMessage tone="error">{error}</InlineMessage> : null}
+		</section>
 	);
 }

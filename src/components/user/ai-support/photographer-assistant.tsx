@@ -233,7 +233,6 @@ export function PhotographerAssistant() {
 
 	return (
 		<SidebarProvider
-			defaultOpen={false}
 			className="mx-auto min-h-[calc(100svh-8.5rem)] w-full max-w-6xl items-stretch overflow-x-clip rounded-2xl border border-border bg-surface shadow-xs"
 		>
 			<AssistantSidebar
@@ -249,14 +248,11 @@ export function PhotographerAssistant() {
 				<header className="sticky top-0 z-10 flex h-12 shrink-0 items-center justify-between gap-2 border-b border-border bg-surface/95 px-3 backdrop-blur-xs md:px-4">
 					<div className="flex items-center gap-2">
 						<SidebarTrigger
-							title="Mở hoặc thu gọn thanh tính năng & lịch sử AI"
-							aria-label="Mở hoặc thu gọn thanh tính năng & lịch sử AI"
+							title="Ẩn hoặc hiện tính năng và lịch sử"
+							aria-label="Ẩn hoặc hiện tính năng và lịch sử"
 						/>
 						<span className="text-sm font-medium text-foreground">
 							{TAB_TITLES[activeTab]}
-						</span>
-						<span className="hidden text-xs text-muted-foreground sm:inline">
-							· Chế độ &amp; lịch sử ở thanh bên
 						</span>
 					</div>
 					{activeTab === "chat" ? (
@@ -277,7 +273,7 @@ export function PhotographerAssistant() {
 						)}
 					</div>
 				) : (
-					<div className="flex min-h-[calc(100svh-12rem)] flex-col px-4 pt-5 md:px-6">
+					<div className="!box-border flex min-h-[calc(100svh-12rem)] flex-col px-4 pt-5 md:px-6">
 						<div className="mx-auto flex w-full max-w-[37rem] flex-1 flex-col items-center pb-6 text-center">
 							<div className="assistant-orb">
 								<Sparkles aria-hidden="true" />
@@ -351,7 +347,7 @@ export function PhotographerAssistant() {
 						</div>
 
 						<div className="sticky bottom-0 z-20 mx-auto mt-auto w-full max-w-[37rem] bg-gradient-to-t from-surface via-surface/95 to-transparent pt-3 pb-4">
-							<form className="assistant-composer w-full" onSubmit={submit}>
+							<form className="assistant-composer !box-border w-full" onSubmit={submit}>
 								<Input
 									minLength={5}
 									maxLength={1000}
@@ -401,7 +397,7 @@ function AssistantSidebar({
 	return (
 		<Sidebar
 			collapsible="icon"
-			className="[&_[data-slot=sidebar-container]]:sticky [&_[data-slot=sidebar-container]]:top-0 [&_[data-slot=sidebar-container]]:z-10 [&_[data-slot=sidebar-container]]:h-[calc(100svh-8.5rem)] [&_[data-slot=sidebar-inner]]:bg-surface-muted/40"
+			className="sticky inset-y-auto top-0 h-[calc(100svh-8.5rem)] !box-border [&_*]:!box-border [&_[data-slot=sidebar-inner]]:bg-surface-muted/40 [&_[role=tab][aria-selected=true]]:bg-accent [&_[role=tab][aria-selected=true]]:font-semibold [&_[role=tab][aria-selected=true]]:text-accent-foreground"
 		>
 			<SidebarHeader className="gap-2 border-b border-sidebar-border p-2.5">
 				<div className="flex items-center justify-between gap-2 px-1 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0">

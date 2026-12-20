@@ -1,0 +1,10 @@
+.canister { display: block; width: 100%; height: auto; }
+.metal { fill: #2b2724; }
+.film { fill: #4b3325; }
+.hole { fill: var(--canister-hole, var(--surface)); }
+.light { fill: #fff; opacity: 0.16; }
+.shade { fill: #000; opacity: 0.13; }
+.printed { font-weight: 700; letter-spacing: -0.01em; }
+.handwritten { font-family: "Mali", var(--font-sans, system-ui), sans-serif; font-weight: 700; }
+:global(.dark) .metal { fill: #0f0d0b; stroke: #5a5247; stroke-width: 1; }
+:global(.dark) .film { fill: #6a4a36; }

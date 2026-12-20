@@ -14,6 +14,7 @@ import {
 	photographerApi,
 	type OrderDetail,
 } from "@/lib/photographer-api";
+import styles from "./orders.module.css";
 
 const VNPAY_MIN_AMOUNT_VND = 10_000;
 const PAYMENT_LINK_REUSE_MAX_AGE_MS = 14 * 60_000;
@@ -29,6 +30,12 @@ function orderPaymentUrl(order: OrderDetail): string | null {
 	const record = payment as Record<string, unknown>;
 	const candidate = record.paymentUrl ?? record.url;
 	return typeof candidate === "string" ? safeHttpUrl(candidate) : null;
+}
+
+/** Link đi kèm đơn có hạn; quá hạn thì phải xin link mới. */
+function isPaymentLinkExpired(order: OrderDetail): boolean {
+	const expiresAt = order.payment?.expiresAt;
+	return Boolean(expiresAt) && Date.parse(expiresAt as string) <= Date.now();
 }
 
 export function OrderPaymentPanel({
@@ -83,9 +90,6 @@ export function OrderPaymentPanel({
 		}
 	}, [onPaymentSettled, settled]);
 
-	const activeCheckoutUrl =
-		generatedLink && generatedLink.key === linkKey ? generatedLink.url : embeddedUrl;
-
 	async function startOrderVnpay() {
 		setLinkPending(true);
 		setNotice(null);
@@ -96,13 +100,13 @@ export function OrderPaymentPanel({
 				Date.now() < generatedLink.expiresAt
 					? generatedLink.url
 					: null;
-			let targetUrl = reusableGenerated ?? embeddedUrl;
+			let targetUrl = reusableGenerated ?? (isPaymentLinkExpired(order) ? null : embeddedUrl);
 			if (!targetUrl) {
 				const returnUrl = `${window.location.origin}/payments/vnpay-return`;
 				const link = await photographerApi.createOrderPaymentUrl(order.id, returnUrl);
 				targetUrl = safeHttpUrl(link.paymentUrl);
 				if (!targetUrl) {
-					throw new Error("Backend trả về liên kết thanh toán không hợp lệ.");
+					throw new Error("Liên kết thanh toán không hợp lệ. Hãy thử lại sau ít phút.");
 				}
 				setGeneratedLink({ url: targetUrl, key: linkKey, expiresAt: Date.now() + PAYMENT_LINK_REUSE_MAX_AGE_MS });
 			}
@@ -110,7 +114,7 @@ export function OrderPaymentPanel({
 			setPollingActive(true);
 			setNotice({
 				tone: "info",
-				text: "Đã mở cổng thanh toán VNPay ở tab mới. Trạng thái đơn sẽ tự cập nhật khi bạn quay lại hoặc sau mỗi 5 giây.",
+				text: "VNPay đã mở ở tab mới. Trả tiền xong, bạn quay lại đây, đơn sẽ tự cập nhật.",
 			});
 			void queryClient.invalidateQueries({ queryKey: ["photographer", "order-payments", order.id] });
 		} catch (cause) {
@@ -118,7 +122,7 @@ export function OrderPaymentPanel({
 				setEndpointMissing404(true);
 				setNotice({
 					tone: "warning",
-					text: "Môi trường backend hiện tại chưa bật endpoint tạo link thanh toán theo đơn (/payment-url).",
+					text: "Chưa mở được cổng thanh toán cho đơn này. Hãy thử lại sau ít phút.",
 				});
 			} else {
 				setNotice({
@@ -142,11 +146,11 @@ export function OrderPaymentPanel({
 		try {
 			const result = await photographerApi.vnpaySandboxUrl(Math.max(amount, VNPAY_MIN_AMOUNT_VND));
 			const url = safeHttpUrl(result.paymentUrl);
-			if (!url) throw new Error("Backend trả về link không hợp lệ.");
+			if (!url) throw new Error("Liên kết thanh toán không hợp lệ. Hãy thử lại sau ít phút.");
 			window.open(url, "_blank", "noopener,noreferrer");
 			setNotice({
 				tone: "info",
-				text: "Đã mở VNPay sandbox thử nghiệm (không gắn với đơn hàng).",
+				text: "Đã mở trang VNPay thử nghiệm, không gắn với đơn này.",
 			});
 		} catch (cause) {
 			setNotice({
@@ -159,15 +163,8 @@ export function OrderPaymentPanel({
 	}
 
 	return (
-		<section className="order-tracking-card order-confirm-card" aria-labelledby="order-pay-heading">
-			<h2 id="order-pay-heading">{isTopUp ? "Thanh toán phần chênh lệch" : "Thanh toán đơn hàng"}</h2>
-			<p className="order-card-description">
-				{isTopUp
-					? `Đơn phát sinh chi phí bổ sung sau kiểm đếm / dịch vụ thực tế. Cần thanh toán thêm ${formatMoney(amount)} qua VNPay để tiếp tục.`
-					: `Đơn chọn thanh toán trực tuyến qua VNPay. Cần thanh toán ${formatMoney(amount)} để Film Lab xác nhận đơn.`}
-			</p>
-
-			<div className="order-card-actions">
+		<div className={styles.pay}>
+			<div className={styles.actions}>
 				<Button
 					type="button"
 					disabled={linkPending || settled}
@@ -177,12 +174,8 @@ export function OrderPaymentPanel({
 					{settled
 						? "Đã ghi nhận thanh toán"
 						: linkPending
-							? "Đang tạo link VNPay…"
-							: isTopUp
-								? "Thanh toán phần chênh lệch"
-								: activeCheckoutUrl
-									? "Mở cổng VNPay"
-									: "Thanh toán qua VNPay"}
+							? "Đang mở VNPay…"
+							: `Thanh toán ${formatMoney(amount)} qua VNPay`}
 				</Button>
 				{pollingActive && !settled ? (
 					<Button
@@ -206,16 +199,16 @@ export function OrderPaymentPanel({
 				{endpointMissing404 ? (
 					<Button variant="outline" disabled={sandboxPending} onClick={() => void openSandboxFallback()}>
 						<ExternalLink data-icon="inline-start" />
-						{sandboxPending ? "Đang tạo link…" : "Mở VNPay sandbox dự phòng"}
+						{sandboxPending ? "Đang tạo link…" : "Mở VNPay thử nghiệm"}
 					</Button>
 				) : null}
 			</div>
 
 			{notice ? (
-				<InlineMessage tone={notice.tone} className="mt-3">
+				<InlineMessage tone={notice.tone}>
 					{notice.text}
 				</InlineMessage>
 			) : null}
-		</section>
+		</div>
 	);
 }
