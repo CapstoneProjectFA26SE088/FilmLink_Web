@@ -30,6 +30,8 @@ function allowedGetPath(path: string[]) {
     /^feed\/posts\/\d+(\/comments)?$/.test(joined) ||
     joined === "expert-articles" ||
     /^expert-articles\/\d+$/.test(joined) ||
+    joined === "forum/threads" ||
+    /^forum\/threads\/\d+(\/answers)?$/.test(joined) ||
     joined === "payments/vnpay/return"
   )
 }
@@ -41,6 +43,7 @@ function backendPath(path: string[]) {
     joined === "consignment-listings" ||
     joined.startsWith("consignment-listings/") ||
     joined.startsWith("feed/") ||
+    joined.startsWith("forum/") ||
     joined === "expert-articles" ||
     joined.startsWith("expert-articles/")
     ? `public/${joined}`

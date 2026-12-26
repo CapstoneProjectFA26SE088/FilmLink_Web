@@ -38,6 +38,20 @@ export function formatDay(value: string | number | Date | null | undefined) {
 	return date ? dayFormatter.format(date) : EMPTY_VALUE;
 }
 
+const relativeFormatter = new Intl.RelativeTimeFormat("vi-VN", { numeric: "auto" });
+
+/** "2 giờ trước", "hôm qua" (lowercase, for use mid-sentence); from 7 days on, the plain date. Invalid or empty -> "—". */
+export function formatRelative(value: string | number | Date | null | undefined, now = Date.now()) {
+	const date = toValidDate(value);
+	if (!date) return EMPTY_VALUE;
+	const minutes = Math.floor((now - date.getTime()) / 60_000);
+	if (minutes < 1) return "vừa xong";
+	if (minutes < 60) return relativeFormatter.format(-minutes, "minute");
+	if (minutes < 1440) return relativeFormatter.format(-Math.floor(minutes / 60), "hour");
+	if (minutes < 10_080) return relativeFormatter.format(-Math.floor(minutes / 1440), "day").toLocaleLowerCase("vi-VN");
+	return dateOnlyFormatter.format(date);
+}
+
 /** Human-readable file size (KB / MB). */
 export function formatFileSize(bytes: number | null | undefined) {
 	if (bytes === null || bytes === undefined || Number.isNaN(bytes) || bytes < 0) return EMPTY_VALUE;

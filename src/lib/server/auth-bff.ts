@@ -285,6 +285,12 @@ export async function getSessionTokens(request?: NextRequest) {
   }
 }
 
+/** Đủ cả hai token, cùng điều kiện với layout bắt buộc đăng nhập. */
+export async function hasSession() {
+  const { accessToken, refreshToken } = await getSessionTokens()
+  return Boolean(accessToken && refreshToken)
+}
+
 export function getOlderRefreshToken(request: NextRequest) {
   return request.cookies.get(OLDER_REFRESH_COOKIE)?.value
 }
