@@ -9,6 +9,7 @@ import { StatePanel } from "@/components/shared/feedback/state-panel";
 import { expertApi } from "@/lib/expert-api";
 import { feedApi, feedErrorMessage, feedFilmLabel, feedQueryKeys } from "@/lib/feed-api";
 import { ARTICLE_CATEGORY_LABELS } from "@/lib/moderation-api";
+import { CommunityTabs } from "./community-tabs";
 import { FeedPostCard, initialsOf, toneFor } from "./feed-post-card";
 import { FeedPostEditor } from "./feed-post-editor";
 import styles from "./community-section.module.css";
@@ -59,6 +60,7 @@ export function CommunitySection({
 
 	return (
 		<section className={`subpage-section ${styles.page}`}>
+			<CommunityTabs active="feed" signedIn={signedIn} />
 			<header className={styles.header}>
 				<div>
 					<h1>Cộng đồng</h1>

@@ -10,9 +10,9 @@ import { ServicesSection } from "../services/services-section";
 import type { LabSearch } from "@/components/shared/layout/workspace-search";
 import { WorkspaceShell } from "@/components/shared/layout/workspace-shell";
 
-export function GuestDashboard() {
+export function GuestDashboard({ initialSection = "home" }: { initialSection?: Section }) {
 	const router = useRouter();
-	const [active, setActive] = useState<Section>("home");
+	const [active, setActive] = useState<Section>(initialSection);
 	const [labSearch, setLabSearch] = useState<LabSearch>({});
 
 	/** Đổi mục và đưa trang về đầu (khung cuộn desktop và mobile). */

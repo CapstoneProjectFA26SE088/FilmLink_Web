@@ -1,0 +1,99 @@
+/* Trang một câu hỏi: câu hỏi và các câu trả lời là thẻ giấy trên nền trang.
+   Dấu ấn phim chỉ còn ở cuộn phim chủ đề và vòng bút sáp đỏ quanh người có câu trả lời hay nhất. */
+.layout { display: grid; grid-template-columns: minmax(0, 1fr) 18.5rem; align-items: start; gap: 2rem; }
+.main { display: grid; min-width: 0; gap: 2rem; }
+.card { margin: 0; padding: 0; border: 1px solid var(--border); border-radius: 1rem; background: var(--surface); list-style: none; }
+.main h2,
+.side h2 { margin: 0; font-weight: 700; letter-spacing: -0.02em; }
+
+/* ---- Câu hỏi ---- */
+.question { padding: 1.75rem 2rem 1.5rem; }
+.head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; }
+.asker { display: flex; min-width: 0; align-items: center; gap: 0.75rem; line-height: 1.4; }
+.name { display: flex; flex-wrap: wrap; align-items: center; gap: 0.125rem 0.625rem; overflow-wrap: anywhere; line-height: 1.5; }
+.name b { font-weight: 700; }
+.name time,
+.asker time { color: var(--text-muted); font-size: 0.875rem; }
+.face { position: relative; display: block; width: 2.75rem; height: 2.75rem; flex: none; }
+.avatar { position: absolute; inset: 0; display: grid; overflow: hidden; place-items: center; border-radius: 50%; background: var(--film-light); color: var(--film-ink); font-family: "Mali", var(--font-sans, system-ui), sans-serif; font-size: 0.9375rem; font-weight: 700; }
+.face.face > svg { inset: -0.4375rem; width: calc(100% + 0.875rem); height: calc(100% + 0.875rem); }
+.topic { display: inline-flex; min-height: 2.25rem; align-items: center; gap: 0.5rem; padding: 0 0.875rem 0 0.625rem; border-radius: var(--radius-pill); background: var(--surface-muted); color: var(--foreground); font-size: 0.875rem; font-weight: 600; text-decoration: none; }
+.topic:hover { background: var(--surface-hover); }
+.topic svg { margin-right: -0.75rem; }
+.question h1 { margin-top: 1.5rem; font-size: clamp(1.5rem, 2.6vw, 2rem); font-weight: 700; line-height: 1.25; letter-spacing: -0.03em; }
+.content { max-width: 40rem; overflow-wrap: anywhere; line-height: 1.65; white-space: pre-line; }
+.question .content { margin-top: 0.75rem; font-size: 1.0625rem; line-height: 1.7; }
+.notice { display: flex; align-items: flex-start; gap: 0.625rem; margin: 1.25rem 0 0; padding: 0.875rem 1rem; border-radius: var(--radius-control); background: var(--surface-muted); color: var(--text-secondary); font-size: 0.9375rem; line-height: 1.5; }
+.notice svg { width: 1.125rem; height: 1.125rem; flex: none; margin-top: 0.125rem; }
+
+/* ---- Hành động của người viết ---- */
+.tools { display: flex; flex-wrap: wrap; gap: 0.25rem; }
+.card > .tools { padding: 0.5rem 1.25rem; border-top: 1px solid var(--border); }
+.answer .tools { margin: 0.25rem 0 -0.625rem -0.75rem; }
+.tools :is(a, button) { display: inline-flex; min-height: 2.75rem; align-items: center; gap: 0.5rem; padding: 0 0.75rem; border: 0; border-radius: var(--radius-pill); background: none; color: var(--text-secondary); font-size: 0.875rem; font-weight: 600; text-decoration: none; cursor: pointer; }
+.tools :is(a, button):hover { background: var(--surface-hover); color: var(--foreground); }
+.tools button[data-danger]:hover { color: var(--destructive); }
+.tools svg { width: 1rem; height: 1rem; }
+
+/* ---- Câu trả lời ---- */
+.answers { display: grid; min-width: 0; gap: 1rem; }
+.answers h2 { font-size: 1.25rem; font-variant-numeric: tabular-nums; }
+.answers h2 + p { margin: -0.75rem 0 0; color: var(--text-secondary); font-size: 0.9375rem; line-height: 1.55; }
+.list { overflow: hidden; }
+.answer { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 1rem; padding: 1.5rem 2rem; transition: background-color 260ms ease; }
+.answer + .answer { border-top: 1px solid var(--border); }
+.answer[data-accepted] { background: var(--brand-soft); }
+.answer[data-accepted] .name time { color: var(--text-secondary); }
+.answer h3 { margin: 0 0 0.25rem; color: var(--accent-foreground); font-size: 0.9375rem; font-weight: 700; }
+.answer .content { margin-top: 0.5rem; }
+.choose { min-height: 2.75rem; margin-top: 0.875rem; padding: 0 1.125rem; border: 1px solid var(--border-strong); border-radius: var(--radius-pill); background: var(--surface); color: var(--foreground); font-size: 0.875rem; font-weight: 700; cursor: pointer; }
+.choose:hover { border-color: var(--brand); color: var(--brand); }
+.choose:disabled { cursor: progress; opacity: 0.6; }
+.answers .more { height: auto; min-height: 2.75rem; justify-self: center; padding: 0 1.25rem; border-radius: var(--radius-pill); }
+
+/* ---- Ô viết ---- */
+.composer { margin-top: 0.5rem; border: 1px solid var(--border-strong); border-radius: 1rem; background: var(--surface); }
+.answer .composer { margin-top: 0.75rem; }
+.composer:focus-within { border-color: var(--brand); box-shadow: 0 0 0 3px var(--brand-soft); }
+.composer[data-error] { border-color: var(--destructive); }
+.composer label { display: block; padding: 1.125rem 1.25rem 0; font-size: 0.9375rem; font-weight: 700; }
+.composer.composer textarea { display: block; width: 100%; min-height: 5.5rem; padding: 0.5rem 1.25rem; border: 0; outline: 0; background: transparent; }
+.composerFoot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; padding: 0.75rem 0.75rem 0.75rem 1.25rem; }
+.composerFoot p { margin: 0; color: var(--text-muted); font-size: 0.875rem; font-variant-numeric: tabular-nums; }
+.composerFoot p[data-error] { color: var(--destructive); font-weight: 600; }
+.composerFoot div { display: flex; gap: 0.5rem; margin-left: auto; }
+.composerFoot button,
+.login { height: auto; min-height: 2.75rem; padding: 0 1.5rem; border-radius: var(--radius-pill); font-size: 0.9375rem; font-weight: 700; }
+.composer > [data-slot] { width: auto; margin: 0 1.25rem; }
+.login { justify-self: start; }
+
+/* ---- Cột bên ---- */
+.side { position: sticky; top: 1rem; display: grid; min-width: 0; gap: 1.75rem; }
+.side h2 { font-size: 1.0625rem; line-height: 1.4; }
+.panel { padding: 1.375rem 1.5rem 1.5rem; border-radius: 1rem; background: var(--surface-muted); }
+.panel p { margin: 0.25rem 0 0; color: var(--text-secondary); font-size: 0.9375rem; line-height: 1.55; }
+.panel ul { display: grid; gap: 0.5rem; margin: 0.75rem 0 0; padding: 0 0 0 1.125rem; font-size: 0.9375rem; line-height: 1.5; list-style: disc; }
+.panel a { display: flex; min-height: 2.75rem; align-items: center; justify-content: center; margin-top: 1.125rem; border: 1px solid var(--border-strong); border-radius: var(--radius-pill); background: var(--surface); color: var(--foreground); font-size: 0.9375rem; font-weight: 700; text-decoration: none; }
+.panel a:hover { border-color: var(--brand); color: var(--brand); }
+.related { padding: 0 0.25rem; }
+.related ul { margin: 0.25rem 0 0; padding: 0; list-style: none; }
+.related li { padding: 0.875rem 0; }
+.related li + li { border-top: 1px solid var(--border); }
+.related a { display: block; overflow-wrap: anywhere; color: var(--foreground); font-size: 0.9375rem; font-weight: 600; line-height: 1.45; text-decoration: none; }
+.related a:hover { text-decoration: underline; text-decoration-color: var(--brand); text-underline-offset: 0.2em; }
+.related li span { display: block; margin-top: 0.125rem; color: var(--text-muted); font-size: 0.875rem; }
+
+@media (max-width: 1100px) {
+  .layout { grid-template-columns: minmax(0, 1fr); }
+  .side { position: static; }
+}
+@media (max-width: 760px) {
+  .layout,
+  .main { gap: 1.75rem; }
+  .question { padding: 1.25rem 1.125rem 1.125rem; }
+  .question h1 { margin-top: 1.125rem; }
+  .card > .tools { padding: 0.25rem 0.375rem; }
+  .answer { gap: 0.75rem; padding: 1.125rem; }
+  .answer .face { width: 2.25rem; height: 2.25rem; }
+  .answer .avatar { font-size: 0.8125rem; }
+}
