@@ -21,6 +21,8 @@ export function RemoveButton({
 	icon,
 	title,
 	description,
+	pendingLabel = "Đang gỡ…",
+	describeError = forumErrorMessage,
 	onRemove,
 	onRemoved,
 }: {
@@ -28,6 +30,8 @@ export function RemoveButton({
 	icon?: ReactNode;
 	title: string;
 	description: string;
+	pendingLabel?: string;
+	describeError?: (error: unknown) => string;
 	onRemove: () => Promise<unknown>;
 	onRemoved: () => void;
 }) {
@@ -59,11 +63,11 @@ export function RemoveButton({
 						<AlertDialogTitle>{title}</AlertDialogTitle>
 						<AlertDialogDescription>{description}</AlertDialogDescription>
 					</AlertDialogHeader>
-					{remove.isError ? <InlineMessage tone="error">{forumErrorMessage(remove.error)}</InlineMessage> : null}
+					{remove.isError ? <InlineMessage tone="error">{describeError(remove.error)}</InlineMessage> : null}
 					<AlertDialogFooter>
 						<AlertDialogCancel disabled={remove.isPending}>Giữ lại</AlertDialogCancel>
 						<AlertDialogAction variant="destructive" disabled={remove.isPending} onClick={() => remove.mutate()}>
-							{remove.isPending ? "Đang gỡ…" : label}
+							{remove.isPending ? pendingLabel : label}
 						</AlertDialogAction>
 					</AlertDialogFooter>
 				</AlertDialogContent>

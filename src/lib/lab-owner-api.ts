@@ -5,7 +5,11 @@ import {
 	ConsignmentItemOverviewPageSchema,
 	FilmLabDefaultProfileResponseSchema,
 	LabBookingSummarySchema,
+	LabCustomerOrderPageSchema,
+	LabCustomerPageSchema,
 	LabSaleSummaryPageSchema,
+	LabScheduleOrderListSchema,
+	LabScheduleSchema,
 	MachineIncidentSchema,
 	PrintPriceListSchema,
 	PrintSizeSchema,
@@ -62,6 +66,28 @@ export function fetchMachineIncidents(machineId: number, openOnly = false) {
 		{},
 		MachineIncidentListSchema,
 	);
+}
+
+export type LabSchedule = z.infer<typeof LabScheduleSchema>;
+export type LabScheduleFilter = { machineType?: string; filmProcessId?: string; filmFormatId?: string };
+
+/** UC73: công suất từng ngày, tối đa 14 ngày kể từ `from`. */
+export function fetchLabSchedule(from: string, days: number, filter: LabScheduleFilter, signal?: AbortSignal) {
+	return labOwnerApi(`film-labs/me/schedule${buildQuery({ from, days, ...filter })}`, { signal }, LabScheduleSchema);
+}
+/** UC73: các đơn được xếp vào một ngày, Express trước. */
+export function fetchLabScheduleOrders(date: string, filter: LabScheduleFilter, signal?: AbortSignal) {
+	return labOwnerApi(`film-labs/me/schedule/${date}${buildQuery(filter)}`, { signal }, LabScheduleOrderListSchema);
+}
+
+export type LabCustomer = z.infer<typeof LabCustomerPageSchema>["content"][number];
+
+/** UC14: khách có ít nhất một đơn tại lab, đơn gần nhất trước. `q` từ 2 ký tự: tên khách hoặc mã đơn. */
+export function fetchLabCustomers(q: string, page: number, size: number, signal?: AbortSignal) {
+	return labOwnerApi(`lab/customers${buildQuery({ q, page, size })}`, { signal }, LabCustomerPageSchema);
+}
+export function fetchLabCustomerOrders(accountId: number, page: number, size: number, signal?: AbortSignal) {
+	return labOwnerApi(`lab/customers/${accountId}/orders${buildQuery({ page, size })}`, { signal }, LabCustomerOrderPageSchema);
 }
 
 export type LabBookingSummary = z.infer<typeof LabBookingSummarySchema>;

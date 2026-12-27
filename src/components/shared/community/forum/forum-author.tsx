@@ -1,6 +1,6 @@
 import { AccountPhoto } from "@/components/shared/account-photo";
 import type { ForumAuthor } from "@/lib/forum-api";
-import { initialsOf } from "../feed-post-card";
+import { initialsOf } from "../feed-avatar";
 import styles from "./forum.module.css";
 import detail from "./thread-detail.module.css";
 

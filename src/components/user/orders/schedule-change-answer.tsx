@@ -2,11 +2,20 @@
 
 import { useId, useState } from "react";
 import { InlineMessage } from "@/components/shared/feedback/inline-message";
+import {
+	AlertDialog,
+	AlertDialogCancel,
+	AlertDialogContent,
+	AlertDialogDescription,
+	AlertDialogFooter,
+	AlertDialogHeader,
+	AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { formatDate, formatDay } from "@/lib/format";
-import { errorMessage, photographerApi, type ScheduleChangeChoice } from "@/lib/photographer-api";
-import { awaitingCustomerResponse, scheduleChangeStatusLabel, type ScheduleChange } from "@/lib/schedule-change";
+import { errorMessage, PhotographerApiError, photographerApi, type ScheduleChangeChoice } from "@/lib/photographer-api";
+import { acceptedByTimeout, awaitingCustomerResponse, lateCancelChange, scheduleChangeStatusLabel, type ScheduleChange } from "@/lib/schedule-change";
 import styles from "./orders.module.css";
 
 const NOTE_MAX = 300;
@@ -22,18 +31,24 @@ function changeText(change: ScheduleChange) {
 		: `Ngày hẹn trả mới là ${formatDay(change.newPromisedAt)}.`;
 }
 
-/** Phiếu dời lịch do sự cố máy: phiếu còn chờ thì trả lời tại chỗ, phiếu cũ chỉ hiện kết quả. */
+/**
+ * Phiếu dời lịch do sự cố máy: phiếu còn chờ thì trả lời tại chỗ, phiếu cũ chỉ hiện kết quả.
+ * Phiếu tự chấp nhận vì khách im lặng thì vẫn hủy được cho tới khi lab bắt đầu tráng (UH-53).
+ */
 export function ScheduleChangeAnswer({
 	orderId,
 	changes,
+	stages,
 	answerable,
 	onAnswered,
 }: {
 	orderId: number;
 	changes: readonly ScheduleChange[];
+	stages: readonly { stage: string }[];
 	answerable: boolean;
 	onAnswered: () => void;
 }) {
+	const cancellable = answerable ? lateCancelChange(changes, stages) : null;
 	return changes.map((change) =>
 		answerable && awaitingCustomerResponse(change) ? (
 			<PendingChange key={change.id} orderId={orderId} change={change} onAnswered={onAnswered} />
@@ -41,13 +56,88 @@ export function ScheduleChangeAnswer({
 			<section key={change.id} className={styles.change} aria-label="Lịch hẹn đã đổi">
 				<h2>Lab đã dời ngày trả phim</h2>
 				<p>{changeText(change)}</p>
-				<p className={styles.quiet}>
-					{scheduleChangeStatusLabel(change, "customer")}
-					{change.respondedAt ? ` lúc ${formatDate(change.respondedAt)}` : ""}.
-					{change.customerNote ? ` Ghi chú của bạn: ${change.customerNote}` : ""}
-				</p>
+				{acceptedByTimeout(change) ? (
+					<p className={styles.quiet}>
+						Bạn chưa trả lời trước {formatDate(change.responseDueAt)} nên lịch mới được tự chấp nhận.
+						{change === cancellable ? " Bạn vẫn hủy được và nhận hoàn 100% cho tới khi lab bắt đầu tráng phim." : ""}
+					</p>
+				) : (
+					<p className={styles.quiet}>
+						{scheduleChangeStatusLabel(change, "customer")}
+						{change.respondedAt ? ` lúc ${formatDate(change.respondedAt)}` : ""}.
+						{change.customerNote ? ` Ghi chú của bạn: ${change.customerNote}` : ""}
+					</p>
+				)}
+				{change === cancellable ? <LateCancel orderId={orderId} change={change} onAnswered={onAnswered} /> : null}
 			</section>
 		),
+	);
+}
+
+/** Hủy sau khi lịch mới đã tự chấp nhận. Lab vừa bắt đầu tráng thì backend từ chối kèm hướng xử lý. */
+function LateCancel({ orderId, change, onAnswered }: { orderId: number; change: ScheduleChange; onAnswered: () => void }) {
+	const [open, setOpen] = useState(false);
+	const [note, setNote] = useState("");
+	const [pending, setPending] = useState(false);
+	const [error, setError] = useState("");
+	const [closed, setClosed] = useState(false);
+
+	async function cancel() {
+		if (pending) return;
+		setPending(true);
+		setError("");
+		try {
+			const trimmed = note.trim();
+			await photographerApi.answerScheduleChange(orderId, change.id, { choice: "CANCEL", ...(trimmed ? { note: trimmed } : {}) });
+			setOpen(false);
+			onAnswered();
+		} catch (cause) {
+			if (cause instanceof PhotographerApiError && cause.code === "SCHEDULE_CHANGE_RESPONSE_CLOSED") setClosed(true);
+			else setError(errorMessage(cause));
+		} finally {
+			setPending(false);
+		}
+	}
+
+	function changeOpen(next: boolean) {
+		if (pending) return;
+		setOpen(next);
+		setError("");
+		// Đơn đã đổi công đoạn: đóng hộp thoại rồi mới tải lại để khách kịp đọc lý do.
+		if (!next && closed) onAnswered();
+	}
+
+	return (
+		<>
+			<Button variant="outline" onClick={() => changeOpen(true)}>Hủy đơn và hoàn tiền</Button>
+			<AlertDialog open={open} onOpenChange={changeOpen}>
+				<AlertDialogContent>
+					<AlertDialogHeader>
+						<AlertDialogTitle>{closed ? "Lab vừa bắt đầu tráng phim" : "Hủy đơn này?"}</AlertDialogTitle>
+						<AlertDialogDescription>
+							{closed
+								? "Đơn không hủy theo lần dời lịch này được nữa. Nếu ngày hẹn mới không phù hợp, hãy liên hệ lab để tìm cách xử lý."
+								: "Bạn được hoàn 100% số tiền đã trả, không mất phí hủy. Đơn đã hủy không mở lại được."}
+						</AlertDialogDescription>
+					</AlertDialogHeader>
+					{closed ? null : (
+						<label className="grid gap-1.5 text-sm font-medium">
+							Nhắn cho lab (không bắt buộc)
+							<Textarea rows={2} maxLength={NOTE_MAX} value={note} disabled={pending} onChange={(event) => setNote(event.target.value)} />
+						</label>
+					)}
+					{error ? <InlineMessage tone="error">{error}</InlineMessage> : null}
+					<AlertDialogFooter>
+						<AlertDialogCancel disabled={pending}>{closed ? "Đóng" : "Giữ lại đơn"}</AlertDialogCancel>
+						{closed ? null : (
+							<Button variant="destructive" disabled={pending} onClick={() => void cancel()}>
+								{pending ? "Đang hủy đơn…" : "Hủy đơn và hoàn tiền"}
+							</Button>
+						)}
+					</AlertDialogFooter>
+				</AlertDialogContent>
+			</AlertDialog>
+		</>
 	);
 }
 

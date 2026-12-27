@@ -10,7 +10,6 @@
   --mint: #9ee0c6;
   --sky: #a9cbf5;
   --brand-font: "Mali", var(--font-sans, system-ui), sans-serif;
-  --hole: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 12'%3E%3Crect x='5' y='1.5' width='12' height='9' rx='2.4' fill='%23fffdf8'/%3E%3C/svg%3E");
   max-width: 64rem;
   margin: 0 auto;
   padding-top: 1.5rem;
@@ -74,57 +73,22 @@
 .chips button[aria-pressed="true"] { border-color: var(--ink); color: var(--ink); background: var(--marigold); }
 
 /* ---- Ô đăng bài ---- */
-.composer { display: flex; align-items: center; gap: 0.75rem; min-width: 0; margin-bottom: 1.5rem; padding: 0.75rem; border: 2px solid var(--ink); border-radius: 1.25rem; color: var(--ink); background: var(--paper); box-shadow: 0.25rem 0.3rem 0 var(--ink); }
-.composer input { width: 1px; min-width: 0; height: 2.75rem; flex: 1 1 auto; padding: 0 1rem; border: 0; border-radius: 999px; color: var(--ink); background: #f4ecdd; font: inherit; font-size: 0.92rem; outline: none; }
-.composer input::placeholder,
-.prompt { color: #85776a; }
-.composer input:focus-visible { box-shadow: 0 0 0 2px var(--ink); }
-.prompt { min-width: 0; flex: 1 1 auto; overflow: hidden; padding: 0 0.25rem; font-size: 0.92rem; text-overflow: ellipsis; white-space: nowrap; }
+.compose { margin-bottom: 1.5rem; }
+.composer { display: flex; align-items: center; gap: 0.75rem; min-width: 0; padding: 0.75rem; border: 2px solid var(--ink); border-radius: 1.25rem; color: var(--ink); background: var(--paper); box-shadow: 0.25rem 0.3rem 0 var(--ink); }
+.prompt { min-width: 0; min-height: 2.75rem; flex: 1 1 auto; overflow: hidden; padding: 0 0.25rem; border: 0; color: #74665a; background: none; font: inherit; font-size: 1rem; line-height: 2.75rem; text-align: left; text-overflow: ellipsis; white-space: nowrap; }
+button.prompt { cursor: text; }
+button.prompt:hover { color: var(--ink); }
 .post { display: inline-flex; flex: none; align-items: center; justify-content: center; gap: 0.4rem; min-height: 2.75rem; padding: 0 1.15rem; border: 2px solid var(--ink); border-radius: 999px; color: var(--ink); background: var(--marigold); cursor: pointer; font-family: var(--brand-font); font-size: 0.9rem; font-weight: 700; text-decoration: none; transition: transform 140ms ease; }
+.post:has(input:focus-visible) { outline: 2px solid var(--ring); outline-offset: 3px; }
 .post:hover:not(:disabled) { transform: translateY(-2px); }
 .post:disabled { cursor: not-allowed; opacity: 0.5; }
 .post svg { width: 1rem; height: 1rem; }
 
-.avatar { display: grid; width: 2.75rem; height: 2.75rem; flex: none; place-items: center; border: 2px solid var(--ink); border-radius: 50%; color: var(--ink); font-family: var(--brand-font); font-size: 0.85rem; font-weight: 700; }
+.avatar { position: relative; display: grid; overflow: hidden; width: 2.75rem; height: 2.75rem; flex: none; place-items: center; border: 2px solid var(--ink); border-radius: 50%; color: var(--ink); font-family: var(--brand-font); font-size: 0.85rem; font-weight: 700; }
+.avatar.small { width: 2.25rem; height: 2.25rem; font-size: 0.75rem; }
 
 /* ---- Bài viết ---- */
 .feed { display: flex; flex-direction: column; gap: 1.5rem; }
-.card { overflow: hidden; border: 2px solid var(--ink); border-radius: 1.25rem; color: var(--ink); background: var(--paper); box-shadow: 0.3rem 0.35rem 0 var(--ink); }
-.author { display: flex; align-items: center; gap: 0.75rem; padding: 1rem 1.15rem 0.5rem; }
-.author > div { display: flex; min-width: 0; flex-direction: column; }
-.author strong { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; font-family: var(--brand-font); font-size: 0.98rem; font-weight: 700; }
-.author small { color: #7a6c5d; font-size: 0.78rem; }
-.expert { padding: 0.1rem 0.55rem; border: 1.5px solid var(--ink); border-radius: 999px; background: var(--mint); font-size: 0.7rem; font-weight: 700; transform: rotate(-3deg); }
-.copy { padding: 0.25rem 1.15rem 1rem; }
-.copy h2 { margin: 0; font-family: var(--brand-font); font-size: 1.2rem; font-weight: 700; line-height: 1.35; }
-.copy p { margin: 0.35rem 0 0; color: var(--soft-ink); font-size: 0.92rem; line-height: 1.6; }
-
-/* Khung phim minh họa: hàng lỗ phim trên/dưới, tên phim viết lớn. */
-.frame {
-  position: relative;
-  display: grid;
-  min-height: 9rem;
-  aspect-ratio: 3 / 1;
-  margin: 0 1.15rem;
-  padding: 2rem 1.5rem;
-  place-items: center;
-  border: 2px solid var(--ink);
-  border-radius: 0.6rem;
-  background-image: var(--hole), var(--hole);
-  background-position: 0 0.45rem, 0 calc(100% - 0.45rem);
-  background-repeat: repeat-x;
-  background-size: 1.6rem 0.9rem;
-}
-.frame span { font-family: var(--brand-font); font-size: clamp(1.5rem, 4vw, 2.4rem); font-weight: 700; line-height: 1.1; text-align: center; text-wrap: balance; transform: rotate(-2deg); }
-.frame small { position: absolute; right: 1rem; bottom: 1.6rem; font-family: "Patrick Hand", cursive; font-size: 0.95rem; opacity: 0.8; }
-
-.actions { display: flex; align-items: center; gap: 0.6rem; padding: 0.9rem 1.15rem 1.1rem; }
-.action { display: inline-flex; align-items: center; gap: 0.4rem; min-height: 2.5rem; padding: 0 1rem; border: 2px solid rgb(47 44 40 / 22%); border-radius: 999px; color: var(--ink); background: transparent; font-family: var(--brand-font); font-size: 0.88rem; font-weight: 600; }
-.action svg { width: 1.05rem; height: 1.05rem; }
-button.action { cursor: pointer; transition: border-color 140ms ease, background-color 140ms ease; }
-button.action:hover { border-color: var(--ink); }
-.liked { border-color: var(--ink); background: var(--pink); }
-.liked svg { fill: #e0365a; color: #b4213f; animation: pop 320ms ease; }
 
 .empty { display: flex; align-items: center; flex-direction: column; gap: 0.4rem; padding: 3rem 1rem; border: 2px dashed var(--border-strong); border-radius: 1.25rem; color: var(--text-secondary); text-align: center; }
 .empty svg { width: 1.4rem; height: 1.4rem; color: var(--text-muted); }
@@ -151,12 +115,7 @@ button.action:hover { border-color: var(--ink); }
 .page button:focus-visible,
 .page a:focus-visible { outline: 2px solid var(--ring); outline-offset: 3px; }
 
-@keyframes pop {
-  40% { transform: scale(1.35); }
-  100% { transform: scale(1); }
-}
 @media (prefers-reduced-motion: reduce) {
-  .liked svg { animation: none; }
   .ticket, .post, .ticket:hover { transition: none; }
 }
 
@@ -173,9 +132,8 @@ button.action:hover { border-color: var(--ink); }
   .aside { grid-template-columns: 1fr; }
   .composer { gap: 0.5rem; padding: 0.6rem; }
   .composer .post { padding: 0 0.85rem; }
-  .composer .post svg,
+  .composer .pick { width: 2.75rem; padding: 0; }
+  .pick svg { width: 1.2rem; height: 1.2rem; }
   .wide { display: none; }
   .avatar { width: 2.4rem; height: 2.4rem; }
-  .frame { aspect-ratio: 4 / 3; margin: 0 0.85rem; }
-  .author, .copy, .actions { padding-inline: 0.85rem; }
 }

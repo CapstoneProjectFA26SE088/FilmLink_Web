@@ -50,8 +50,17 @@ export function isSafeInternalPath(value: string | null | undefined): value is s
 	return true;
 }
 
+/** Backend ghi link đơn theo vai trò: `/orders/{id}`, `/lab/orders/{id}`, `/admin/orders/{id}`. */
+const ORDER_LINK = /^(?:\/lab|\/admin)?\/orders\/(\d+)\/?$/;
+
+/** Admin không có trang riêng cho từng đơn: mở bảng chi tiết trong danh sách. */
+const adminOrderHref = (orderId: number | string) => `/admin/orders?open=${orderId}`;
+
 function remapLinkPathForRole(path: string, role?: string | null): string | null {
 	const normalizedRole = role?.trim().toUpperCase() || "PHOTOGRAPHER";
+	const orderId = ORDER_LINK.exec(path)?.[1];
+	if (orderId && normalizedRole === "FILM_LAB_OWNER") return `/lab-owner/orders/${orderId}`;
+	if (orderId && normalizedRole === "ADMIN") return adminOrderHref(orderId);
 	if (normalizedRole === "FILM_LAB_OWNER") {
 		if (matchesPrefix(path, "/orders")) return `/lab-owner${path}`;
 		if (matchesPrefix(path, "/consignments")) return "/lab-owner/consignments";
@@ -90,7 +99,7 @@ export function resolveNotificationHref(
 	if (targetType === "SERVICE_ORDER" || targetType === "ORDER") {
 		if (targetId) {
 			if (isLabOwner) return `/lab-owner/orders/${targetId}`;
-			if (isAdmin) return "/admin/orders";
+			if (isAdmin) return adminOrderHref(targetId);
 			return `/orders/${targetId}`;
 		}
 		return isLabOwner ? "/lab-owner/orders" : isAdmin ? "/admin/orders" : "/orders";

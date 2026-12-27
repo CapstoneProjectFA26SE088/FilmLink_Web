@@ -3,14 +3,15 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowUpRight, BookOpenText, CalendarDays, MapPin, Search, Sparkles } from "lucide-react";
+import { ArrowUpRight, BookOpenText, CalendarDays, ImagePlus, MapPin, Search, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { StatePanel } from "@/components/shared/feedback/state-panel";
 import { expertApi } from "@/lib/expert-api";
 import { feedApi, feedErrorMessage, feedFilmLabel, feedQueryKeys } from "@/lib/feed-api";
 import { ARTICLE_CATEGORY_LABELS } from "@/lib/moderation-api";
 import { CommunityTabs } from "./community-tabs";
-import { FeedPostCard, initialsOf, toneFor } from "./feed-post-card";
+import { FeedAvatar } from "./feed-avatar";
+import { FeedPostCard } from "./feed-post-card";
 import { FeedPostEditor } from "./feed-post-editor";
 import styles from "./community-section.module.css";
 
@@ -22,10 +23,12 @@ const TYPE_FILTERS = [
 
 export function CommunitySection({
 	accountName,
+	accountPhotoUrl,
 	onExploreLabs,
 	onOpenAssistant,
 }: {
 	accountName?: string;
+	accountPhotoUrl?: string | null;
 	onExploreLabs?: () => void;
 	onOpenAssistant?: () => void;
 }) {
@@ -33,7 +36,9 @@ export function CommunitySection({
 	const signedIn = Boolean(accountName);
 	const [search, setSearch] = useState("");
 	const [type, setType] = useState<"USER" | "LAB" | undefined>(undefined);
-	const [composing, setComposing] = useState(false);
+	/** Photos picked from the collapsed box; null while it is collapsed. */
+	const [composing, setComposing] = useState<File[] | null>(null);
+	const [returning, setReturning] = useState(false);
 
 	const feed = useInfiniteQuery({
 		queryKey: feedQueryKeys.list({ type, guest: signedIn ? undefined : 1 }),
@@ -57,6 +62,17 @@ export function CommunitySection({
 				.includes(query),
 		);
 	}, [feed.data, search]);
+
+	function closeComposer() {
+		setComposing(null);
+		setReturning(true);
+	}
+
+	const avatar = accountName ? (
+		<FeedAvatar name={accountName} photoUrl={accountPhotoUrl} />
+	) : (
+		<span className={`${styles.avatar} ${styles.marigold}`} aria-hidden="true">FF</span>
+	);
 
 	return (
 		<section className={`subpage-section ${styles.page}`}>
@@ -92,27 +108,44 @@ export function CommunitySection({
 						</div>
 					</div>
 
-					{composing ? (
-						<FeedPostEditor
-							onCancel={() => setComposing(false)}
-							onDone={() => {
-								setComposing(false);
-								void queryClient.invalidateQueries({ queryKey: feedQueryKeys.all });
-							}}
-						/>
-					) : accountName ? (
-						<div className={styles.composer}>
-							<span className={`${styles.avatar} ${styles[toneFor(accountName)]}`} aria-hidden="true">{initialsOf(accountName)}</span>
-							<button type="button" className={styles.prompt} onClick={() => setComposing(true)}>Hôm nay bạn chụp được gì?</button>
-							<button type="button" className={styles.post} onClick={() => setComposing(true)}>Đăng ảnh</button>
-						</div>
-					) : (
-						<div className={styles.composer}>
-							<span className={`${styles.avatar} ${styles.marigold}`} aria-hidden="true">FF</span>
-							<span className={styles.prompt}>Hôm nay bạn chụp được gì?</span>
-							<Link href="/login" className={styles.post}>Đăng nhập<span className={styles.wide}>&nbsp;để đăng</span></Link>
-						</div>
-					)}
+					<div className={styles.compose}>
+						{composing ? (
+							<FeedPostEditor
+								avatar={avatar}
+								initialFiles={composing}
+								onCancel={closeComposer}
+								onDone={() => {
+									closeComposer();
+									void queryClient.invalidateQueries({ queryKey: feedQueryKeys.all });
+								}}
+							/>
+						) : (
+							<div className={styles.composer}>
+								{avatar}
+								{signedIn ? (
+									<>
+										<button type="button" className={styles.prompt} autoFocus={returning} onClick={() => setComposing([])}>Hôm nay bạn chụp được gì?</button>
+										<label className={`${styles.post} ${styles.pick}`} title="Thêm ảnh">
+											<ImagePlus aria-hidden="true" /><span className={styles.wide}>Thêm ảnh</span>
+											<input
+												type="file"
+												accept="image/jpeg,image/png"
+												multiple
+												className="sr-only"
+												aria-label="Thêm ảnh"
+												onChange={(event) => { if (event.target.files?.length) setComposing(Array.from(event.target.files)); }}
+											/>
+										</label>
+									</>
+								) : (
+									<>
+										<span className={styles.prompt}>Hôm nay bạn chụp được gì?</span>
+										<Link href="/login" className={styles.post}>Đăng nhập<span className={styles.wide}>để đăng</span></Link>
+									</>
+								)}
+							</div>
+						)}
+					</div>
 
 					<div className={styles.feed} aria-label="Bài viết cộng đồng" aria-busy={feed.isFetching}>
 						{feed.isError ? (

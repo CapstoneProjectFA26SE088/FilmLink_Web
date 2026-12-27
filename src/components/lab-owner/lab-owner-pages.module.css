@@ -76,6 +76,11 @@
 .timelineStepActive { color: var(--foreground); font-weight: 600; }
 .timelineStepActive .timelineDot { background: var(--primary); box-shadow: 0 0 0 .22rem color-mix(in srgb, var(--primary) 15%, transparent); }
 
+/* Tab cấp trang: cùng kiểu gạch chân với mục Cộng đồng. */
+.page .pageTabs { width: 100%; height: auto; justify-content: flex-start; gap: 1.75rem; padding: 0; border-bottom: 1px solid var(--border); }
+.pageTabs [role="tab"] { flex: none; height: 2.75rem; padding: 0; border-radius: 0; color: var(--text-secondary); font-size: 1rem; font-weight: 600; }
+.pageTabs [role="tab"]::after { bottom: -1px; height: 3px; background: var(--brand); }
+.pageTabs [role="tab"]:hover, .pageTabs [role="tab"][aria-selected="true"] { color: var(--foreground); }
 .titleRow { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem .8rem; }
 .dialogForm { display: grid; gap: 1rem; }
 .fieldset { display: grid; gap: .6rem; min-width: 0; margin: 0; padding: .8rem 1rem; border: 1px solid var(--border); border-radius: var(--radius-control); }
