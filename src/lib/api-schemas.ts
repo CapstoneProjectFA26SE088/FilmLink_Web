@@ -980,6 +980,75 @@ export const MachineIncidentSchema = z.object({
   createdAt: z.string().min(1),
 });
 
+// --- UC73: lịch công suất máy và đơn trong từng ngày ---
+const RollCountSchema = z.number().int().nonnegative();
+
+export const LabScheduleDaySchema = z.object({
+  date: z.string().min(1),
+  workingDay: z.boolean(),
+  capacityRolls: RollCountSchema,
+  allocatedRolls: RollCountSchema,
+  expressCapacityRolls: RollCountSchema,
+  expressAllocatedRolls: RollCountSchema,
+  standardAllocatedRolls: RollCountSchema,
+  reducedByIncident: z.boolean(),
+  byProcessFormat: z.array(
+    z.object({
+      filmProcessId: PositiveIdSchema,
+      filmProcessName: z.string(),
+      filmFormatId: PositiveIdSchema,
+      filmFormatName: z.string(),
+      capacityRolls: RollCountSchema,
+      allocatedRolls: RollCountSchema,
+    }),
+  ),
+  atRiskOrderCount: RollCountSchema,
+});
+
+export const LabScheduleSchema = z.object({
+  from: z.string().min(1),
+  days: z.number().int().positive(),
+  expressDailyCapPercent: z.number().int().nullable(),
+  items: z.array(LabScheduleDaySchema),
+});
+
+export const LabScheduleOrderListSchema = z.array(
+  z.object({
+    orderId: PositiveIdSchema,
+    orderCode: z.string().min(1),
+    serviceTier: z.string().min(1),
+    rollCount: RollCountSchema,
+    filmProcessName: z.string(),
+    filmFormatName: z.string(),
+    promisedReturnAt: z.string().nullable(),
+    atRisk: z.boolean(),
+  }),
+);
+
+// --- UC14: khách hàng của lab ---
+export const LabCustomerPageSchema = createPageResponseSchema(
+  z.object({
+    accountId: PositiveIdSchema,
+    displayName: z.string(),
+    orderCount: z.number().int().nonnegative(),
+    totalServiceValueVnd: z.number().int().nonnegative(),
+    lastOrderAt: z.string().min(1),
+    accountLocked: z.boolean(),
+    contactPhone: z.string().nullable(),
+  }),
+);
+
+export const LabCustomerOrderPageSchema = createPageResponseSchema(
+  z.object({
+    orderId: PositiveIdSchema,
+    orderCode: z.string().min(1),
+    status: z.string().min(1),
+    createdAt: z.string().min(1),
+    rollCount: RollCountSchema,
+    totalVnd: z.number().int().nonnegative(),
+  }),
+);
+
 // --- UC78: chuyển âm bản thành dương bản ---
 export const ColorBalanceSchema = z.object({
   temperature: z.number().int(),

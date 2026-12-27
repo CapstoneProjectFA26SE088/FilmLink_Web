@@ -1,8 +1,11 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { InlineMessage, type InlineMessageTone } from "@/components/shared/feedback/inline-message";
 import { StatePanel } from "@/components/shared/feedback/state-panel";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useUrlParams } from "@/hooks/use-url-params";
 import { fetchMachineIncidents, labOwnerApi, LabOwnerApiError, type CatalogOption, type Machine, type MachineIncident } from "@/lib/lab-owner-api";
 import { useLabOwnerWorkspace } from "../workspace";
 import { IncidentDialog, type IncidentDraft } from "./incident-dialog";
@@ -12,6 +15,7 @@ import { mergeIncidentResults } from "./merge-incidents";
 import { blankForm, formFromMachine, validateHours, type MachineForm } from "./machine-form";
 import { MachineFormDialog } from "./machine-form-dialog";
 import { MachinesTable } from "./machines-table";
+import { SchedulePanel, scheduleQueryKey } from "./schedule-panel";
 import { SchedulingSettingsPanel, type SchedulingSettings } from "./scheduling-settings-panel";
 import styles from "../lab-owner-pages.module.css";
 
@@ -20,6 +24,9 @@ const blankIncident = (): IncidentDraft => ({ cause: "MACHINE_FAILURE", descript
 
 export function MachinesPage() {
 	const { lab } = useLabOwnerWorkspace();
+	const queryClient = useQueryClient();
+	const [params, updateParams] = useUrlParams();
+	const tab = params.get("tab") === "schedule" ? "schedule" : "machines";
 	const lock = useRef(false);
 	const hasLoaded = useRef(false);
 	const [machines, setMachines] = useState<Machine[]>([]);
@@ -78,6 +85,8 @@ export function MachinesPage() {
 		if (lock.current) return;
 		lock.current = true; setBusy(true);
 		try { await action(); } finally { lock.current = false; setBusy(false); }
+		// Máy, sự cố và tham số đều làm đổi lịch công suất.
+		void queryClient.invalidateQueries({ queryKey: scheduleQueryKey });
 	}
 
 	async function saveMachine(event: FormEvent) {
@@ -174,27 +183,38 @@ export function MachinesPage() {
 	return <div className={styles.page}>
 		<header className={styles.heading}>
 			<div><p className={styles.eyebrow}>Công suất phòng lab</p><h1>Máy và lập lịch</h1><p>Công suất mỗi ngày được tính từ giờ vận hành của từng máy.</p></div>
-			<Button onClick={() => { setForm(blankForm()); setMessage(null); setShowForm(true); }}>Thêm máy</Button>
+			{tab === "machines" && <Button onClick={() => { setForm(blankForm()); setMessage(null); setShowForm(true); }}>Thêm máy</Button>}
 		</header>
-		{message && !dialogError && <InlineMessage tone={message.tone}>{message.text}</InlineMessage>}
-		<section className={styles.stats} aria-label="Tóm tắt công suất">
-			<div className={styles.stat}><span>Tổng số máy</span><strong>{stat(machines.length)}</strong></div>
-			<div className={styles.stat}><span>Đang hoạt động</span><strong>{stat(machines.filter((item) => item.status === "ACTIVE").length)}</strong></div>
-			<div className={styles.stat}><span>Dừng hoặc bảo trì</span><strong>{stat(machines.filter((item) => item.status !== "ACTIVE").length)}</strong></div>
-			<div className={styles.stat}><span>Công suất mỗi ngày (cuộn)</span><strong>{stat(machines.reduce((sum, item) => sum + item.dailyCapacityRolls, 0))}</strong></div>
-		</section>
-		<SchedulingSettingsPanel settings={settings} onChange={setSettings} busy={busy} onSave={() => void saveSettings()} />
-		<section className={styles.panel} aria-labelledby="machines-title" aria-busy={loading}>
-			<div className={styles.panelHeader}><div><h2 id="machines-title">Thiết bị</h2><p>Máy tráng và máy scan đang khai báo cho lab.</p></div></div>
-			{loading && <div className={styles.detailBody}><StatePanel variant="loading" rows={4} label="Đang tải danh sách máy…" /></div>}
-			{!loading && loadError && <div className={styles.detailBody}><StatePanel variant="error" title="Không tải được danh sách máy" description={loadError} onRetry={retryLoad} /></div>}
-			{ready && machines.length === 0 && <div className={styles.detailBody}><StatePanel variant="empty" title="Chưa có máy nào" description="Thêm máy tráng và máy scan để hệ thống xếp lịch cho đơn." action={<Button onClick={() => { setForm(blankForm()); setMessage(null); setShowForm(true); }}>Thêm máy</Button>} /></div>}
-			{ready && machines.length > 0 && <>
-				<MachinesTable machines={machines} processes={processes} formats={formats} incidents={incidents} busy={busy} onEdit={(machine) => { setForm(formFromMachine(machine)); setMessage(null); setShowForm(true); }} onReport={(machineId) => { setMessage(null); setIncidentMachine(machineId); }} onResolve={(machineId, incidentId) => void resolveIncidentById(machineId, incidentId)} onViewHistory={(machine) => setHistoryMachine(machine)} />
-				<div className={styles.detailBody}><InlineMessage tone="info">Sự cố đang mở được đồng bộ trực tiếp từ máy chủ; nhấn “Lịch sử sự cố” để xem tất cả sự cố của từng máy.</InlineMessage></div>
-			</>}
-		</section>
-		{incidentList.length > 0 && <IncidentResultsPanel incidents={incidentList} />}
+		<Tabs className="gap-5" value={tab} onValueChange={(next) => updateParams({ tab: next === "schedule" ? "schedule" : null })}>
+			<TabsList variant="line" className={styles.pageTabs}>
+				<TabsTrigger value="machines">Thiết bị</TabsTrigger>
+				<TabsTrigger value="schedule">Lịch công suất</TabsTrigger>
+			</TabsList>
+			<TabsContent value="schedule">
+				<SchedulePanel processes={processes} formats={formats} onManageMachines={() => updateParams({ tab: null })} />
+			</TabsContent>
+			<TabsContent value="machines" className={styles.stack}>
+				{message && !dialogError && <InlineMessage tone={message.tone}>{message.text}</InlineMessage>}
+				<section className={styles.stats} aria-label="Tóm tắt công suất">
+					<div className={styles.stat}><span>Tổng số máy</span><strong>{stat(machines.length)}</strong></div>
+					<div className={styles.stat}><span>Đang hoạt động</span><strong>{stat(machines.filter((item) => item.status === "ACTIVE").length)}</strong></div>
+					<div className={styles.stat}><span>Dừng hoặc bảo trì</span><strong>{stat(machines.filter((item) => item.status !== "ACTIVE").length)}</strong></div>
+					<div className={styles.stat}><span>Công suất mỗi ngày (cuộn)</span><strong>{stat(machines.reduce((sum, item) => sum + item.dailyCapacityRolls, 0))}</strong></div>
+				</section>
+				<SchedulingSettingsPanel settings={settings} onChange={setSettings} busy={busy} onSave={() => void saveSettings()} />
+				<section className={styles.panel} aria-labelledby="machines-title" aria-busy={loading}>
+					<div className={styles.panelHeader}><div><h2 id="machines-title">Thiết bị</h2><p>Máy tráng và máy scan đang khai báo cho lab.</p></div></div>
+					{loading && <div className={styles.detailBody}><StatePanel variant="loading" rows={4} label="Đang tải danh sách máy…" /></div>}
+					{!loading && loadError && <div className={styles.detailBody}><StatePanel variant="error" title="Không tải được danh sách máy" description={loadError} onRetry={retryLoad} /></div>}
+					{ready && machines.length === 0 && <div className={styles.detailBody}><StatePanel variant="empty" title="Chưa có máy nào" description="Thêm máy tráng và máy scan để hệ thống xếp lịch cho đơn." action={<Button onClick={() => { setForm(blankForm()); setMessage(null); setShowForm(true); }}>Thêm máy</Button>} /></div>}
+					{ready && machines.length > 0 && <>
+						<MachinesTable machines={machines} processes={processes} formats={formats} incidents={incidents} busy={busy} onEdit={(machine) => { setForm(formFromMachine(machine)); setMessage(null); setShowForm(true); }} onReport={(machineId) => { setMessage(null); setIncidentMachine(machineId); }} onResolve={(machineId, incidentId) => void resolveIncidentById(machineId, incidentId)} onViewHistory={(machine) => setHistoryMachine(machine)} />
+						<div className={styles.detailBody}><InlineMessage tone="info">Sự cố đang mở được đồng bộ trực tiếp từ máy chủ; nhấn “Lịch sử sự cố” để xem tất cả sự cố của từng máy.</InlineMessage></div>
+					</>}
+				</section>
+				{incidentList.length > 0 && <IncidentResultsPanel incidents={incidentList} />}
+			</TabsContent>
+		</Tabs>
 		<MachineFormDialog open={showForm} onOpenChange={setShowForm} form={form} onChange={setForm} processes={activeProcesses} formats={activeFormats} busy={busy} error={showForm ? dialogError : undefined} onSubmit={(event) => void saveMachine(event)} />
 		<IncidentDialog open={incidentMachine !== null} onOpenChange={(open) => { if (!open) setIncidentMachine(null); }} machineCode={reportingMachine?.machineCode ?? ""} draft={draft} onChange={setDraft} busy={busy} error={incidentMachine !== null ? dialogError : undefined} onSubmit={(event) => void report(event)} />
 		<MachineIncidentsDialog

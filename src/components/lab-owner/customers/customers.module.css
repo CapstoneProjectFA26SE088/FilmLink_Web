@@ -1,0 +1,53 @@
+.toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem 1rem; padding: 1rem 1.25rem; border-bottom: 1px solid var(--border); }
+.toolbar h2 { margin: 0; font-size: 1.125rem; font-weight: 600; letter-spacing: -0.015em; }
+.search { position: relative; flex: 0 1 22rem; min-width: 14rem; }
+.search svg { position: absolute; top: 50%; left: 0.75rem; width: 1rem; height: 1rem; color: var(--text-muted); transform: translateY(-50%); pointer-events: none; }
+.search input { box-sizing: border-box; width: 100%; min-height: 2.5rem; padding: 0 0.75rem 0 2.25rem; border: 1px solid var(--border-strong); border-radius: var(--radius-control); color: var(--foreground); background: var(--surface); font-size: 1rem; }
+.search input:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.state { padding: 1.25rem; }
+
+.table { width: 100%; border-collapse: collapse; font-size: 0.875rem; font-variant-numeric: tabular-nums; }
+.table[data-stale] { opacity: 0.6; }
+.table th { padding: 0.75rem 1.25rem; color: var(--text-muted); font-size: 0.8125rem; font-weight: 500; text-align: left; white-space: nowrap; }
+.table td { padding: 0.875rem 1.25rem; border-top: 1px solid var(--border); }
+.table .number { text-align: right; white-space: nowrap; }
+.table tbody tr { position: relative; }
+.table tbody tr:hover { background: var(--surface-muted); }
+.table td:first-child { display: flex; flex-wrap: wrap; align-items: center; gap: 0.375rem 0.625rem; }
+.table button { padding: 0; border: 0; color: var(--foreground); background: none; font-size: 1rem; font-weight: 600; text-align: left; cursor: pointer; }
+/* Cả dòng bấm được; riêng số điện thoại nằm trên lớp này để gọi được. */
+.table button::after { position: absolute; inset: 0; content: ""; }
+.table button:focus-visible { outline: none; }
+.table button:focus-visible::after { outline: 2px solid var(--ring); outline-offset: -2px; }
+.table a { position: relative; z-index: 1; color: inherit; text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px; }
+.table a:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.quiet { color: var(--text-muted); }
+.foot { display: grid; gap: 0.75rem; padding: 0.875rem 1.25rem; border-top: 1px solid var(--border); }
+.foot p { margin: 0; color: var(--text-muted); font-size: 0.8125rem; }
+
+.orders { margin: 0; padding: 0; list-style: none; }
+.orders li + li { border-top: 1px solid var(--border); }
+.orders a { display: grid; grid-template-columns: minmax(0, 1fr) auto 7rem; align-items: center; gap: 0.25rem 1rem; min-height: 3.75rem; padding: 0.625rem 0.5rem; border-radius: var(--radius-sm); color: var(--foreground); text-decoration: none; }
+.orders a:hover { background: var(--surface-muted); }
+.orders a:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+.orders b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.orders small { display: block; color: var(--text-secondary); font-size: 0.8125rem; }
+.orders strong { font-size: 0.875rem; font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; }
+.orders mark { padding: 0 0.125rem; border-radius: 2px; color: inherit; background: var(--marigold-soft); box-shadow: inset 0 -2px var(--marigold); }
+.orders li[data-cancelled] strong { color: var(--text-muted); font-weight: 400; text-decoration: line-through; }
+
+@media (max-width: 760px) {
+  .search { flex: 1 1 100%; }
+  .search input { min-height: 2.75rem; }
+  .table thead { display: none; }
+  .table, .table tbody { display: block; }
+  .table tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.625rem 1rem; padding: 0.875rem 1rem; border-top: 1px solid var(--border); }
+  .table tr:first-child { border-top: 0; }
+  .table td { padding: 0; border: 0; }
+  .table td:first-child { grid-column: 1 / -1; }
+  .table .number { text-align: left; }
+  .table td[data-label]::before { display: block; color: var(--text-muted); font-size: 0.75rem; content: attr(data-label); }
+  .orders a { grid-template-columns: minmax(0, 1fr) auto; }
+  .orders a > :global([data-slot="status-badge"]) { grid-row: 2; justify-self: start; }
+  .orders strong { grid-row: 1 / 3; grid-column: 2; }
+}

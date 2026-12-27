@@ -1,14 +1,12 @@
 import { z } from "zod";
 import { CommunityPhotoSchema, createPageResponseSchema } from "@/lib/api-schemas";
+import { FEED_IMAGES_MAX } from "@/lib/feed-images";
 import { buildQuery } from "@/lib/format";
 import { PhotographerApiError, parseApiPayload, requestBackend } from "@/lib/photographer-api";
 
 export const CAPTION_MAX = 2000;
 export const COMMENT_MAX = 1000;
 export const FILM_TEXT_MAX = 100;
-export const FEED_IMAGES_MIN = 1;
-export const FEED_IMAGES_MAX = 10;
-export const FEED_IMAGE_BYTES = 10 * 1024 * 1024;
 
 const FeedAuthorSchema = z.object({
 	displayName: z.string().nullish(),
@@ -42,12 +40,16 @@ export const FeedCommentSchema = z.object({
 	content: z.string(),
 	createdAt: z.string(),
 	deletable: z.boolean().nullish(),
+	/** CD-08: absent until the backend can edit comments, which keeps "Sửa" hidden. */
+	editable: z.boolean().nullish(),
+	updatedAt: z.string().nullish(),
 });
 export const FeedCommentPageSchema = createPageResponseSchema(FeedCommentSchema);
 const FeedLikeSchema = z.object({ likeCount: z.number().int(), likedByMe: z.boolean() });
 
 export type FeedPost = z.infer<typeof FeedPostSchema>;
 export type FeedComment = z.infer<typeof FeedCommentSchema>;
+export type FeedCommentPage = z.infer<typeof FeedCommentPageSchema>;
 export type FeedPostDraft = {
 	caption: string;
 	filmStockId?: number | null;
@@ -119,12 +121,15 @@ export const feedApi = {
 	unlike: (postId: number) => requestBackend(`feed/posts/${postId}/like`, FeedLikeSchema, { method: "DELETE" }),
 	addComment: (postId: number, content: string) =>
 		requestBackend(`feed/posts/${postId}/comments`, FeedCommentSchema, json("POST", { content })),
+	updateComment: (commentId: number, content: string) =>
+		requestBackend(`feed/comments/${commentId}`, FeedCommentSchema, json("PUT", { content })),
 	removeComment: (commentId: number) => requestBackend(`feed/comments/${commentId}`, z.unknown(), { method: "DELETE" }),
 };
 
 const FEED_ERRORS: Record<string, string> = {
-	FEED_IMAGE_COUNT_INVALID: `Bài đăng cần ${FEED_IMAGES_MIN}–${FEED_IMAGES_MAX} ảnh.`,
+	FEED_IMAGE_COUNT_INVALID: `Bài đăng cần 1–${FEED_IMAGES_MAX} ảnh.`,
 	FEED_FILM_STOCK_CONFLICT: "Chỉ chọn loại phim có sẵn hoặc nhập tên phim, không chọn cả hai.",
+	FEED_COMMENT_NOT_VISIBLE: "Bình luận đã bị ẩn hoặc gỡ nên không sửa được.",
 	FEED_POST_NOT_VISIBLE: "Bài đang bị ẩn hoặc đã bị gỡ nên không sửa được.",
 };
 
@@ -139,12 +144,10 @@ export function feedErrorMessage(error: unknown) {
 	return "Không thể kết nối FPT-Film. Vui lòng thử lại.";
 }
 
-/** Returns an error message, or null when the images can be uploaded. */
-export function validateFeedImages(files: File[]) {
-	if (files.length < FEED_IMAGES_MIN || files.length > FEED_IMAGES_MAX) return FEED_ERRORS.FEED_IMAGE_COUNT_INVALID;
-	if (files.some((file) => !/^image\/(jpeg|png)$/.test(file.type))) return "Chỉ nhận ảnh JPG hoặc PNG.";
-	if (files.some((file) => file.size > FEED_IMAGE_BYTES)) return "Mỗi ảnh tối đa 10 MB.";
-	return null;
+export function feedCommentErrorMessage(error: unknown) {
+	if (error instanceof PhotographerApiError && error.status === 404) return "Bình luận hoặc bài viết này không còn nữa.";
+	if (error instanceof PhotographerApiError && error.code === "FEED_POST_NOT_VISIBLE") return "Bài đã bị ẩn hoặc gỡ nên không bình luận được.";
+	return feedErrorMessage(error);
 }
 
 export function feedFilmLabel(post: FeedPost) {

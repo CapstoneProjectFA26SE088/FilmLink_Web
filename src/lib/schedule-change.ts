@@ -34,12 +34,44 @@ export function awaitingCustomerResponse(change: ScheduleChange, now = Date.now(
 	return Number.isNaN(due) || due > now;
 }
 
+/**
+ * Khách để quá hạn mà không trả lời, nên lịch mới được tự chấp nhận (BR-62, UH-53).
+ * API chưa có cờ riêng: job ghi WAIT sau hạn, còn khách thì chỉ trả lời được trước hạn.
+ */
+export function acceptedByTimeout(change: ScheduleChange, now = Date.now()): boolean {
+	const due = change.responseDueAt ? Date.parse(change.responseDueAt) : Number.NaN;
+	if (!change.requiresResponse || Number.isNaN(due)) return false;
+	const choice = answeredChoice(change);
+	// Job chạy 10 phút một lần: trong lúc chờ nó ghi WAIT thì phiếu quá hạn cũng coi như đã chấp nhận.
+	if (!choice) return change.customerResponseStatus !== "NOT_REQUIRED" && due <= now;
+	return choice === "WAIT" && Boolean(change.respondedAt) && Date.parse(change.respondedAt!) >= due;
+}
+
+/**
+ * Phiếu mà khách còn được đổi sang hủy và nhận hoàn 100%: lịch mới tự chấp nhận, lab chưa bắt đầu tráng (UH-53).
+ * Đang có phiếu chờ trả lời thì khách hủy ngay ở phiếu đó.
+ */
+export function lateCancelChange(
+	changes: readonly ScheduleChange[],
+	stages: readonly { stage: string }[],
+	now = Date.now(),
+): ScheduleChange | null {
+	// Giống backend: xét công đoạn mới nhất, vì Admin có thể lùi đơn về RECEIVED.
+	const stage = stages.at(-1)?.stage;
+	if (stage && stage !== "RECEIVED") return null;
+	if (changes.some((change) => awaitingCustomerResponse(change, now))) return null;
+	return changes.find((change) => acceptedByTimeout(change, now)) ?? null;
+}
+
 export function scheduleChangeStatusLabel(
 	change: ScheduleChange,
 	audience: "customer" | "lab",
 	now = Date.now(),
 ): string {
 	const choice = answeredChoice(change);
+	if (choice === "WAIT" && acceptedByTimeout(change, now)) {
+		return audience === "lab" ? "Khách không trả lời, tự chấp nhận lịch mới" : "Tự chấp nhận vì bạn chưa trả lời";
+	}
 	if (choice === "WAIT") return audience === "lab" ? "Khách đã đồng ý chờ" : "Đã đồng ý chờ";
 	if (choice === "CANCEL") return audience === "lab" ? "Khách yêu cầu hủy đơn" : "Đã yêu cầu hủy đơn";
 	if (choice === "TRANSFER") return audience === "lab" ? "Khách yêu cầu chuyển lab" : "Đã yêu cầu chuyển lab";

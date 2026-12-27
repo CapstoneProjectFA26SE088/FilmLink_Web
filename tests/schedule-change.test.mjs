@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+	acceptedByTimeout,
 	answeredChoice,
 	awaitingCustomerResponse,
+	lateCancelChange,
 	mergeScheduleChanges,
 	scheduleChangeStatusLabel,
 } from "../src/lib/schedule-change.ts";
@@ -72,4 +74,26 @@ test("mergeScheduleChanges lets order data override incident data and sorts newe
 	assert.deepEqual(merged.map((item) => item.id), [3, 2, 1]);
 	assert.equal(merged.find((item) => item.id === 1).customerResponseStatus, "WAIT");
 	assert.deepEqual(mergeScheduleChanges(undefined, undefined), []);
+});
+
+test("silence past the deadline counts as accepted, an answer in time does not (BR-62)", () => {
+	const auto = change({ responseDueAt: PAST, customerChoice: "WAIT", respondedAt: "2026-12-09T00:04:00.000Z" });
+	assert.equal(acceptedByTimeout(auto, NOW), true);
+	assert.equal(acceptedByTimeout(change({ responseDueAt: PAST }), NOW), true);
+	assert.equal(acceptedByTimeout(change(), NOW), false);
+	assert.equal(acceptedByTimeout(change({ responseDueAt: PAST, customerChoice: "WAIT", respondedAt: "2026-12-08T10:00:00.000Z" }), NOW), false);
+	assert.equal(acceptedByTimeout(change({ responseDueAt: PAST, customerChoice: "CANCEL", respondedAt: "2026-12-09T09:00:00.000Z" }), NOW), false);
+	assert.equal(acceptedByTimeout(change({ requiresResponse: false, responseDueAt: null, customerResponseStatus: "NOT_REQUIRED" }), NOW), false);
+	assert.equal(scheduleChangeStatusLabel(auto, "lab", NOW), "Khách không trả lời, tự chấp nhận lịch mới");
+	assert.equal(scheduleChangeStatusLabel(auto, "customer", NOW), "Tự chấp nhận vì bạn chưa trả lời");
+});
+
+test("late cancel stays open until the lab starts developing (UH-53)", () => {
+	const auto = change({ id: 5, responseDueAt: PAST, customerChoice: "WAIT", respondedAt: "2026-12-09T00:04:00.000Z" });
+	assert.equal(lateCancelChange([auto], [], NOW), auto);
+	assert.equal(lateCancelChange([auto], [{ stage: "RECEIVED" }], NOW), auto);
+	assert.equal(lateCancelChange([auto], [{ stage: "RECEIVED" }, { stage: "DEVELOPING" }], NOW), null);
+	assert.equal(lateCancelChange([auto], [{ stage: "DEVELOPING" }, { stage: "RECEIVED" }], NOW), auto);
+	assert.equal(lateCancelChange([change({ id: 6 }), auto], [], NOW), null);
+	assert.equal(lateCancelChange([change({ customerChoice: "WAIT", respondedAt: PAST })], [], NOW), null);
 });

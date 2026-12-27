@@ -66,6 +66,7 @@ export function UserSection({ section }: { section: Section }) {
 			{section === "community" && (
 				<CommunitySection
 					accountName={account?.fullName || account?.email}
+					accountPhotoUrl={account?.avatarUrl}
 					onExploreLabs={() => navigateTo("services")}
 					onOpenAssistant={() => navigateTo("assistant")}
 				/>

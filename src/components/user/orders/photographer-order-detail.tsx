@@ -157,6 +157,7 @@ export function PhotographerOrderDetail({ orderId }: { orderId: number }) {
 						<ScheduleChangeAnswer
 							orderId={order.id}
 							changes={order.scheduleChanges}
+							stages={order.stages}
 							answerable={!halted}
 							onAnswered={refresh}
 						/>

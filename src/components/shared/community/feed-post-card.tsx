@@ -1,10 +1,9 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useId, useState } from "react";
 import Link from "next/link";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Building2, Heart, Images, MessageCircle, Pencil, Send, Trash2 } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { useQueryClient } from "@tanstack/react-query";
+import { Ellipsis, Flag, Heart, MessageCircle, Pencil, Trash2 } from "lucide-react";
 import {
 	AlertDialog,
 	AlertDialogAction,
@@ -15,51 +14,45 @@ import {
 	AlertDialogHeader,
 	AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { InlineMessage } from "@/components/shared/feedback/inline-message";
-import { ReportContentButton } from "@/components/shared/feedback/report-content-dialog";
-import { MediaLightboxDialog } from "@/components/shared/media/media-lightbox-dialog";
-import { SignedMediaImage } from "@/components/shared/media/signed-media-image";
-import { COMMENT_MAX, feedApi, feedErrorMessage, feedFilmLabel, feedQueryKeys, type FeedPost } from "@/lib/feed-api";
-import { formatDate } from "@/lib/format";
+import { ReportContentDialog } from "@/components/shared/feedback/report-content-dialog";
+import { feedApi, feedErrorMessage, feedQueryKeys, type FeedPost } from "@/lib/feed-api";
+import { formatDate, formatRelative } from "@/lib/format";
+import { FeedAvatar } from "./feed-avatar";
+import { FeedComments, useFeedComments } from "./feed-comments";
 import { FeedPostEditor } from "./feed-post-editor";
-import styles from "./community-section.module.css";
-
-const TONES = ["marigold", "pink", "mint", "sky", "persimmon"] as const;
-
-export function toneFor(seed: string) {
-	let hash = 0;
-	for (const char of seed) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
-	return TONES[hash % TONES.length];
-}
-
-export function initialsOf(name: string) {
-	return name.split(/\s+/).filter(Boolean).slice(-2).map((part) => part[0]).join("").toLocaleUpperCase("vi-VN") || "FF";
-}
+import { FeedPostPhotos } from "./feed-post-photos";
+import styles from "./feed-post-card.module.css";
 
 const STATUS_LABEL: Record<string, string> = { HIDDEN: "Đang bị ẩn", REMOVED: "Đã bị gỡ" };
 
-/** One photo-feed post: images, like, comments; edit/remove for the owner and report for others. */
+/** One photo-feed post: photos, like, comments; edit/remove for the owner and report for others. */
 export function FeedPostCard({ post, signedIn }: { post: FeedPost; signedIn: boolean }) {
 	const queryClient = useQueryClient();
+	const commentsId = useId();
 	const [liked, setLiked] = useState(Boolean(post.likedByMe));
 	const [likeCount, setLikeCount] = useState(post.likeCount);
 	const [likePending, setLikePending] = useState(false);
 	const [commentsOpen, setCommentsOpen] = useState(false);
 	const [editing, setEditing] = useState(false);
+	const [reporting, setReporting] = useState(false);
 	const [confirmRemove, setConfirmRemove] = useState(false);
 	const [pending, setPending] = useState(false);
 	const [error, setError] = useState<string | null>(null);
-	const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
+	const comments = useFeedComments(post.id, signedIn, commentsOpen);
+	const commentCount = comments.data?.pages[0]?.totalElements ?? post.commentCount;
 
 	const author = post.labPost ? post.lab?.name ?? "Film Lab" : post.author?.displayName ?? "Thành viên FPT-Film";
-	const film = feedFilmLabel(post);
-	const expert = post.author?.role === "PHOTOGRAPHY_EXPERT";
+	const badge = post.labPost ? "Film Lab" : post.author?.role === "PHOTOGRAPHY_EXPERT" ? "Chuyên gia" : null;
 	const statusLabel = post.status ? STATUS_LABEL[post.status] : undefined;
+	const avatar = <FeedAvatar name={author} lab={Boolean(post.labPost)} photoUrl={post.labPost ? null : post.author?.avatarUrl} />;
 
 	async function toggleLike() {
 		if (likePending) return;
 		const next = !liked;
 		setLikePending(true);
+		setError(null);
 		setLiked(next);
 		setLikeCount((count) => count + (next ? 1 : -1));
 		try {
@@ -94,6 +87,7 @@ export function FeedPostCard({ post, signedIn }: { post: FeedPost; signedIn: boo
 		return (
 			<FeedPostEditor
 				post={post}
+				avatar={avatar}
 				onDone={() => {
 					setEditing(false);
 					void queryClient.invalidateQueries({ queryKey: feedQueryKeys.all });
@@ -104,90 +98,64 @@ export function FeedPostCard({ post, signedIn }: { post: FeedPost; signedIn: boo
 	}
 
 	return (
-		<article className={styles.card}>
+		<article className={styles.card} aria-label={`Bài của ${author}`}>
 			<header className={styles.author}>
-				<span className={`${styles.avatar} ${styles[toneFor(author)]}`} aria-hidden="true">
-					{post.labPost ? <Building2 className="size-4" /> : initialsOf(author)}
-				</span>
+				{avatar}
 				<div>
 					<strong>
 						{post.labPost && post.lab ? <Link href={`/services?lab=${post.lab.id}`}>{author}</Link> : author}
-						{expert ? <span className={styles.expert}>Expert</span> : null}
-						{post.labPost ? <span className={styles.expert}>Film Lab</span> : null}
+						{badge ? <span className={styles.badge}>{badge}</span> : null}
 					</strong>
 					<small>
-						{formatDate(post.createdAt)}
-						{post.camera ? ` · ${post.camera}` : ""}
-						{statusLabel ? ` · ${statusLabel}` : ""}
+						<time dateTime={post.createdAt} title={formatDate(post.createdAt)}>{formatRelative(post.createdAt)}</time>
+						{statusLabel ? <span className={styles.status}>{statusLabel}</span> : null}
 					</small>
 				</div>
+				{signedIn ? (
+					<DropdownMenu>
+						<DropdownMenuTrigger className={styles.menu} aria-label="Tuỳ chọn cho bài này"><Ellipsis aria-hidden="true" /></DropdownMenuTrigger>
+						<DropdownMenuContent align="end" className="w-44">
+							{post.editable ? (
+								<>
+									<DropdownMenuItem className="min-h-10 px-3" onClick={() => setEditing(true)}><Pencil /> Sửa bài</DropdownMenuItem>
+									<DropdownMenuItem className="min-h-10 px-3" variant="destructive" onClick={() => setConfirmRemove(true)}><Trash2 /> Gỡ bài</DropdownMenuItem>
+								</>
+							) : (
+								<DropdownMenuItem className="min-h-10 px-3" onClick={() => setReporting(true)}><Flag /> Báo cáo bài</DropdownMenuItem>
+							)}
+						</DropdownMenuContent>
+					</DropdownMenu>
+				) : null}
 			</header>
-			{post.caption ? (
-				<div className={styles.copy}>
-					<p className="whitespace-pre-line">{post.caption}</p>
-				</div>
-			) : null}
-			{post.images.length ? (
-				<ul className={`grid gap-1 ${post.images.length === 1 ? "grid-cols-1" : "grid-cols-2 sm:grid-cols-3"}`} aria-label="Ảnh bài đăng">
-					{post.images.map((image, index) => (
-						<li key={image.id}>
-							<button
-								type="button"
-								onClick={() => setLightboxIndex(index)}
-								className={`relative block w-full overflow-hidden rounded-lg border border-border ${post.images.length === 1 ? "aspect-[4/3]" : "aspect-square"}`}
-								aria-label={`Xem ảnh ${index + 1}`}
-							>
-								<SignedMediaImage
-									src={image.url}
-									alt={`Ảnh ${index + 1} của ${author}`}
-									className="absolute inset-0"
-									sizes="(max-width: 640px) 50vw, 240px"
-									fallback={<Images aria-hidden="true" />}
-								/>
-							</button>
-						</li>
-					))}
-				</ul>
-			) : null}
-			{film ? <span className={styles.expert}>{film}</span> : null}
+
+			{post.caption ? <Caption text={post.caption} /> : null}
+			<FeedPostPhotos post={post} author={author} />
+
 			<footer className={styles.actions}>
 				{signedIn ? (
 					<button
 						type="button"
-						className={`${styles.action} ${liked ? styles.liked : ""}`}
+						className={liked ? styles.liked : undefined}
 						onClick={() => void toggleLike()}
 						aria-pressed={liked}
 						disabled={likePending}
 						aria-label={`Thích, ${likeCount} lượt`}
 					>
-						<Heart aria-hidden="true" /> {likeCount}
+						<Heart aria-hidden="true" /> Thích {likeCount ? <b>{likeCount}</b> : null}
 					</button>
 				) : (
-					<Link className={styles.action} href="/login" aria-label={`${likeCount} lượt thích. Đăng nhập để thích`}>
-						<Heart aria-hidden="true" /> {likeCount}
+					<Link href="/login" aria-label={`${likeCount} lượt thích. Đăng nhập để thích`}>
+						<Heart aria-hidden="true" /> Thích {likeCount ? <b>{likeCount}</b> : null}
 					</Link>
 				)}
-				<button type="button" className={styles.action} onClick={() => setCommentsOpen((open) => !open)} aria-expanded={commentsOpen}>
-					<MessageCircle aria-hidden="true" /> {post.commentCount}
+				<button type="button" onClick={() => setCommentsOpen((open) => !open)} aria-expanded={commentsOpen} aria-controls={commentsId}>
+					<MessageCircle aria-hidden="true" /> Bình luận {commentCount ? <b>{commentCount}</b> : null}
 				</button>
-				{post.editable ? (
-					<>
-						<Button size="xs" variant="ghost" onClick={() => setEditing(true)}><Pencil data-icon="inline-start" />Sửa</Button>
-						<Button size="xs" variant="ghost" onClick={() => setConfirmRemove(true)}><Trash2 data-icon="inline-start" />Gỡ</Button>
-					</>
-				) : signedIn ? (
-					<ReportContentButton targetType="PHOTO_FEED_POST" targetId={post.id} size="xs" />
-				) : null}
 			</footer>
-			{error ? <InlineMessage tone="error">{error}</InlineMessage> : null}
-			{commentsOpen ? <FeedComments postId={post.id} signedIn={signedIn} /> : null}
+			{error ? <InlineMessage tone="error" className={styles.error}>{error}</InlineMessage> : null}
+			{commentsOpen ? <FeedComments id={commentsId} postId={post.id} signedIn={signedIn} query={comments} /> : null}
 
-			<MediaLightboxDialog
-				items={post.images.map((image, index) => ({ src: image.url, alt: `Ảnh ${index + 1}`, title: `Ảnh ${index + 1}`, meta: author }))}
-				activeIndex={lightboxIndex}
-				onIndexChange={setLightboxIndex}
-				onClose={() => setLightboxIndex(null)}
-			/>
+			{reporting ? <ReportContentDialog targetType="PHOTO_FEED_POST" targetId={post.id} onClose={() => setReporting(false)} /> : null}
 			<AlertDialog open={confirmRemove} onOpenChange={(open) => !pending && setConfirmRemove(open)}>
 				<AlertDialogContent>
 					<AlertDialogHeader>
@@ -206,96 +174,18 @@ export function FeedPostCard({ post, signedIn }: { post: FeedPost; signedIn: boo
 	);
 }
 
-function FeedComments({ postId, signedIn }: { postId: number; signedIn: boolean }) {
-	const queryClient = useQueryClient();
-	const [draft, setDraft] = useState("");
-	const [pending, setPending] = useState(false);
-	const [error, setError] = useState<string | null>(null);
-
-	const comments = useQuery({ queryKey: feedQueryKeys.comments(postId), queryFn: () => feedApi.comments(postId, 0, !signedIn) });
-
-	async function refresh() {
-		await queryClient.invalidateQueries({ queryKey: feedQueryKeys.comments(postId) });
-		await queryClient.invalidateQueries({ queryKey: ["feed", "list"] });
-	}
-
-	async function submit(event: FormEvent<HTMLFormElement>) {
-		event.preventDefault();
-		const content = draft.trim();
-		if (!content || pending) return;
-		setPending(true);
-		setError(null);
-		try {
-			await feedApi.addComment(postId, content);
-			setDraft("");
-			await refresh();
-		} catch (cause) {
-			setError(feedErrorMessage(cause));
-		} finally {
-			setPending(false);
-		}
-	}
-
-	async function remove(commentId: number) {
-		setPending(true);
-		setError(null);
-		try {
-			await feedApi.removeComment(commentId);
-			await refresh();
-		} catch (cause) {
-			setError(feedErrorMessage(cause));
-		} finally {
-			setPending(false);
-		}
-	}
-
+/** Long captions are folded so one post cannot push the photos off the screen. */
+function Caption({ text }: { text: string }) {
+	const [open, setOpen] = useState(false);
+	const long = text.length > 320 || text.split("\n").length > 5;
 	return (
-		<section className="grid gap-2 border-t border-border pt-3" aria-label="Bình luận">
-			{comments.isError ? (
-				<InlineMessage tone="error">{feedErrorMessage(comments.error)}</InlineMessage>
-			) : !comments.data ? (
-				<p className="text-sm text-muted-foreground">Đang tải bình luận…</p>
-			) : comments.data.content.length === 0 ? (
-				<p className="text-sm text-muted-foreground">Chưa có bình luận.</p>
-			) : (
-				<ul className="grid gap-2">
-					{comments.data.content.map((comment) => (
-						<li key={comment.id} className="grid gap-0.5 rounded-lg bg-surface-muted px-3 py-2 text-sm">
-							<span className="flex flex-wrap items-center justify-between gap-2">
-								<strong>{comment.author?.displayName ?? "Thành viên"}</strong>
-								<span className="flex items-center gap-1 text-xs text-muted-foreground">
-									{formatDate(comment.createdAt)}
-									{comment.deletable ? (
-										<Button size="xs" variant="ghost" disabled={pending} onClick={() => void remove(comment.id)} aria-label="Xoá bình luận">
-											<Trash2 />
-										</Button>
-									) : signedIn ? (
-										<ReportContentButton targetType="PHOTO_FEED_COMMENT" targetId={comment.id} size="xs" />
-									) : null}
-								</span>
-							</span>
-							<p className="whitespace-pre-line">{comment.content}</p>
-						</li>
-					))}
-				</ul>
-			)}
-			{signedIn ? (
-				<form className="flex items-center gap-2" onSubmit={(event) => void submit(event)}>
-					<input
-						className="h-9 min-w-0 flex-1 rounded-lg border border-border bg-surface px-3 text-sm"
-						value={draft}
-						maxLength={COMMENT_MAX}
-						onChange={(event) => setDraft(event.target.value)}
-						placeholder="Viết bình luận…"
-						aria-label="Nội dung bình luận"
-						disabled={pending}
-					/>
-					<Button type="submit" size="sm" disabled={pending || !draft.trim()}><Send data-icon="inline-start" />Gửi</Button>
-				</form>
-			) : (
-				<Link href="/login" className="text-sm text-link">Đăng nhập để bình luận</Link>
-			)}
-			{error ? <InlineMessage tone="error">{error}</InlineMessage> : null}
-		</section>
+		<div className={styles.caption}>
+			<p data-folded={(long && !open) || undefined}>{text}</p>
+			{long ? (
+				<button type="button" className={styles.text} aria-expanded={open} onClick={() => setOpen((value) => !value)}>
+					{open ? "Thu gọn" : "Xem thêm"}
+				</button>
+			) : null}
+		</div>
 	);
 }
