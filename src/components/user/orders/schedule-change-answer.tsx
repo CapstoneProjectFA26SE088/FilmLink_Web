@@ -15,7 +15,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { formatDate, formatDay } from "@/lib/format";
 import { errorMessage, PhotographerApiError, photographerApi, type ScheduleChangeChoice } from "@/lib/photographer-api";
-import { acceptedByTimeout, awaitingCustomerResponse, lateCancelChange, scheduleChangeStatusLabel, type ScheduleChange } from "@/lib/schedule-change";
+import { acceptedByTimeout, lateCancelChange, pendingQuestion, scheduleChangeStatusLabel, type ScheduleChange } from "@/lib/schedule-change";
 import styles from "./orders.module.css";
 
 const NOTE_MAX = 300;
@@ -32,7 +32,7 @@ function changeText(change: ScheduleChange) {
 }
 
 /**
- * Phiếu dời lịch do sự cố máy: phiếu còn chờ thì trả lời tại chỗ, phiếu cũ chỉ hiện kết quả.
+ * Phiếu dời lịch do sự cố máy: các phiếu còn chờ gộp thành một câu hỏi, phiếu cũ chỉ hiện kết quả.
  * Phiếu tự chấp nhận vì khách im lặng thì vẫn hủy được cho tới khi lab bắt đầu tráng (UH-53).
  */
 export function ScheduleChangeAnswer({
@@ -49,28 +49,32 @@ export function ScheduleChangeAnswer({
 	onAnswered: () => void;
 }) {
 	const cancellable = answerable ? lateCancelChange(changes, stages) : null;
-	return changes.map((change) =>
-		answerable && awaitingCustomerResponse(change) ? (
-			<PendingChange key={change.id} orderId={orderId} change={change} onAnswered={onAnswered} />
-		) : (
-			<section key={change.id} className={styles.change} aria-label="Lịch hẹn đã đổi">
-				<h2>Lab đã dời ngày trả phim</h2>
-				<p>{changeText(change)}</p>
-				{acceptedByTimeout(change) ? (
-					<p className={styles.quiet}>
-						Bạn chưa trả lời trước {formatDate(change.responseDueAt)} nên lịch mới được tự chấp nhận.
-						{change === cancellable ? " Bạn vẫn hủy được và nhận hoàn 100% cho tới khi lab bắt đầu tráng phim." : ""}
-					</p>
-				) : (
-					<p className={styles.quiet}>
-						{scheduleChangeStatusLabel(change, "customer")}
-						{change.respondedAt ? ` lúc ${formatDate(change.respondedAt)}` : ""}.
-						{change.customerNote ? ` Ghi chú của bạn: ${change.customerNote}` : ""}
-					</p>
-				)}
-				{change === cancellable ? <LateCancel orderId={orderId} change={change} onAnswered={onAnswered} /> : null}
-			</section>
-		),
+	const question = answerable ? pendingQuestion(changes) : null;
+	return (
+		<>
+			{question ? (
+				<PendingChange key={question.change.id} orderId={orderId} change={question.change} ids={question.ids} onAnswered={onAnswered} />
+			) : null}
+			{changes.filter((change) => !question?.ids.includes(change.id)).map((change) => (
+				<section key={change.id} className={styles.change} aria-label="Lịch hẹn đã đổi">
+					<h2>Lab đã dời ngày trả phim</h2>
+					<p>{changeText(change)}</p>
+					{acceptedByTimeout(change) ? (
+						<p className={styles.quiet}>
+							Bạn chưa trả lời trước {formatDate(change.responseDueAt)} nên lịch mới được tự chấp nhận.
+							{change === cancellable ? " Bạn vẫn hủy được và nhận hoàn 100% cho tới khi lab bắt đầu tráng phim." : ""}
+						</p>
+					) : (
+						<p className={styles.quiet}>
+							{scheduleChangeStatusLabel(change, "customer")}
+							{change.respondedAt ? ` lúc ${formatDate(change.respondedAt)}` : ""}.
+							{change.customerNote ? ` Ghi chú của bạn: ${change.customerNote}` : ""}
+						</p>
+					)}
+					{change === cancellable ? <LateCancel orderId={orderId} change={change} onAnswered={onAnswered} /> : null}
+				</section>
+			))}
+		</>
 	);
 }
 
@@ -144,10 +148,12 @@ function LateCancel({ orderId, change, onAnswered }: { orderId: number; change: 
 function PendingChange({
 	orderId,
 	change,
+	ids,
 	onAnswered,
 }: {
 	orderId: number;
 	change: ScheduleChange;
+	ids: readonly number[];
 	onAnswered: () => void;
 }) {
 	const headingId = useId();
@@ -165,6 +171,12 @@ function PendingChange({
 			const trimmed = note.trim();
 			await photographerApi.answerScheduleChange(orderId, change.id, { choice, ...(trimmed ? { note: trimmed } : {}) });
 			setAnswered(true);
+			// Hủy một phiếu là hủy cả đơn. Đồng ý chờ thì các phiếu cũ hơn cũng khép lại; phiếu nào lỗi sẽ hiện lại sau khi tải.
+			if (choice === "WAIT") {
+				for (const id of ids) {
+					if (id !== change.id) await photographerApi.answerScheduleChange(orderId, id, { choice }).catch(() => undefined);
+				}
+			}
 			onAnswered();
 		} catch (cause) {
 			setError(errorMessage(cause));

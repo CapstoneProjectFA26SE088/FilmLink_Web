@@ -1,5 +1,6 @@
 "use client";
 
+import { useQueryClient } from "@tanstack/react-query";
 import { Bell, CheckCheck } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -17,6 +18,7 @@ import {
 	useNotificationsList,
 	useUnreadNotificationCount,
 } from "@/hooks/use-notifications";
+import { feedQueryKeys } from "@/lib/feed-api";
 import { formatDate } from "@/lib/format";
 import { NOTIFICATION_TYPE_LABELS, type NotificationItem, resolveNotificationHref } from "@/lib/notifications-api";
 import { InlineMessage } from "@/components/shared/feedback/inline-message";
@@ -29,6 +31,7 @@ export function WorkspaceNotifications({
 	accountRole?: string | null;
 }) {
 	const router = useRouter();
+	const queryClient = useQueryClient();
 	const [open, setOpen] = useState(false);
 	const [unreadOnly, setUnreadOnly] = useState(false);
 	const [page, setPage] = useState(0);
@@ -62,6 +65,8 @@ export function WorkspaceNotifications({
 		}
 		const href = resolveNotificationHref(item, accountRole);
 		if (href) {
+			// The new comment is not in a list loaded before the notification arrived.
+			if (item.type === "COMMUNITY") void queryClient.invalidateQueries({ queryKey: feedQueryKeys.allComments });
 			setOpen(false);
 			router.push(href);
 		}

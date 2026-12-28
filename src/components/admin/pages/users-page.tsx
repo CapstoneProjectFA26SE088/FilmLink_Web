@@ -16,6 +16,7 @@ import { roleLabel } from "@/components/shared/model";
 import type { EnumLabelMap } from "@/components/shared/status/labels";
 import { EnumStatusBadge } from "@/components/shared/status/status-badge";
 import { AdminApiError, adminApi } from "@/lib/admin-api";
+import { feedQueryKeys } from "@/lib/feed-api";
 import { formatDate, formatDateOnly } from "@/lib/format";
 import { auditActionLabel } from "../data/audit-labels";
 import { DataTable, Facts, FormField, PageHeader, Pager, Panel, SearchField } from "../shared/admin-ui";
@@ -34,6 +35,8 @@ type UserAccount = {
 	createdAt: string;
 	avatarUrl: string | null;
 };
+/** Phần chỉ API quản trị trả: lý do khóa và số đơn đang mở (UC11, BR-36). */
+type AccountDetail = { lockReason: string | null; lockedAt: string | null; openOrderCount: number };
 
 const ACCOUNT_STATUS_MAP: EnumLabelMap = {
 	PENDING_VERIFICATION: { label: "Chờ xác thực email", tone: "warning" },
@@ -42,6 +45,22 @@ const ACCOUNT_STATUS_MAP: EnumLabelMap = {
 	LOCKED: { label: "Đang bị khóa", tone: "danger" },
 	DELETED: { label: "Đã xóa", tone: "neutral" },
 };
+
+const LOCK_REASON_MIN = 10;
+const LOCK_REASON_MAX = 500;
+
+/** Thao tác chỉ cần xác nhận. Khóa còn cần lý do nên có hộp riêng. */
+const CONFIRM_ACTIONS = {
+	unlock: {
+		label: "Mở khóa",
+		effect: "Người này đăng nhập lại được. Bài của họ hiện lại trên bảng tin và các đơn bị tạm ngưng được tiếp tục.",
+	},
+	deactivate: {
+		label: "Vô hiệu hóa",
+		effect: "Người này bị đăng xuất khỏi mọi thiết bị và không đăng nhập lại được. Bài của họ trên bảng tin cũng bị ẩn. Không có nút mở lại: muốn chặn tạm thời thì dùng “Khóa tài khoản”.",
+	},
+};
+type ConfirmAction = keyof typeof CONFIRM_ACTIONS;
 
 const isId = (value: string) => /^[1-9]\d*$/.test(value);
 const isEmail = (value: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
@@ -86,18 +105,73 @@ function CreateAdminDialog({ onClose, onCreated }: { onClose: () => void; onCrea
 	);
 }
 
-function AccountPanel({ account, onDeactivated }: { account: UserAccount; onDeactivated: (email: string) => void }) {
+function LockAccountDialog({ account, onClose, onLocked }: { account: UserAccount; onClose: () => void; onLocked: () => Promise<void> }) {
+	const detail = useAdminQuery<AccountDetail>(`admin/accounts/${account.id}`);
+	const openOrders = detail.data?.openOrderCount ?? 0;
+	const [reason, setReason] = useState("");
+	const length = reason.trim().length;
+	const lock = useMutation({
+		mutationFn: () => adminApi<unknown>(`admin/accounts/${account.id}/lock`, {
+			method: "POST",
+			// Chỉ xác nhận khi số đơn đã hiện bên dưới. Chưa hiện thì backend từ chối (409) và hộp này tải lại số đơn.
+			body: JSON.stringify({ reason: reason.trim(), confirmOpenOrders: openOrders > 0 }),
+		}),
+		onSuccess: onLocked,
+		onError: () => void detail.refetch(),
+	});
+
+	return (
+		<Dialog open onOpenChange={(open) => { if (!open && !lock.isPending) onClose(); }}>
+			<DialogContent className="sm:max-w-lg">
+				<form method="post" className={styles.form} onSubmit={(event) => { event.preventDefault(); lock.mutate(); }}>
+					<DialogHeader>
+						<DialogTitle className="text-lg">Khóa {account.email}?</DialogTitle>
+						<DialogDescription>
+							Người này bị đăng xuất và không đăng nhập được tới khi bạn mở khóa. Trong lúc đó, bài của họ trên bảng tin bị ẩn.
+						</DialogDescription>
+					</DialogHeader>
+					{openOrders ? (
+						<InlineMessage tone="warning">Đang có {openOrders} đơn chưa xong. Các đơn này sẽ tạm ngưng tới khi bạn mở khóa.</InlineMessage>
+					) : null}
+					<FormField label="Lý do khóa" hint={`Lưu vào lịch sử tài khoản. Tối thiểu ${LOCK_REASON_MIN} ký tự, hiện có ${length}.`}>
+						<textarea className={styles.control} autoFocus maxLength={LOCK_REASON_MAX} value={reason} onChange={(event) => setReason(event.target.value)} />
+					</FormField>
+					{lock.isError ? <InlineMessage tone="error">{errorMessage(lock.error)}</InlineMessage> : null}
+					<DialogFooter>
+						<Button type="button" variant="outline" disabled={lock.isPending} onClick={onClose}>Hủy</Button>
+						<Button type="submit" variant="destructive" disabled={lock.isPending || detail.isPending || length < LOCK_REASON_MIN}>
+							{lock.isPending ? "Đang khóa…" : "Khóa tài khoản"}
+						</Button>
+					</DialogFooter>
+				</form>
+			</DialogContent>
+		</Dialog>
+	);
+}
+
+function AccountPanel({ account, onChanged }: { account: UserAccount; onChanged: (notice: string) => void }) {
 	const queryClient = useQueryClient();
-	const [confirming, setConfirming] = useState(false);
-	const deactivate = useMutation({
-		mutationFn: () => adminApi<void>(`accounts/${account.id}/deactivate`, { method: "PATCH", headers: { "content-type": "application/json" } }),
-		onSuccess: async () => {
-			onDeactivated(account.email);
-			await queryClient.invalidateQueries({ queryKey: [ADMIN_QUERY_KEY] });
-		},
-		onSettled: () => setConfirming(false),
+	const [locking, setLocking] = useState(false);
+	const [confirming, setConfirming] = useState<ConfirmAction | null>(null);
+	const locked = account.status === "LOCKED";
+	const lockDetail = useAdminQuery<AccountDetail>(locked ? `admin/accounts/${account.id}` : null).data;
+	const change = useMutation({
+		mutationFn: (action: ConfirmAction) => action === "unlock"
+			? adminApi<unknown>(`admin/accounts/${account.id}/unlock`, { method: "POST" })
+			: adminApi<void>(`accounts/${account.id}/deactivate`, { method: "PATCH", headers: { "content-type": "application/json" } }),
+		onSuccess: (_, action) => finish(action === "unlock" ? "Đã mở khóa" : "Đã vô hiệu hóa"),
+		onSettled: () => setConfirming(null),
 	});
 	const name = account.fullName || "Chưa cập nhật tên";
+
+	/** Trạng thái tài khoản quyết định bài của họ ẩn hay hiện, nên làm mới cả bảng tin. */
+	async function finish(done: string) {
+		onChanged(`${done} ${account.email}.`);
+		await Promise.all([
+			queryClient.invalidateQueries({ queryKey: [ADMIN_QUERY_KEY] }),
+			queryClient.invalidateQueries({ queryKey: feedQueryKeys.all }),
+		]);
+	}
 
 	return (
 		<section className={styles.panel} aria-label={`Tài khoản ${account.email}`}>
@@ -112,11 +186,20 @@ function AccountPanel({ account, onDeactivated }: { account: UserAccount; onDeac
 						<p>{account.email}</p>
 					</div>
 					<EnumStatusBadge map={ACCOUNT_STATUS_MAP} value={account.status} />
-					{account.status === "ACTIVE" && account.role !== "ADMIN" ? (
-						<Button className={styles.profileActions} variant="destructive" disabled={deactivate.isPending} onClick={() => setConfirming(true)}>Vô hiệu hóa…</Button>
+					{account.role !== "ADMIN" && (locked || account.status === "ACTIVE") ? (
+						<div className={`${styles.profileActions} flex flex-wrap gap-2`}>
+							{locked ? (
+								<Button onClick={() => setConfirming("unlock")}>Mở khóa…</Button>
+							) : (
+								<>
+									<Button variant="outline" onClick={() => { change.reset(); setLocking(true); }}>Khóa tài khoản…</Button>
+									<Button variant="destructive" onClick={() => setConfirming("deactivate")}>Vô hiệu hóa…</Button>
+								</>
+							)}
+						</div>
 					) : null}
 				</div>
-				{deactivate.isError ? <InlineMessage tone="error">{errorMessage(deactivate.error)}</InlineMessage> : null}
+				{change.isError ? <InlineMessage tone="error">{errorMessage(change.error)}</InlineMessage> : null}
 				<Facts
 					items={[
 						["Vai trò", roleLabel(account.role)],
@@ -124,23 +207,38 @@ function AccountPanel({ account, onDeactivated }: { account: UserAccount; onDeac
 						["Điện thoại", account.phoneNumber],
 						["Tham gia từ", formatDateOnly(account.createdAt)],
 						["Xác thực email", account.emailVerifiedAt ? formatDate(account.emailVerifiedAt) : "Chưa xác thực"],
+						lockDetail?.lockedAt ? ["Khóa từ", formatDate(lockDetail.lockedAt)] : null,
+						lockDetail?.lockReason ? ["Lý do khóa", lockDetail.lockReason] : null,
 					]}
 				/>
 			</div>
-			<AlertDialog open={confirming} onOpenChange={(open) => !deactivate.isPending && setConfirming(open)}>
-				<AlertDialogContent>
-					<AlertDialogHeader>
-						<AlertDialogTitle>Vô hiệu hóa {account.email}?</AlertDialogTitle>
-						<AlertDialogDescription>Người này bị đăng xuất khỏi mọi thiết bị và không đăng nhập lại được.</AlertDialogDescription>
-					</AlertDialogHeader>
-					<AlertDialogFooter>
-						<AlertDialogCancel disabled={deactivate.isPending}>Hủy</AlertDialogCancel>
-						<AlertDialogAction variant="destructive" disabled={deactivate.isPending} onClick={() => deactivate.mutate()}>
-							{deactivate.isPending ? "Đang xử lý…" : "Vô hiệu hóa"}
-						</AlertDialogAction>
-					</AlertDialogFooter>
-				</AlertDialogContent>
-			</AlertDialog>
+			{locking ? (
+				<LockAccountDialog
+					account={account}
+					onClose={() => setLocking(false)}
+					onLocked={async () => { await finish("Đã khóa"); setLocking(false); }}
+				/>
+			) : null}
+			{confirming ? (
+				<AlertDialog open onOpenChange={(open) => { if (!open && !change.isPending) setConfirming(null); }}>
+					<AlertDialogContent>
+						<AlertDialogHeader>
+							<AlertDialogTitle>{CONFIRM_ACTIONS[confirming].label} {account.email}?</AlertDialogTitle>
+							<AlertDialogDescription>{CONFIRM_ACTIONS[confirming].effect}</AlertDialogDescription>
+						</AlertDialogHeader>
+						<AlertDialogFooter>
+							<AlertDialogCancel disabled={change.isPending}>Hủy</AlertDialogCancel>
+							<AlertDialogAction
+								variant={confirming === "unlock" ? "default" : "destructive"}
+								disabled={change.isPending}
+								onClick={() => change.mutate(confirming)}
+							>
+								{change.isPending ? "Đang xử lý…" : CONFIRM_ACTIONS[confirming].label}
+							</AlertDialogAction>
+						</AlertDialogFooter>
+					</AlertDialogContent>
+				</AlertDialog>
+			) : null}
 		</section>
 	);
 }
@@ -218,7 +316,7 @@ export function UsersPage() {
 		<div className={styles.page}>
 			<PageHeader
 				title="Người dùng"
-				description="Tra cứu một tài khoản, xem lịch sử và vô hiệu hóa khi cần."
+				description="Tra cứu một tài khoản, xem lịch sử, khóa hoặc vô hiệu hóa khi cần."
 				actions={<Button onClick={() => { setNotice(""); setCreating(true); }}><UserPlus aria-hidden="true" /> Tạo quản trị viên</Button>}
 			/>
 			{notice ? <InlineMessage tone="success">{notice}</InlineMessage> : null}
@@ -238,11 +336,7 @@ export function UsersPage() {
 			) : null}
 			{term && search.data ? (
 				<>
-					<AccountPanel
-						key={search.data.id}
-						account={search.data}
-						onDeactivated={(email) => setNotice(`Đã vô hiệu hóa ${email}.`)}
-					/>
+					<AccountPanel key={search.data.id} account={search.data} onChanged={setNotice} />
 					<AccountHistory key={`history-${search.data.id}`} accountId={search.data.id} onFind={find} />
 				</>
 			) : null}

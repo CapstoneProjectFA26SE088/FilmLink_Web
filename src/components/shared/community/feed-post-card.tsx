@@ -27,14 +27,18 @@ import styles from "./feed-post-card.module.css";
 
 const STATUS_LABEL: Record<string, string> = { HIDDEN: "Đang bị ẩn", REMOVED: "Đã bị gỡ" };
 
-/** One photo-feed post: photos, like, comments; edit/remove for the owner and report for others. */
-export function FeedPostCard({ post, signedIn }: { post: FeedPost; signedIn: boolean }) {
+/**
+ * One photo-feed post: photos, like, comments; edit/remove for the owner and report for others.
+ * `openCommentsId` opens the comments right away under that id, so a link can point at them.
+ */
+export function FeedPostCard({ post, signedIn, openCommentsId }: { post: FeedPost; signedIn: boolean; openCommentsId?: string }) {
 	const queryClient = useQueryClient();
-	const commentsId = useId();
+	const ownId = useId();
+	const commentsId = openCommentsId ?? ownId;
 	const [liked, setLiked] = useState(Boolean(post.likedByMe));
 	const [likeCount, setLikeCount] = useState(post.likeCount);
 	const [likePending, setLikePending] = useState(false);
-	const [commentsOpen, setCommentsOpen] = useState(false);
+	const [commentsOpen, setCommentsOpen] = useState(Boolean(openCommentsId));
 	const [editing, setEditing] = useState(false);
 	const [reporting, setReporting] = useState(false);
 	const [confirmRemove, setConfirmRemove] = useState(false);

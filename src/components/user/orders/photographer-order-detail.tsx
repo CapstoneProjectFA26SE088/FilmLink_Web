@@ -41,6 +41,7 @@ import {
 	type ServicePackage,
 } from "@/lib/photographer-api";
 import { PROFILE_SOURCE_LABELS, formatPrintProfileSummary, formatScanProfileSummary } from "@/lib/scan-print-profile";
+import { freeCancelOpen } from "@/lib/schedule-change";
 import { FilmCanister } from "../services/film-canister";
 import { useUserWorkspace } from "../user-workspace";
 import { FilmStrip } from "./film-strip";
@@ -86,6 +87,8 @@ export function PhotographerOrderDetail({ orderId }: { orderId: number }) {
 	function refresh() {
 		void orderQuery.refetch();
 		void queryClient.invalidateQueries({ queryKey: ["photographer", "orders"] });
+		// Hủy đơn sinh ra khoản hoàn tiền.
+		void queryClient.invalidateQueries({ queryKey: ["photographer", "order-payments", orderId] });
 	}
 
 	function applyUpdate(updated: OrderDetail) {
@@ -503,9 +506,11 @@ function OrderSummaryAside({
 				<strong>{formatMoney(order.finalTotalVnd ?? order.estimatedTotalVnd)}</strong>
 			</p>
 			<OrderPayments orderId={order.id} />
-			{isCancellableOrderStatus(order.status) ? (
+			{!isCancellableOrderStatus(order.status) ? null : freeCancelOpen(order.scheduleChanges, order.stages) ? (
+				<p className={styles.quiet}>Muốn hủy đơn? Chọn hủy ở phần dời ngày trả phim để được hoàn 100%.</p>
+			) : (
 				<OrderCancelDialog order={order} onCancelled={onUpdated} onConflict={onStale} />
-			) : null}
+			)}
 		</aside>
 	);
 }

@@ -39,8 +39,9 @@ export const FeedCommentSchema = z.object({
 	author: FeedAuthorSchema.nullish(),
 	content: z.string(),
 	createdAt: z.string(),
+	/** The caller wrote the comment or owns the post. */
 	deletable: z.boolean().nullish(),
-	/** CD-08: absent until the backend can edit comments, which keeps "Sửa" hidden. */
+	/** Written by the caller. Absent on backends without CD-08, which keeps "Sửa" hidden there. */
 	editable: z.boolean().nullish(),
 	updatedAt: z.string().nullish(),
 });
@@ -91,6 +92,8 @@ export async function readPublic<T>(path: string, schema: z.ZodType<T>, guest: b
 export const feedQueryKeys = {
 	all: ["feed"] as const,
 	list: (params: Record<string, string | number | undefined>) => ["feed", "list", params] as const,
+	post: (postId: number) => ["feed", "post", postId] as const,
+	allComments: ["feed", "comments"] as const,
 	comments: (postId: number) => ["feed", "comments", postId] as const,
 	mine: ["feed", "mine"] as const,
 	lab: (labId: number) => ["feed", "lab", labId] as const,
@@ -106,6 +109,7 @@ export const feedApi = {
 		),
 	myPosts: (page = 0) =>
 		requestBackend(`me/feed/posts${buildQuery({ page, size: 10, sort: "createdAt,desc" })}`, FeedPostPageSchema),
+	post: (postId: number, guest = false) => readPublic(`feed/posts/${postId}`, FeedPostSchema, guest),
 	comments: (postId: number, page = 0, guest = false) =>
 		readPublic(`feed/posts/${postId}/comments${buildQuery({ page, size: 20, sort: "createdAt,asc" })}`, FeedCommentPageSchema, guest),
 	createPost: (draft: FeedPostDraft, images: File[]) => {
@@ -126,11 +130,16 @@ export const feedApi = {
 	removeComment: (commentId: number) => requestBackend(`feed/comments/${commentId}`, z.unknown(), { method: "DELETE" }),
 };
 
+/** The post was removed or hidden, or never existed. */
+export function isFeedPostMissing(error: unknown) {
+	return error instanceof PhotographerApiError && error.status === 404;
+}
+
 const FEED_ERRORS: Record<string, string> = {
 	FEED_IMAGE_COUNT_INVALID: `Bài đăng cần 1–${FEED_IMAGES_MAX} ảnh.`,
 	FEED_FILM_STOCK_CONFLICT: "Chỉ chọn loại phim có sẵn hoặc nhập tên phim, không chọn cả hai.",
 	FEED_COMMENT_NOT_VISIBLE: "Bình luận đã bị ẩn hoặc gỡ nên không sửa được.",
-	FEED_POST_NOT_VISIBLE: "Bài đang bị ẩn hoặc đã bị gỡ nên không sửa được.",
+	FEED_POST_NOT_VISIBLE: "Bài đang bị ẩn hoặc đã bị gỡ.",
 };
 
 export function feedErrorMessage(error: unknown) {

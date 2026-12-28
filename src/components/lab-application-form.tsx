@@ -13,6 +13,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { InlineMessage } from "@/components/shared/feedback/inline-message"
 import { LabApplicationStatusBadge } from "@/components/shared/status/status-badge"
 import { formatDate, formatFileSize } from "@/lib/format"
+import { LAB_DOCUMENT_TYPES } from "@/lib/lab-application"
 import styles from "./lab-application-form.module.css"
 
 type Catalog = { id: number; displayName: string }
@@ -301,15 +302,25 @@ export function LabApplicationForm() {
 		setError("")
 		setResult(null)
 		const form = new FormData(formElement)
-		const documents = form.getAll("documents").filter((entry): entry is File => entry instanceof File && entry.size > 0)
+		// Ghép tệp với loại giấy tờ trước khi lọc, để hai danh sách không lệch thứ tự.
+		const documentTypes = form.getAll("documentTypes").map(String)
+		const documents = form
+			.getAll("documents")
+			.map((entry, index) => ({ file: entry as File, type: documentTypes[index] }))
+			.filter(({ file }) => file.size > 0)
 		if (documents.length < 1 || documents.length > MAX_DOCUMENTS) {
 			setError("Vui lòng chọn từ 1 đến 5 tài liệu.")
 			setPending(false)
 			return
 		}
-		const invalidDocument = documents.some((file) => documentProblem(file) !== null)
+		const invalidDocument = documents.some(({ file }) => documentProblem(file) !== null)
 		if (invalidDocument) {
 			setError("Mỗi tài liệu phải là PDF, JPG hoặc PNG và không quá 10 MB.")
+			setPending(false)
+			return
+		}
+		if (!documents.some(({ type }) => type === "BUSINESS_LICENSE")) {
+			setError(`Hãy chọn loại “${LAB_DOCUMENT_TYPES.BUSINESS_LICENSE}” cho ít nhất một tệp.`)
 			setPending(false)
 			return
 		}
@@ -349,7 +360,10 @@ export function LabApplicationForm() {
 		}
 		const body = new FormData()
 		body.append("data", JSON.stringify(data))
-		documents.forEach((file) => body.append("documents", file, file.name))
+		documents.forEach(({ file, type }) => {
+			body.append("documents", file, file.name)
+			body.append("documentTypes", type)
+		})
 		try {
 			const created = await json<Application>(await fetch("/api/public/lab-applications", { method: "POST", body }))
 			saveLastSubmit(Date.now())
@@ -479,7 +493,7 @@ export function LabApplicationForm() {
 								<section className={styles.section}>
 									<h2>Tài liệu xác minh</h2>
 									<p className={styles.hint}>
-										Ví dụ: giấy đăng ký kinh doanh. Ảnh chụp cần rõ nét và khớp mã số thuế ở trên.
+										Cần ít nhất một giấy phép kinh doanh. Ảnh chụp phải rõ nét và khớp mã số thuế ở trên.
 									</p>
 									<label className={styles.upload}>
 										<Upload aria-hidden="true" />
@@ -506,6 +520,15 @@ export function LabApplicationForm() {
 															<FileText aria-hidden="true" />
 															<span>{file.name}</span>
 															<small className={problem ? styles.problem : undefined}>{problem ?? formatFileSize(file.size)}</small>
+															<select
+																name="documentTypes"
+																aria-label={`Loại giấy tờ của ${file.name}`}
+																defaultValue={index === 0 ? "BUSINESS_LICENSE" : "OTHER"}
+															>
+																{Object.entries(LAB_DOCUMENT_TYPES).map(([value, label]) => (
+																	<option key={value} value={value}>{label}</option>
+																))}
+															</select>
 														</li>
 													)
 												})}

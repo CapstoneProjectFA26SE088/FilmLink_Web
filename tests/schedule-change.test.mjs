@@ -4,8 +4,10 @@ import {
 	acceptedByTimeout,
 	answeredChoice,
 	awaitingCustomerResponse,
+	freeCancelOpen,
 	lateCancelChange,
 	mergeScheduleChanges,
+	pendingQuestion,
 	scheduleChangeStatusLabel,
 } from "../src/lib/schedule-change.ts";
 
@@ -96,4 +98,33 @@ test("late cancel stays open until the lab starts developing (UH-53)", () => {
 	assert.equal(lateCancelChange([auto], [{ stage: "DEVELOPING" }, { stage: "RECEIVED" }], NOW), auto);
 	assert.equal(lateCancelChange([change({ id: 6 }), auto], [], NOW), null);
 	assert.equal(lateCancelChange([change({ customerChoice: "WAIT", respondedAt: PAST })], [], NOW), null);
+});
+
+test("the paid cancel is replaced while a schedule change still gives a full refund", () => {
+	const auto = change({ responseDueAt: PAST, customerChoice: "WAIT", respondedAt: "2026-12-09T00:04:00.000Z" });
+	assert.equal(freeCancelOpen([change()], [{ stage: "DEVELOPING" }], NOW), true);
+	assert.equal(freeCancelOpen([auto], [{ stage: "RECEIVED" }], NOW), true);
+	assert.equal(freeCancelOpen([auto], [{ stage: "DEVELOPING" }], NOW), false);
+	assert.equal(freeCancelOpen([change({ customerChoice: "WAIT", respondedAt: PAST })], [], NOW), false);
+	assert.equal(freeCancelOpen([], [], NOW), false);
+});
+
+test("several unanswered changes become one question about the current date", () => {
+	const first = change({ id: 43, oldPromisedAt: "2027-01-02T10:00:00.000Z", newPromisedAt: "2027-01-05T10:00:00.000Z" });
+	const second = change({ id: 62, oldPromisedAt: "2027-01-05T10:00:00.000Z", newPromisedAt: "2027-01-04T03:00:00.000Z", responseDueAt: "2026-12-12T00:00:00.000Z" });
+	const notice = change({ id: 70, oldPromisedAt: "2027-01-04T03:00:00.000Z", newPromisedAt: "2027-01-03T03:00:00.000Z", requiresResponse: false, responseDueAt: null, customerResponseStatus: "NOT_REQUIRED" });
+
+	const merged = pendingQuestion([first, second], NOW);
+	assert.deepEqual(merged.ids, [62, 43]);
+	assert.equal(merged.change.id, 62);
+	assert.equal(merged.change.oldPromisedAt, first.oldPromisedAt);
+	assert.equal(merged.change.newPromisedAt, second.newPromisedAt);
+	assert.equal(merged.change.responseDueAt, second.responseDueAt);
+
+	// Lần dời sau cùng không cần trả lời thì câu hỏi vẫn nêu đúng ngày hẹn hiện tại.
+	const withNotice = pendingQuestion([notice, first], NOW);
+	assert.deepEqual([withNotice.ids, withNotice.change.newPromisedAt], [[43], notice.newPromisedAt]);
+
+	assert.equal(pendingQuestion([change({ customerChoice: "WAIT" }), notice], NOW), null);
+	assert.equal(pendingQuestion([], NOW), null);
 });

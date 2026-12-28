@@ -5,6 +5,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { InlineMessage } from "@/components/shared/feedback/inline-message";
 import { StatusBadge } from "@/components/shared/status/status-badge";
 import { formatDate, type ScheduleProposal } from "@/lib/lab-owner-api";
+import { schedulePath } from "@/lib/lab-schedule";
 import styles from "../lab-owner-pages.module.css";
 
 type Props = {
@@ -59,7 +60,9 @@ export function ScheduleProposalPanel({ proposal, busy, laterDate, onLaterDateCh
 			</label>
 			<div className={styles.tableActions}>
 				<Button disabled={busy || !proposal.feasible} onClick={onConfirm}>Xác nhận lịch máy</Button>
-				<Link className={buttonVariants({ variant: "outline" })} href="/lab-owner/machines">Xem công suất máy</Link>
+				{allocations.length > 0
+					? <Link className={buttonVariants({ variant: "outline" })} href={schedulePath(allocations[0].workDate)}>Xem lịch công suất</Link>
+					: <Link className={buttonVariants({ variant: "outline" })} href="/lab-owner/machines">Xem công suất máy</Link>}
 			</div>
 		</>
 	);
