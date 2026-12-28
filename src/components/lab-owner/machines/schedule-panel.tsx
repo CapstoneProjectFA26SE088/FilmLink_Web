@@ -24,6 +24,7 @@ import {
 	dayLoadLabel,
 	dayMonth,
 	describeDay,
+	freeRolls,
 	fullDay,
 	groupDayOrders,
 	overflowRolls,
@@ -33,6 +34,7 @@ import {
 	shortWeekday,
 	summarizeSchedule,
 	todayInVietnam,
+	type ScheduleSummary,
 } from "@/lib/lab-schedule";
 import pageStyles from "../lab-owner-pages.module.css";
 import styles from "./schedule.module.css";
@@ -74,6 +76,7 @@ export function SchedulePanel({
 
 	const days = schedule.data?.items ?? [];
 	const selected = pickDay(days, params.get("date"));
+	const summary = summarizeSchedule(days, today);
 	const goTo = (start: string) => update({ from: start === today ? null : start, date: null });
 
 	return (
@@ -120,10 +123,20 @@ export function SchedulePanel({
 				</div>
 			) : !schedule.data ? (
 				<div className={styles.body}><StatePanel variant="loading" rows={4} label="Đang tải lịch công suất…" /></div>
+			) : summary.idle === "no-machine" && !summary.overbooked.length ? (
+				<div className={styles.body} data-stale={schedule.isPlaceholderData || undefined}>
+					<StatePanel
+						variant="empty"
+						icon={Wrench}
+						title={filtered ? "Lab chưa có máy chạy được loại phim này" : "Không có máy nào chạy trong các ngày này"}
+						description={filtered ? "Đổi bộ lọc, hoặc thêm máy hỗ trợ loại phim này." : "Kiểm tra giờ chạy của máy tráng và máy scan."}
+						action={<Button onClick={onManageMachines}>Mở danh sách thiết bị</Button>}
+					/>
+				</div>
 			) : (
 				<>
 					<div className={styles.body} data-stale={schedule.isPlaceholderData || undefined}>
-						<ScheduleHeadline days={days} today={today} onSelect={(date) => update({ date })} />
+						<ScheduleHeadline summary={summary} last={days.at(-1)} today={today} onSelect={(date) => update({ date })} />
 						<CapacityChart days={days} today={today} selected={selected?.date} onSelect={(date) => update({ date })} />
 					</div>
 					{selected ? (
@@ -161,9 +174,8 @@ function ScheduleError({ error, onManageMachines, onRetry }: { error: Error; onM
 }
 
 /** Trả lời ngay hai câu lab hay hỏi: còn nhận thêm được bao nhiêu, và có ngày nào đang quá tải không. */
-function ScheduleHeadline({ days, today, onSelect }: { days: Day[]; today: string; onSelect: (date: string) => void }) {
-	const { free, nextFree, overbooked, past } = summarizeSchedule(days, today);
-	const last = days.at(-1);
+function ScheduleHeadline({ summary, last, today, onSelect }: { summary: ScheduleSummary; last?: Day; today: string; onSelect: (date: string) => void }) {
+	const { free, nextFree, overbooked, past, idle } = summary;
 	if (!last) return null;
 	const [worst] = overbooked;
 
@@ -173,9 +185,13 @@ function ScheduleHeadline({ days, today, onSelect }: { days: Day[]; today: strin
 				<p><strong>Các ngày này đã qua.</strong> Bấm vào một ngày để xem lại những đơn đã xếp.</p>
 			) : nextFree ? (
 				<p>
-					<strong>Còn trống {free} cuộn đến hết {fullDay(last.date)}.</strong>{" "}
-					Ngày trống gần nhất là {fullDay(nextFree.date)}.
+					<strong>Còn trống {free.toLocaleString("vi-VN")} cuộn đến hết {fullDay(last.date)}.</strong>{" "}
+					{nextFree.date === today
+						? `Riêng hôm nay còn ${freeRolls(nextFree)} cuộn.`
+						: `Ngày trống gần nhất là ${fullDay(nextFree.date)}.`}
 				</p>
+			) : idle ? (
+				<p><strong>Máy dừng đến hết {fullDay(last.date)}.</strong> Mở tab Thiết bị để xem sự cố và giờ chạy của máy.</p>
 			) : (
 				<p><strong>Đã kín lịch đến hết {fullDay(last.date)}.</strong> Xem 14 ngày sau để tìm ngày trống.</p>
 			)}
@@ -207,9 +223,9 @@ function CapacityChart({ days, today, selected, onSelect }: { days: Day[]; today
 								type="button"
 								className={styles.day}
 								aria-pressed={day.date === selected}
-								aria-label={describeDay(day)}
-								title={describeDay(day)}
-								data-closed={!day.workingDay || undefined}
+								aria-label={describeDay(day, today)}
+								title={describeDay(day, today)}
+								data-closed={!day.workingDay || (!day.capacityRolls && !day.reducedByIncident) || undefined}
 								data-past={day.date < today || undefined}
 								onClick={() => onSelect(day.date)}
 							>
@@ -233,7 +249,7 @@ function CapacityChart({ days, today, selected, onSelect }: { days: Day[]; today
 									</span>
 									{over && day.capacityRolls ? <span className={styles.limit} /> : null}
 								</span>
-								<span className={styles.load} data-over={over > 0 || undefined}>{dayLoadLabel(day)}</span>
+								<span className={styles.load} data-over={over > 0 || undefined}>{dayLoadLabel(day, today)}</span>
 								<span className={styles.flags}>
 									{day.reducedByIncident ? <Wrench aria-hidden="true" /> : null}
 									{day.atRiskOrderCount ? <span><TriangleAlert aria-hidden="true" />{day.atRiskOrderCount}</span> : null}
@@ -267,10 +283,11 @@ function DayDetail({ day, filter, expressCapPercent }: { day: Day; filter: LabSc
 			<div className={styles.detailHead}>
 				<h3>{fullDay(day.date)}</h3>
 				<p>
-					{day.workingDay
-						? `Đã xếp ${day.allocatedRolls} trên ${day.capacityRolls} cuộn. Express ${day.expressAllocatedRolls}${expressCapPercent === null ? " cuộn" : ` trên tối đa ${day.expressCapacityRolls} cuộn`}.`
-						: "Lab nghỉ ngày này."}
-					{day.reducedByIncident ? " Công suất đã trừ thời gian máy gặp sự cố." : ""}
+					{!day.workingDay
+						? "Lab nghỉ ngày này."
+						: day.capacityRolls
+							? `Đã xếp ${day.allocatedRolls} trên ${day.capacityRolls} cuộn. Express ${day.expressAllocatedRolls}${expressCapPercent === null ? " cuộn" : ` trên tối đa ${day.expressCapacityRolls} cuộn`}.${day.reducedByIncident ? " Công suất đã trừ thời gian máy gặp sự cố." : ""}`
+							: `Không xử lý được phim trong ngày này vì ${day.reducedByIncident ? "máy gặp sự cố" : "không có máy nào chạy"}.${day.allocatedRolls ? ` Vẫn còn ${day.allocatedRolls} cuộn đang xếp vào đây.` : ""}`}
 				</p>
 			</div>
 
@@ -281,9 +298,7 @@ function DayDetail({ day, filter, expressCapPercent }: { day: Day; filter: LabSc
 					) : !rows.data ? (
 						<StatePanel variant="loading" rows={3} label="Đang tải đơn trong ngày…" />
 					) : orders.length === 0 ? (
-						<p className={styles.quiet}>
-							{day.workingDay ? "Chưa có đơn nào xếp vào ngày này." : "Không có đơn nào xếp vào ngày nghỉ."}
-						</p>
+						<p className={styles.quiet}>Không có đơn nào xếp vào ngày này.</p>
 					) : (
 						<ol className={styles.orders}>
 							{orders.map((order) => (
@@ -312,7 +327,7 @@ function DayDetail({ day, filter, expressCapPercent }: { day: Day; filter: LabSc
 					)}
 				</section>
 
-				{day.workingDay && day.byProcessFormat.length ? (
+				{day.workingDay && (day.capacityRolls || day.allocatedRolls) && day.byProcessFormat.length ? (
 					<table className={styles.mix}>
 						<caption>Theo loại phim</caption>
 						<thead><tr><th scope="col">Phim</th><th scope="col">Đã xếp</th><th scope="col">Tối đa</th></tr></thead>

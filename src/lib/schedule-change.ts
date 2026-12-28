@@ -35,6 +35,24 @@ export function awaitingCustomerResponse(change: ScheduleChange, now = Date.now(
 }
 
 /**
+ * Câu hỏi duy nhất dành cho khách. Lab dời lịch tiếp khi khách chưa kịp trả lời thì các phiếu gộp lại:
+ * từ ngày hẹn cuối cùng khách biết sang ngày hẹn hiện tại, hạn trả lời theo phiếu mới nhất.
+ * `ids` là mọi phiếu mà câu trả lời "đồng ý chờ" áp dụng, mới nhất trước.
+ */
+export function pendingQuestion(
+	changes: readonly ScheduleChange[],
+	now = Date.now(),
+): { change: ScheduleChange; ids: number[] } | null {
+	const newestFirst = [...changes].sort((left, right) => right.id - left.id);
+	const open = newestFirst.filter((change) => awaitingCustomerResponse(change, now));
+	if (!open.length) return null;
+	return {
+		change: { ...open[0], oldPromisedAt: open.at(-1)!.oldPromisedAt, newPromisedAt: newestFirst[0].newPromisedAt },
+		ids: open.map((change) => change.id),
+	};
+}
+
+/**
  * Khách để quá hạn mà không trả lời, nên lịch mới được tự chấp nhận (BR-62, UH-53).
  * API chưa có cờ riêng: job ghi WAIT sau hạn, còn khách thì chỉ trả lời được trước hạn.
  */
@@ -61,6 +79,15 @@ export function lateCancelChange(
 	if (stage && stage !== "RECEIVED") return null;
 	if (changes.some((change) => awaitingCustomerResponse(change, now))) return null;
 	return changes.find((change) => acceptedByTimeout(change, now)) ?? null;
+}
+
+/** Lab dời lịch nên khách đang được hủy hoàn 100%, thay cho cách hủy thường có thể mất phí (UC72, UH-53). */
+export function freeCancelOpen(
+	changes: readonly ScheduleChange[],
+	stages: readonly { stage: string }[],
+	now = Date.now(),
+): boolean {
+	return changes.some((change) => awaitingCustomerResponse(change, now)) || lateCancelChange(changes, stages, now) !== null;
 }
 
 export function scheduleChangeStatusLabel(

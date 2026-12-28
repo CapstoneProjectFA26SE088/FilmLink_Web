@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server"
+import { buildLabApplicationBody, isLabDocumentType } from "@/lib/lab-application"
 import {
   apiUrl,
   csrfRejected,
@@ -39,17 +40,15 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    const outgoing = new FormData()
-    outgoing.append("data", data)
-    for (const entry of documents) {
-      const file = entry as File
-      outgoing.append("documents", file, file.name)
+    const documentTypes = incoming.getAll("documentTypes")
+    if (documentTypes.length !== documents.length || !documentTypes.every(isLabDocumentType)) {
+      return NextResponse.json({ message: "Hãy chọn loại giấy tờ cho từng tệp." }, { status: 400 })
     }
 
     const response = await fetch(apiUrl("/api/v1/public/lab-applications"), {
       method: "POST",
       headers: { accept: "application/json" },
-      body: outgoing,
+      body: buildLabApplicationBody(data, documents as File[], documentTypes),
       cache: "no-store",
       signal: AbortSignal.timeout(30_000),
     })

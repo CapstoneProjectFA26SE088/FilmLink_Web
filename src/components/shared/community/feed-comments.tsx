@@ -103,6 +103,7 @@ function CommentRow({ comment, signedIn, onSaved, onRemoved }: {
 	const [reporting, setReporting] = useState(false);
 	const name = comment.author?.displayName ?? "Thành viên FPT-Film";
 	const edited = Boolean(comment.updatedAt && comment.updatedAt !== comment.createdAt);
+	const own = comment.editable ?? comment.deletable;
 
 	return (
 		<li>
@@ -141,7 +142,8 @@ function CommentRow({ comment, signedIn, onSaved, onRemoved }: {
 									/>
 								) : null}
 							</div>
-						) : signedIn ? (
+						) : null}
+						{signedIn && !own ? (
 							<button type="button" onClick={() => setReporting(true)}>Báo cáo</button>
 						) : null}
 					</div>

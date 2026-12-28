@@ -383,7 +383,14 @@ export function OrderDetailPage({ orderId }: { orderId: string }) {
 				<div className={styles.panelHeader}><div><h2>Lịch đổi do sự cố máy</h2><p>Các phiếu liên quan đến đơn này, gồm cả những phiếu đã đóng.</p></div></div>
 				{scheduleChangesLoading && <div className={styles.detailBody}><StatePanel variant="loading" rows={2} label="Đang tải lịch đổi…" /></div>}
 				{scheduleChangesError && <div className={styles.detailBody}><StatePanel variant="error" title="Không tải được lịch đổi" description={scheduleChangesError} onRetry={() => void loadScheduleChanges()} /></div>}
-				{!scheduleChangesLoading && scheduleChanges.length > 0 && <div className={styles.tableWrap}><table className={styles.table}><caption className="sr-only">Lịch thay đổi ngày hẹn trả của đơn</caption><thead><tr><th scope="col">Phiếu</th><th scope="col">Ngày hẹn cũ → mới</th><th scope="col">Hạn phản hồi</th><th scope="col">Trạng thái</th><th scope="col">Khách phản hồi</th></tr></thead><tbody>{scheduleChanges.map((change) => <tr key={change.id}><td>#{change.id}</td><td>{formatDate(change.oldPromisedAt)} → {formatDate(change.newPromisedAt)}</td><td>{change.requiresResponse ? formatDate(change.responseDueAt) : "—"}</td><td>{responseLabel(change)}</td><td>{change.respondedAt ? <>{formatDate(change.respondedAt)}{change.customerNote ? <><br /><small>{change.customerNote}</small></> : null}</> : "—"}</td></tr>)}</tbody></table></div>}
+				{!scheduleChangesLoading && scheduleChanges.length > 0 && <div className={styles.detailBody}>{scheduleChanges.map((change) => (
+					<div className={styles.notice} key={change.id}><div>
+						<strong>{responseLabel(change)}</strong>
+						<br /><span>Phiếu #{change.id}: hẹn trả {formatDate(change.oldPromisedAt)} → {formatDate(change.newPromisedAt)}</span>
+						{change.requiresResponse && <><br /><span>Hạn trả lời {formatDate(change.responseDueAt)}{change.respondedAt ? `, ghi nhận lúc ${formatDate(change.respondedAt)}` : ""}</span></>}
+						{change.customerNote && <><br /><span>Khách nhắn: {change.customerNote}</span></>}
+					</div></div>
+				))}</div>}
 				{!scheduleChangesLoading && !scheduleChangesError && scheduleChanges.length === 0 && <p className={styles.empty}>Chưa có phiếu đổi lịch liên quan.</p>}
 			</article>
 			<OrderProgressPanel orderId={order.id} refreshKey={`${order.status}-${order.stages.length}-${order.handovers.length}`} />

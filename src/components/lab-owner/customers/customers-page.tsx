@@ -69,6 +69,7 @@ export function CustomersPage() {
 					<h2 id="customers-title">
 						{!customers.data ? "Danh sách khách" : search ? `${total} khách khớp “${search}”` : `${total} khách`}
 					</h2>
+					<p className={styles.hint} role="status">{text.trim().length === 1 ? `Gõ ít nhất ${QUERY_MIN} ký tự để tìm` : null}</p>
 					<label className={styles.search}>
 						<Search aria-hidden="true" />
 						<span className="sr-only">Tìm theo tên khách hoặc mã đơn</span>
